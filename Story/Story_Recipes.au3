@@ -1,0 +1,1334 @@
+#include-once
+
+; Recorded Eye of the North steps from Py4GW Reforged modular JSON.
+; Each step is a pipe-separated command consumed by Story_RunRecipe.
+
+Func Story_Recipe_a_little_help()
+	Local $l_as[25] = [ _
+		"travel|624", _
+		"move|16569|15999|1", _
+		"dialog|Plaxx|0x833401", _
+		"travel|640", _
+		"party", _
+		"move|18915|16758|1", _
+		"exit|20051|16797|501", _
+		"move|-24231|-5562|1", _
+		"dialog|Sky Krewe Member|0x84", _
+		"move|-10529|-11988|1", _
+		"move|-3596|-10821|1", _
+		"move|17413|-9350|1", _
+		"dialog|Renk|0x833404", _
+		"move|-5210|-11643|1", _
+		"move|-7698|-12251|1", _
+		"move|-8439|-13153|1", _
+		"exit|-8569|-13698|572", _
+		"move|-5387|16137|1", _
+		"dialog|Machine Krewe Member|0x84", _
+		"move|-21948|-9462|1", _
+		"move|-23997|-10397|1", _
+		"dialog|Renk|0x833404", _
+		"travel|640", _
+		"move|16093|15293|1", _
+		"dialog|Mamp|0x833407" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_against_the_destroyers_start()
+	Local $l_as[18] = [ _
+		"travel|642", _
+		"move|-3615|4369|1", _
+		"exit|-4547|5064|646", _
+		"move|-6545|6562|1", _
+		"talk|Gwen", _
+		"dialog|Scrying Pool|0x63A,0x63C", _
+		"wait|7400", _
+		"waitmap|646", _
+		"dialog|Gwen|0x89,0x89,0x831904", _
+		"move|-6134|5830|1", _
+		"dialog|Ogden Stonehealer|0x838904", _
+		"move|-5757|6223|1", _
+		"dialog|Vekk|0x839304", _
+		"travel|642", _
+		"move|438|1333|1", _
+		"exit|781|1061|499", _
+		"move|2851|-365|1", _
+		"dialog|Jora|0x832801" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_finding_gadd()
+	Local $l_as[42] = [ _
+		"travel|624", _
+		"party", _
+		"move|16304|15742|1", _
+		"dialog|Livia|0x833301", _
+		"travel|638", _
+		"party", _
+		"move|-8405|-23510|1", _
+		"dialog|Bartholos|0x833304", _
+		"move|-9215|-21820|1", _
+		"exit|-9528|-20315|558", _
+		"move|-2300|-20218|1", _
+		"move|2392|-20893|1", _
+		"move|6911|-19863|1", _
+		"move|11722|-23627|1", _
+		"dialog|Livia|0x833304", _
+		"move|8714|-18746|1", _
+		"move|8756|-14334|1", _
+		"kill|Inscribed Ettin", _
+		"kill|Inscribed Ettin", _
+		"wait|5000", _
+		"move|11362|-13960|1", _
+		"wait|5000", _
+		"move|-5766|-13633|1", _
+		"kill|Inscribed Ettin", _
+		"kill|Inscribed Ettin", _
+		"wait|5000", _
+		"move|-6709|-21983|1", _
+		"wait|5000", _
+		"move|-2464|-19708|1", _
+		"move|2185|-21518|1", _
+		"move|2690|-22827|1", _
+		"kill|Inscribed Ettin", _
+		"kill|Inscribed Ettin", _
+		"wait|5000", _
+		"move|2827|-25231|1", _
+		"wait|5000", _
+		"move|7662|-19975|1", _
+		"move|11937|-24061|1", _
+		"talk|Gadd", _
+		"dialog|Gadd|0x833304", _
+		"talk|Inscription Stone", _
+		"dialog|Inscription Stone|0x833307" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_flames_of_the_bear_spirit()
+	Local $l_as[12] = [ _
+		"travel|643", _
+		"party", _
+		"move|15958|22933|1", _
+		"exit|16690|22876|546", _
+		"move|4450|5881|1", _
+		"dialog|Egil Fireteller|0x832003,0x832001", _
+		"move|9551|-21100|1", _
+		"flag|9415|-21413", _
+		"wait|100000", _
+		"waitmap|546", _
+		"move|9459|-21539|1", _
+		"dialog|Egil Fireteller|0x832007" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_lab_space()
+	Local $l_as[18] = [ _
+		"travel|624", _
+		"move|16313|16016|1", _
+		"dialog|Lork|0x832C01", _
+		"travel|640", _
+		"party", _
+		"move|16064|18401|1", _
+		"dialog|Blimm|0x832C04", _
+		"move|16532|14408|1", _
+		"exit|16407|13739|569", _
+		"move|14811|13087|1", _
+		"dialog|Experiment Krewe Member|0x84", _
+		"move|10371|11459|1", _
+		"dialog|Blimm|0x832C04", _
+		"move|-17395|14998|1", _
+		"pickup|24628", _
+		"move|-16325|14284|1", _
+		"talk|Blimm", _
+		"dialog|Blimm|0x832C07" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_northern_allies_reward()
+	Local $l_as[1] = [ _
+		"dialog|Jalis Ironhammer|0x838907" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_search_for_the_ebon_vanguard()
+	Local $l_as[9] = [ _
+		"travel|650", _
+		"move|-25104|13667|1", _
+		"dialog|Olfun Longeye|0x831801", _
+		"party", _
+		"move|-22533|13311|1", _
+		"exit|-22051|12850|649", _
+		"move|-9598|-2985|1", _
+		"talk|Vanguard Helmet", _
+		"dialog|Vanguard Helmet|0x831807" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_the_big_unfriendly_yotun()
+	Local $l_as[11] = [ _
+		"travel|643", _
+		"move|12222|24571|1", _
+		"dialog|Undrath Blastrock|0x837E03,0x837E01", _
+		"party", _
+		"move|13360|19952|1", _
+		"exit|13568|19423|513", _
+		"move|15058|14305|1", _
+		"move|15077|11936|1", _
+		"travel|643", _
+		"move|12191|24580|1", _
+		"dialog|Undrath Blastrock|0x837E07" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_the_dawn_of_rebellion()
+	Local $l_as[14] = [ _
+		"move|19009|589|1", _
+		"dialog|Pyre Fierceshot|0x838C01", _
+		"move|14319|-3778|1", _
+		"move|11180|4001|1", _
+		"move|24292|15195|1", _
+		"exit|25058|15327|647", _
+		"move|-16405|6898|1", _
+		"move|-14933|10870|1", _
+		"move|-15468|13454|1", _
+		"move|-17616|14913|1", _
+		"move|-16927|16674|1", _
+		"waitmap|648", _
+		"move|-19024|17888|1", _
+		"dialog|Gron Fierceclaw|0x838C07" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_the_final_vision()
+	Local $l_as[8] = [ _
+		"travel|642", _
+		"party", _
+		"move|-3717|4387|1", _
+		"exit|-4596|5017|646", _
+		"move|-6462|6448|1", _
+		"dialog|Scrying Pool|0x63A,0x63C", _
+		"wait|11800", _
+		"waitmap|646" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_tracking_the_nornbear()
+	Local $l_as[14] = [ _
+		"travel|644", _
+		"party", _
+		"move|24014|-7458|1", _
+		"dialog|Gunnar Poundfist|0x832804", _
+		"travel|643", _
+		"party", _
+		"move|14297|23859|1", _
+		"dialog|Sif Shadowhunter|0x832804,0x84", _
+		"waitmap|678", _
+		"move|10413|23949|1", _
+		"wait|6200", _
+		"waitmap|643", _
+		"move|14356|23862|1", _
+		"dialog|Sif Shadowhunter|0x832807" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_vision_of_the_raven_spirit()
+	Local $l_as[16] = [ _
+		"travel|645", _
+		"move|276|-631|1", _
+		"dialog|Olaf Olafson|0x832E01", _
+		"party", _
+		"move|-873|1194|1", _
+		"exit|-1427|1185|553", _
+		"move|-15505|8669|1", _
+		"dialog|Olaf Olafson|0x832E04,0x85", _
+		"move|-15630|7992|1", _
+		"move|-14808|8584|1", _
+		"move|-15645|9041|1", _
+		"wait|60000", _
+		"move|-15431|7350|1", _
+		"move|-14077|8356|1", _
+		"move|-15203|8677|1", _
+		"dialog|Olaf Olafson|0x832E07" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_what_lies_beneath()
+	Local $l_as[25] = [ _
+		"travel|55", _
+		"move|6251|9421|1", _
+		"dialog|Len Caldoron|0x833701", _
+		"party", _
+		"move|636|11736|1", _
+		"exit|310|12279|58", _
+		"move|10129|-11419|1", _
+		"move|8213|-9498|1", _
+		"dialog|Crevasse|0x86,0x84", _
+		"waitmap|691", _
+		"move|2940|8744|1", _
+		"move|3024|12659|1", _
+		"move|6464|14161|1", _
+		"move|9997|14424|1", _
+		"move|10128|17026|1", _
+		"wait|3100", _
+		"waitmap|691", _
+		"move|4544|15271|1", _
+		"move|238|18431|1", _
+		"move|-5223|17352|1", _
+		"move|-10128|16472|1", _
+		"move|-14250|18795|1", _
+		"move|-18206|18636|1", _
+		"move|-18709|19068|1", _
+		"waitmap|675" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_what_must_be_done()
+	Local $l_as[25] = [ _
+		"travel|648", _
+		"party", _
+		"move|-14462|17060|1", _
+		"dialog|Bonwor Fierceblade|0x838D01", _
+		"move|-15842|14281|1", _
+		"exit|-15303|13602|647", _
+		"move|-2616|6456|1", _
+		"dialog|Seer Fiercereign|0x838D04", _
+		"move|8888|6497|1", _
+		"move|9995|4300|1", _
+		"move|10755|8875|1", _
+		"move|14723|5059|1", _
+		"wait|30300", _
+		"move|-9201|-662|1", _
+		"dialog|Gron Fierceclaw|0x838D04", _
+		"move|-6579|-7723|1", _
+		"kill|Armored Saurus", _
+		"travel|648", _
+		"move|-14384|17107|1", _
+		"dialog|Bonwor Fierceblade|0x838D04,0x84", _
+		"waitmap|674", _
+		"move|-16532|16929|1", _
+		"waitmap|648", _
+		"move|-14397|17097|1", _
+		"dialog|Bonwor Fierceblade|0x838D07" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_a_gate_too_far()
+	Local $l_as[34] = [ _
+		"move|-15236|8653|1", _
+		"dialog|Olaf Olafson|0x81,0x86", _
+		"waitmap|655", _
+		"move|-6251|6310|1", _
+		"move|-4971|7878|1", _
+		"move|-6273|6457|1", _
+		"wait|12000", _
+		"move|-7593|7340|1", _
+		"move|-6445|6617|1", _
+		"wait|12000", _
+		"move|-8254|5089|1", _
+		"move|-6316|6433|1", _
+		"wait|12000", _
+		"move|-5259|3959|1", _
+		"move|-6269|6352|1", _
+		"wait|12000", _
+		"talk|Shrine of the Raven Spirit", _
+		"wait|30300", _
+		"move|-6354|1149|1", _
+		"move|-18283|9595|1", _
+		"exit|-19801|9620|656", _
+		"talk|Olaf Olafson", _
+		"move|15085|9549|1", _
+		"move|11311|11893|1", _
+		"move|8222|12208|1", _
+		"move|6034|16187|1", _
+		"move|4236|17188|1", _
+		"exit|3416|17728|657", _
+		"talk|Olaf Olafson", _
+		"move|4897|13358|1", _
+		"move|6625|8526|1", _
+		"move|7209|6096|1", _
+		"kill|Undergate", _
+		"waitmap|645" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_a_time_for_heroes()
+	Local $l_as[9] = [ _
+		"travel|652", _
+		"party", _
+		"move|17|-820|1", _
+		"dialog|High Priest Alkar|0x86,0x84", _
+		"waitmap|673", _
+		"move|-15488|19062|1", _
+		"move|-14486|16187|1", _
+		"kill|Great Destroyer", _
+		"waitmap|710" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_against_the_charr()
+	Local $l_as[8] = [ _
+		"move|-9660|-2967|1", _
+		"dialog|Vanguard Helmet|0x84", _
+		"waitmap|665", _
+		"move|12464|-8850|1", _
+		"move|18008|-2874|1", _
+		"move|17836|2958|1", _
+		"move|19851|3696|1", _
+		"waitmap|649" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_assault_on_the_stronghold()
+	Local $l_as[29] = [ _
+		"travel|648", _
+		"party", _
+		"move|-15950|14257|1", _
+		"exit|-15272|13607|647", _
+		"move|-13666|11318|1", _
+		"dialog|Roan Fierceheart|0x86,0x84", _
+		"waitmap|669", _
+		"move|5530|11697|1", _
+		"move|6015|9124|1", _
+		"dialog|Left Siege Devourer|0x85", _
+		"move|5215|12149|1", _
+		"dialog|Right Siege Devourer|0x85", _
+		"move|3821|11103|1", _
+		"move|1292|10679|1", _
+		"wait|42800", _
+		"move|1295|10590|1", _
+		"wait|21500", _
+		"move|-2426|11130|1", _
+		"move|-3164|9874|1", _
+		"move|-4130|10219|1", _
+		"wait|600", _
+		"move|-5225|10896|1", _
+		"move|-6926|14394|1", _
+		"move|-7230|11892|1", _
+		"move|-8232|10143|1", _
+		"move|-5958|8958|1", _
+		"waitmap|649", _
+		"move|-20949|12235|1", _
+		"dialog|Captain Langmar|0x831907" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_blood_washes_blood()
+	Local $l_as[24] = [ _
+		"move|9852|-21129|1", _
+		"dialog|Bear Spirit|0x84", _
+		"move|15075|-20374|1", _
+		"exit|15589|-20504|654", _
+		"move|2676|13968|1", _
+		"move|1923|12097|1", _
+		"move|147|12953|1", _
+		"move|499|15733|1", _
+		"move|890|14115|1", _
+		"wait|500", _
+		"talk|Shrine of the Bear Spirit", _
+		"move|8150|12058|1", _
+		"move|11390|11327|1", _
+		"move|13030|9321|1", _
+		"move|14485|5848|1", _
+		"move|13322|3666|1", _
+		"move|14086|2207|1", _
+		"wait|400", _
+		"move|15484|3382|1", _
+		"move|16878|3503|1", _
+		"move|16801|4951|1", _
+		"move|18194|3516|1", _
+		"move|17283|1185|1", _
+		"waitmap|644" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_curse_of_the_nornbear()
+	Local $l_as[18] = [ _
+		"travel|643", _
+		"party", _
+		"dialog|Sif Shadowhunter|0x81,0x86", _
+		"waitmap|653", _
+		"move|7227|23631|1", _
+		"wait|600", _
+		"wait|100", _
+		"move|-5735|15902|1", _
+		"wait|24000", _
+		"move|8023|14368|1", _
+		"wait|400", _
+		"move|4136|15376|1", _
+		"wait|400", _
+		"move|3831|5747|1", _
+		"wait|900", _
+		"wait|100", _
+		"move|4765|6711|1", _
+		"waitmap|643" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_destructions_depths()
+	Local $l_as[58] = [ _
+		"dialog|Jalis Ironhammer|0x86,0x84", _
+		"move|14812|-709|1", _
+		"dialog|G.O.L.E.M.|0x88,0x87", _
+		"move|14526|-557|1", _
+		"dialog|G.O.L.E.M.|0x88", _
+		"move|14205|-456|1", _
+		"dialog|G.O.L.E.M.|0x88,0x87", _
+		"move|7838|-3886|1", _
+		"talk|Sokka", _
+		"move|4742|-4053|1", _
+		"wait|6200", _
+		"move|-390|-6147|1", _
+		"move|-3118|-10794|1", _
+		"move|-3767|-16185|1", _
+		"move|-7428|-17477|1", _
+		"exit|-7636|-18030|671", _
+		"wait|100", _
+		"move|1857|2561|1", _
+		"dialog|G.O.L.E.M.|0x88,0x87", _
+		"move|2082|2596|1", _
+		"dialog|G.O.L.E.M.|0x88", _
+		"move|2334|2643|1", _
+		"dialog|G.O.L.E.M.|0x88,0x87", _
+		"move|2370|3762|1", _
+		"wait|100", _
+		"move|5756|526|1", _
+		"move|6913|-2398|1", _
+		"wait|100", _
+		"move|4901|-5051|1", _
+		"wait|6300", _
+		"move|2643|-3608|1", _
+		"move|5422|-4884|1", _
+		"move|7698|-3307|1", _
+		"move|5644|-5661|1", _
+		"move|3273|-8011|1", _
+		"move|2225|-3573|1", _
+		"move|6520|-3836|1", _
+		"move|5658|-5163|1", _
+		"talk|Sif Shadowhunter", _
+		"move|14731|-5776|1", _
+		"wait|100", _
+		"move|15432|-17509|1", _
+		"exit|15446|-18281|672", _
+		"move|313|3810|1", _
+		"dialog|G.O.L.E.M.|0x88", _
+		"move|-11|3815|1", _
+		"dialog|G.O.L.E.M.|0x88", _
+		"move|-329|3818|1", _
+		"dialog|G.O.L.E.M.|0x88", _
+		"wait|100", _
+		"move|-1805|3022|1", _
+		"move|0|4120|1", _
+		"move|1958|3226|1", _
+		"move|1269|2013|1", _
+		"move|-820|778|1", _
+		"move|15|153|1", _
+		"move|-167|684|1", _
+		"waitmap|652" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_finding_the_bloodstone()
+	Local $l_as[26] = [ _
+		"dialog|Inscription Stone|0x84", _
+		"waitmap|661", _
+		"move|17494|15175|1", _
+		"move|16243|10279|1", _
+		"move|15709|8096|1", _
+		"kill|Inscribed Sentry", _
+		"kill|Inscribed Sentry", _
+		"move|15181|5611|1", _
+		"wait|10000", _
+		"move|18089|15393|1", _
+		"gadget|Inscription Stone|18168|15240", _
+		"wait|10000", _
+		"exit|19119|15988|662", _
+		"move|13810|-5801|1", _
+		"kill|Inscribed Sentry", _
+		"kill|Inscribed Sentry", _
+		"kill|Inscribed Sentry", _
+		"move|13882|-8673|1", _
+		"wait|10000", _
+		"move|16501|-10195|1", _
+		"gadget|Inscription Stone|16712|-10366", _
+		"wait|10000", _
+		"exit|17326|-10300|663", _
+		"move|-11979|-16822|1", _
+		"move|-14856|-16744|1", _
+		"waitmap|638" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_genius_operated_living_enchanted_manifestation()
+	Local $l_as[27] = [ _
+		"travel|640", _
+		"party", _
+		"move|16109|15251|1", _
+		"dialog|Mamp|0x81,0x84", _
+		"waitmap|664", _
+		"move|-20477|8497|1", _
+		"move|-18454|11236|1", _
+		"move|-16538|14435|1", _
+		"move|-11017|12502|1", _
+		"move|-9218|11874|1", _
+		"move|-7822|13260|1", _
+		"flag|-7822|13260", _
+		"move|-16410|14331|1", _
+		"move|-17709|10878|1", _
+		"move|-16464|9059|1", _
+		"wait|3100", _
+		"move|-17866|11514|1", _
+		"move|-16301|14454|1", _
+		"move|-13433|14038|1", _
+		"move|-7787|13260|1", _
+		"move|-8632|12975|1", _
+		"wait|300000", _
+		"unflag", _
+		"move|-5942|15794|1", _
+		"waitmap|640", _
+		"move|16082|15252|1", _
+		"dialog|Mamp|0x839307" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_the_elusive_golemancer()
+	Local $l_as[81] = [ _
+		"dialog|Blimm|0x86,0x84", _
+		"move|-18595|16631|1", _
+		"move|-19435|15626|1", _
+		"exit|-20202|14705|658", _
+		"move|-14626|12238|1", _
+		"dialog|Worker Golem|0x81", _
+		"move|-17511|7379|1", _
+		"move|-15986|3506|1", _
+		"wait|600", _
+		"move|-11892|-3480|1", _
+		"gadget|Golem Disabling Lever|-11737|-3710", _
+		"move|-16895|-618|1", _
+		"exit|-17506|-578|659", _
+		"move|16166|-17658|1", _
+		"gadget|Mystical Keyholder|15979|-17531", _
+		"move|18044|-17162|1", _
+		"move|17462|-15851|1", _
+		"move|17862|-13835|1", _
+		"move|15725|-13580|1", _
+		"gadget|Mystical Keyholder|15551|-13705", _
+		"move|18365|-13907|1", _
+		"move|17849|-16170|1", _
+		"move|16156|-17984|1", _
+		"move|18094|-15751|1", _
+		"move|17656|-12869|1", _
+		"move|16336|-13932|1", _
+		"wait|400", _
+		"wait|100", _
+		"move|13355|-12923|1", _
+		"talk|Worker Golem", _
+		"wait|3800", _
+		"move|13126|-12889|1", _
+		"wait|8100", _
+		"move|11789|-12459|1", _
+		"wait|3000", _
+		"move|11319|-12281|1", _
+		"wait|3500", _
+		"move|10316|-11976|1", _
+		"wait|7900", _
+		"move|9280|-11554|1", _
+		"wait|8300", _
+		"move|8207|-11183|1", _
+		"wait|10300", _
+		"move|7010|-10767|1", _
+		"wait|8100", _
+		"move|3244|-9279|1", _
+		"wait|600", _
+		"move|3237|-11816|1", _
+		"move|8|-12353|1", _
+		"talk|Worker Golem", _
+		"move|-2558|-15286|1", _
+		"talk|Worker Golem", _
+		"move|2904|-16544|1", _
+		"move|3161|-17126|1", _
+		"wait|500", _
+		"move|3396|-16161|1", _
+		"wait|3100", _
+		"move|5450|-19196|1", _
+		"flag|5450|-19196", _
+		"move|5450|-19196|1", _
+		"move|7512|-19115|1", _
+		"pickup|22782", _
+		"move|5628|-19288|1", _
+		"gadget|Unstable Magical Energy Storage|5356|-19374", _
+		"kill|Indestructible Golem", _
+		"drop", _
+		"pickup|22782", _
+		"gadget|Unstable Magical Energy Storage|5356|-19374", _
+		"kill|Indestructible Golem", _
+		"drop", _
+		"pickup|22782", _
+		"gadget|Unstable Magical Energy Storage|5356|-19374", _
+		"kill|Indestructible Golem", _
+		"drop", _
+		"move|6955|-20655|1", _
+		"exit|6719|-21196|660", _
+		"move|-12109|10735|1", _
+		"move|-12178|12641|1", _
+		"move|-13122|14083|1", _
+		"move|-14959|16051|1", _
+		"waitmap|640" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_warband_of_brothers()
+	Local $l_as[53] = [ _
+		"travel|648", _
+		"move|-18862|17929|1", _
+		"dialog|Gron Fierceclaw|0x86,0x84", _
+		"waitmap|666", _
+		"move|-10008|599|1", _
+		"move|-11045|2230|1", _
+		"move|-12264|3332|1", _
+		"move|-8019|4391|1", _
+		"move|-6423|5525|1", _
+		"kill|Charr Prison Guard", _
+		"move|-4181|6568|1", _
+		"pickup|25413", _
+		"move|-8108|6180|1", _
+		"pickup|25413", _
+		"move|-10243|4960|1", _
+		"pickup|25413", _
+		"move|-12704|3484|1", _
+		"pickup|25413", _
+		"move|-4358|6264|1", _
+		"gadget|Charr Prison Lock|-3963|6390", _
+		"move|3225|8428|1", _
+		"move|-14309|2504|1", _
+		"move|-18673|818|1", _
+		"exit|-19279|552|667", _
+		"move|-1702|11590|1", _
+		"pickup|25413", _
+		"move|-2090|11359|1", _
+		"gadget|Charr Prison Lock|-2254|11176", _
+		"move|-2463|8881|1", _
+		"move|-2051|10637|1", _
+		"wait|5500", _
+		"move|16028|8852|1", _
+		"exit|16657|8712|668", _
+		"move|17203|-6240|1", _
+		"pickup|25413", _
+		"gadget|Charr Prison Lock|17159|-6461", _
+		"move|19008|-10634|1", _
+		"move|18661|-12008|1", _
+		"move|18073|-14440|1", _
+		"pickup|25413", _
+		"move|18077|-14657|1", _
+		"gadget|Charr Prison Lock|18147|-14974", _
+		"move|8664|-10595|1", _
+		"pickup|25413", _
+		"move|9610|-12208|1", _
+		"pickup|25413", _
+		"move|10344|-13831|1", _
+		"pickup|25413", _
+		"move|10298|-14635|1", _
+		"pickup|25413", _
+		"gadget|Charr Prison Lock|10034|-14899", _
+		"move|1111|-8282|1", _
+		"waitmap|648" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_boreal_to_eotn()
+	Local $l_as[20] = [ _
+		"travel|675", _
+		"party", _
+		"move|5330|-27919|1", _
+		"exit|4799|-27876|499", _
+		"move|3136|-24396|1", _
+		"wait|200", _
+		"move|3542|-22151|1", _
+		"wait|16100", _
+		"dialog|Jora|0x839104", _
+		"move|-2188|-14339|1", _
+		"move|2404|-15330|1", _
+		"wait|200", _
+		"move|6162|-12536|1", _
+		"move|7751|-11407|1", _
+		"move|7406|-9367|1", _
+		"wait|200", _
+		"move|4863|-7815|1", _
+		"move|4042|-4044|1", _
+		"move|2636|-275|1", _
+		"waitmap|642" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_eotn_to_gunnars()
+	Local $l_as[30] = [ _
+		"travel|642", _
+		"party", _
+		"move|-1814|2917|1", _
+		"move|-964|2270|1", _
+		"move|-115|1677|1", _
+		"move|718|1060|1", _
+		"exit|1522|464|499", _
+		"move|2233|77|1", _
+		"move|2586|2100|1", _
+		"move|2547|4173|1", _
+		"move|2588|6226|1", _
+		"move|1481|7941|1", _
+		"move|498|9692|1", _
+		"move|661|11769|1", _
+		"move|1021|13809|1", _
+		"move|800|15865|1", _
+		"move|465|17890|1", _
+		"move|375|19935|1", _
+		"move|-912|21480|1", _
+		"move|-1995|23186|1", _
+		"move|-2682|25118|1", _
+		"move|-3591|26974|1", _
+		"exit|-4031|27872|548", _
+		"move|11007|-13090|1", _
+		"move|12261|-11439|1", _
+		"move|11975|-9409|1", _
+		"move|11775|-7333|1", _
+		"move|13639|-6465|1", _
+		"move|14546|-6043|1", _
+		"exit|15578|-6548|644" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_eotn_to_jalis()
+	Local $l_as[7] = [ _
+		"travel|642", _
+		"party", _
+		"move|-8723|-3870|1", _
+		"exit|-10008|-3860|625", _
+		"move|-4884|17746|1", _
+		"move|-4884|17746|1", _
+		"move|-4884|17746|1" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_gunnars_to_longeyes()
+	Local $l_as[28] = [ _
+		"travel|644", _
+		"party", _
+		"move|15886|-6688|1", _
+		"exit|15183|-6382|548", _
+		"move|14234|-3639|1", _
+		"move|14945|1198|1", _
+		"move|14856|4450|1", _
+		"move|16039|5238|1", _
+		"move|17835|6892|1", _
+		"move|19469|7258|1", _
+		"move|19128|10532|1", _
+		"move|22362|13906|1", _
+		"move|20039|15751|1", _
+		"move|16295|16370|1", _
+		"exit|16392|16769|482", _
+		"move|-11233|-16723|1", _
+		"move|-7656|-13250|1", _
+		"move|-6672|-13081|1", _
+		"move|-5498|-11905|1", _
+		"move|-3598|-11163|1", _
+		"move|-3014|-9265|1", _
+		"move|-1002|-8065|1", _
+		"move|3533|-9983|1", _
+		"move|7472|-10943|1", _
+		"move|12985|-15342|1", _
+		"move|17306|-17686|1", _
+		"move|19048|-18814|1", _
+		"exit|19634|-19119|650" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_gunnars_to_sifhala()
+	Local $l_as[32] = [ _
+		"travel|644", _
+		"party", _
+		"move|16004|-6544|1", _
+		"exit|15193|-6387|548", _
+		"move|13410|-3952|1", _
+		"move|10150|-323|1", _
+		"move|8119|2417|1", _
+		"move|5626|2300|1", _
+		"move|1010|1936|1", _
+		"move|-500|2100|1", _
+		"move|-1200|3400|1", _
+		"move|-2013|3261|1", _
+		"move|-3767|3390|1", _
+		"move|-7325|2670|1", _
+		"move|-9556|5570|1", _
+		"move|-11109|6200|1", _
+		"move|-14153|5198|1", _
+		"move|-18538|7080|1", _
+		"move|-22718|8758|1", _
+		"move|-25531|10925|1", _
+		"exit|-26333|11242|513", _
+		"move|14399|-16963|1", _
+		"move|12510|-13414|1", _
+		"move|12012|-9633|1", _
+		"move|11484|-5569|1", _
+		"move|12457|-412|1", _
+		"move|13399|4328|1", _
+		"move|14001|8677|1", _
+		"move|14211|12433|1", _
+		"move|13847|15850|1", _
+		"move|13596|18951|1", _
+		"exit|13568|19432|643" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_longeyes_to_doomlore()
+	Local $l_as[27] = [ _
+		"travel|650", _
+		"party", _
+		"move|-22469|13328|1", _
+		"exit|-21791|12596|649", _
+		"move|-18582|10400|1", _
+		"move|-13987|10079|1", _
+		"move|-10701|9980|1", _
+		"move|-7341|9354|1", _
+		"move|-4437|8519|1", _
+		"move|-446|8262|1", _
+		"move|3324|8156|1", _
+		"move|7149|8495|1", _
+		"move|11734|7775|1", _
+		"move|15031|9168|1", _
+		"move|18175|10690|1", _
+		"move|20370|12353|1", _
+		"move|22427|14882|1", _
+		"move|24355|15175|1", _
+		"exit|25188|15229|647", _
+		"move|-16293|-716|1", _
+		"move|-13618|405|1", _
+		"move|-13257|2634|1", _
+		"move|-15959|6655|1", _
+		"move|-14466|9742|1", _
+		"move|-13779|11592|1", _
+		"move|-14930|13146|1", _
+		"exit|-15582|13866|648" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_olafstead_to_umbral_grotto()
+	Local $l_as[42] = [ _
+		"travel|645", _
+		"party", _
+		"move|-883|1212|1", _
+		"exit|-1452|1178|553", _
+		"move|-3272|-730|1", _
+		"move|-3173|-2716|1", _
+		"move|-3166|-3963|1", _
+		"move|-4055|-4363|1", _
+		"move|-6963|-3716|1", _
+		"move|-11110|-5252|1", _
+		"move|-14969|-6789|1", _
+		"move|-19739|-9123|1", _
+		"move|-22088|-10958|1", _
+		"move|-24811|-12084|1", _
+		"exit|-25980|-13109|566", _
+		"move|22596|12732|1", _
+		"move|18976|11094|1", _
+		"move|16437|9139|1", _
+		"move|15407|7549|1", _
+		"move|14353|7411|1", _
+		"move|13416|4369|1", _
+		"move|13585|156|1", _
+		"move|14162|-1488|1", _
+		"move|13520|-3782|1", _
+		"move|11266|-4885|1", _
+		"move|7803|-2784|1", _
+		"move|6405|1634|1", _
+		"move|6023|4174|1", _
+		"move|3499|7248|1", _
+		"move|3548|7485|1", _
+		"move|1051|7097|1", _
+		"move|-1762|5021|1", _
+		"move|-4137|4404|1", _
+		"move|-5300|1686|1", _
+		"move|-7645|1717|1", _
+		"move|-8373|2406|1", _
+		"move|-11244|3637|1", _
+		"move|-14829|4883|1", _
+		"move|-18093|5580|1", _
+		"move|-20727|5951|1", _
+		"move|-22424|6340|1", _
+		"exit|-22985|6893|639" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_sifhalla_to_olafstead()
+	Local $l_as[42] = [ _
+		"travel|643", _
+		"party", _
+		"move|13511|19647|1", _
+		"exit|13596|19212|513", _
+		"move|13946|14287|1", _
+		"move|14388|10508|1", _
+		"move|14100|8500|1", _
+		"move|14288|6756|1", _
+		"move|14684|3461|1", _
+		"move|13005|2702|1", _
+		"move|10141|2868|1", _
+		"move|5936|3486|1", _
+		"move|3749|3286|1", _
+		"move|-12|-245|1", _
+		"move|-2285|-2268|1", _
+		"move|-2515|-3421|1", _
+		"move|-3937|-3302|1", _
+		"move|-5991|-4153|1", _
+		"move|-6873|-7715|1", _
+		"move|-7917|-9408|1", _
+		"move|-9268|-10470|1", _
+		"move|-9944|-13188|1", _
+		"move|-10744|-16592|1", _
+		"move|-12095|-20022|1", _
+		"move|-11484|-22223|1", _
+		"move|-11179|-24669|1", _
+		"move|-11041|-25654|1", _
+		"exit|-11020|-26164|553", _
+		"move|-997|15641|1", _
+		"move|-1723|11580|1", _
+		"move|-2496|7633|1", _
+		"move|-1901|4041|1", _
+		"move|-3998|972|1", _
+		"move|-4223|-2591|1", _
+		"move|-4014|-4621|1", _
+		"move|-2510|-3570|1", _
+		"move|-2980|-2797|1", _
+		"move|-3477|-1458|1", _
+		"move|-2889|134|1", _
+		"move|-1891|1086|1", _
+		"move|-1394|1212|1", _
+		"exit|-1090|1276|645" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_tarnished_to_rata()
+	Local $l_as[29] = [ _
+		"travel|641", _
+		"party", _
+		"move|22425|-12046|1", _
+		"exit|19089|-10621|572", _
+		"move|18184|-7413|1", _
+		"move|17945|-5154|1", _
+		"move|16707|-3236|1", _
+		"move|19499|7|1", _
+		"move|20078|1566|1", _
+		"move|20919|7808|1", _
+		"move|18432|7579|1", _
+		"move|16062|8801|1", _
+		"move|14848|8332|1", _
+		"move|12101|9560|1", _
+		"move|9699|10557|1", _
+		"move|7245|11574|1", _
+		"move|4707|12059|1", _
+		"move|1915|13594|1", _
+		"move|-657|14760|1", _
+		"move|-2543|14793|1", _
+		"move|-3038|15199|1", _
+		"move|-4057|16237|1", _
+		"exit|-3987|16860|501", _
+		"move|-11733|-11176|1", _
+		"move|-16270|-9512|1", _
+		"move|-20738|-7199|1", _
+		"move|-24031|-5271|1", _
+		"move|-25487|-4223|1", _
+		"exit|-26256|-4119|640" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_umbral_grotto_to_vlox()
+	Local $l_as[19] = [ _
+		"travel|639", _
+		"party", _
+		"move|-22642|10693|1", _
+		"move|-24541|11572|1", _
+		"exit|-26044|10600|604", _
+		"move|-13779|18460|1", _
+		"move|-13808|16443|1", _
+		"move|-14953|13219|1", _
+		"move|-17230|9955|1", _
+		"move|-16309|7242|1", _
+		"move|-16267|5037|1", _
+		"move|-17457|1883|1", _
+		"move|-17889|-1213|1", _
+		"move|-16952|-3971|1", _
+		"move|-17606|-7403|1", _
+		"move|-16885|-10820|1", _
+		"move|-18921|-11643|1", _
+		"move|-19455|-11828|1", _
+		"exit|-19922|-11963|624" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_vlox_to_gadds()
+	Local $l_as[31] = [ _
+		"travel|624", _
+		"party", _
+		"move|16356|14638|1", _
+		"move|15737|13131|1", _
+		"exit|15471|12385|485", _
+		"move|13958|10940|1", _
+		"move|11597|6915|1", _
+		"move|10650|1716|1", _
+		"move|10843|-1363|1", _
+		"move|9931|-4878|1", _
+		"move|9027|-6093|1", _
+		"move|8213|-10234|1", _
+		"move|9694|-14933|1", _
+		"move|10640|-18085|1", _
+		"exit|8944|-20527|581", _
+		"move|-14101|8760|1", _
+		"move|-11921|9941|1", _
+		"move|-9500|9850|1", _
+		"move|-7806|9829|1", _
+		"move|-6000|10500|1", _
+		"move|-4170|11332|1", _
+		"move|-1382|12572|1", _
+		"move|1604|15277|1", _
+		"move|6106|14173|1", _
+		"move|10786|13449|1", _
+		"move|12491|15101|1", _
+		"move|14073|16225|1", _
+		"move|16029|16965|1", _
+		"move|17143|13564|1", _
+		"move|16173|11678|1", _
+		"exit|14106|12184|638" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_vlox_to_tarnished()
+	Local $l_as[38] = [ _
+		"travel|624", _
+		"party", _
+		"move|16356|14638|1", _
+		"move|15737|13131|1", _
+		"exit|15471|12385|485", _
+		"move|13332|10849|1", _
+		"move|9207|7159|1", _
+		"move|5716|3650|1", _
+		"move|2240|1816|1", _
+		"move|1385|400|1", _
+		"move|-1866|-1750|1", _
+		"move|-2633|-2353|1", _
+		"move|-3011|-4905|1", _
+		"move|-4797|-6259|1", _
+		"move|-7678|-6762|1", _
+		"move|-10550|-7143|1", _
+		"move|-12773|-9580|1", _
+		"move|-15232|-12603|1", _
+		"move|-16008|-14516|1", _
+		"move|-17457|-14900|1", _
+		"move|-17390|-18140|1", _
+		"move|-19796|-19468|1", _
+		"exit|-20455|-19872|572", _
+		"move|23025|13777|1", _
+		"move|21148|14764|1", _
+		"move|18471|13653|1", _
+		"move|13930|11237|1", _
+		"move|13921|8353|1", _
+		"move|16721|8155|1", _
+		"move|17776|7048|1", _
+		"move|19784|8485|1", _
+		"move|21026|7583|1", _
+		"move|20337|3354|1", _
+		"move|19155|-394|1", _
+		"move|16802|-3632|1", _
+		"move|18186|-7187|1", _
+		"move|18793|-10097|1", _
+		"exit|19072|-10799|641" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_Recipe_heart_of_the_shiverpeaks()
+	Local $l_as[68] = [ _
+		"travel|642", _
+		"party", _
+		"move|117|1606|1", _
+		"exit|801|1068|499", _
+		"move|-8696|-3832|1", _
+		"exit|-10012|-3870|625", _
+		"move|-4838|17784|1", _
+		"dialog|Jalis Ironhammer|0x833101", _
+		"move|6025|7355|1", _
+		"exit|5979|7661|607", _
+		"move|7424|758|1", _
+		"dialog|Budger Blackpowder|0x833104", _
+		"move|12224|-2976|1", _
+		"wait|4300", _
+		"talk|Budger Blackpowder", _
+		"move|12216|-3011|1", _
+		"drop", _
+		"move|16981|-5961|1", _
+		"wait|200", _
+		"move|18161|-6911|1", _
+		"exit|19234|-6894|608", _
+		"move|-15406|-5638|1", _
+		"move|-17112|-3788|1", _
+		"wait|3100", _
+		"talk|Budger Blackpowder", _
+		"move|-17108|-3743|1", _
+		"drop", _
+		"move|-16576|1836|1", _
+		"wait|200", _
+		"move|-18046|2889|1", _
+		"exit|-18707|3647|609", _
+		"move|1317|-17229|1", _
+		"wait|3500", _
+		"talk|Budger Blackpowder", _
+		"move|1283|-17241|1", _
+		"drop", _
+		"move|-4920|-9366|1", _
+		"move|-5195|-11412|1", _
+		"wait|3500", _
+		"talk|Budger Blackpowder", _
+		"move|-5161|-11471|1", _
+		"drop", _
+		"move|-6314|-12157|1", _
+		"wait|200", _
+		"move|-5852|-16125|1", _
+		"move|-5816|-16985|1", _
+		"gadget|Stone Pedestal|-5739|-17127", _
+		"move|-7233|-15837|1", _
+		"move|-7248|-16181|1", _
+		"talk|Budger Blackpowder", _
+		"kill|Cyndr the Mountain Heart", _
+		"drop", _
+		"move|-7233|-15837|1", _
+		"move|-7248|-16181|1", _
+		"talk|Budger Blackpowder", _
+		"kill|Cyndr the Mountain Heart", _
+		"drop", _
+		"move|-7233|-15837|1", _
+		"move|-7248|-16181|1", _
+		"talk|Budger Blackpowder", _
+		"kill|Cyndr the Mountain Heart", _
+		"drop", _
+		"move|-6126|-16994|1", _
+		"gadget|Stone Pedestal|-5739|-17127", _
+		"move|-6490|-17169|1", _
+		"gadget|Mountain Heart Chest|-6592|-16928", _
+		"waitmap|625", _
+		"dialog|Jalis Ironhammer|0x833107" _
+		]
+	Return $l_as
+EndFunc
+
+Func Story_RecipeSteps($a_s_Key)
+	Switch $a_s_Key
+		Case "a_little_help"
+			Return Story_Recipe_a_little_help()
+		Case "against_the_destroyers_start"
+			Return Story_Recipe_against_the_destroyers_start()
+		Case "finding_gadd"
+			Return Story_Recipe_finding_gadd()
+		Case "flames_of_the_bear_spirit"
+			Return Story_Recipe_flames_of_the_bear_spirit()
+		Case "lab_space"
+			Return Story_Recipe_lab_space()
+		Case "northern_allies_reward"
+			Return Story_Recipe_northern_allies_reward()
+		Case "search_for_the_ebon_vanguard"
+			Return Story_Recipe_search_for_the_ebon_vanguard()
+		Case "the_big_unfriendly_yotun"
+			Return Story_Recipe_the_big_unfriendly_yotun()
+		Case "the_dawn_of_rebellion"
+			Return Story_Recipe_the_dawn_of_rebellion()
+		Case "the_final_vision"
+			Return Story_Recipe_the_final_vision()
+		Case "tracking_the_nornbear"
+			Return Story_Recipe_tracking_the_nornbear()
+		Case "vision_of_the_raven_spirit"
+			Return Story_Recipe_vision_of_the_raven_spirit()
+		Case "what_lies_beneath"
+			Return Story_Recipe_what_lies_beneath()
+		Case "what_must_be_done"
+			Return Story_Recipe_what_must_be_done()
+		Case "a_gate_too_far"
+			Return Story_Recipe_a_gate_too_far()
+		Case "a_time_for_heroes"
+			Return Story_Recipe_a_time_for_heroes()
+		Case "against_the_charr"
+			Return Story_Recipe_against_the_charr()
+		Case "assault_on_the_stronghold"
+			Return Story_Recipe_assault_on_the_stronghold()
+		Case "blood_washes_blood"
+			Return Story_Recipe_blood_washes_blood()
+		Case "curse_of_the_nornbear"
+			Return Story_Recipe_curse_of_the_nornbear()
+		Case "destructions_depths"
+			Return Story_Recipe_destructions_depths()
+		Case "finding_the_bloodstone"
+			Return Story_Recipe_finding_the_bloodstone()
+		Case "genius_operated_living_enchanted_manifestation"
+			Return Story_Recipe_genius_operated_living_enchanted_manifestation()
+		Case "the_elusive_golemancer"
+			Return Story_Recipe_the_elusive_golemancer()
+		Case "warband_of_brothers"
+			Return Story_Recipe_warband_of_brothers()
+		Case "boreal_to_eotn"
+			Return Story_Recipe_boreal_to_eotn()
+		Case "eotn_to_gunnars"
+			Return Story_Recipe_eotn_to_gunnars()
+		Case "eotn_to_jalis"
+			Return Story_Recipe_eotn_to_jalis()
+		Case "gunnars_to_longeyes"
+			Return Story_Recipe_gunnars_to_longeyes()
+		Case "gunnars_to_sifhala"
+			Return Story_Recipe_gunnars_to_sifhala()
+		Case "longeyes_to_doomlore"
+			Return Story_Recipe_longeyes_to_doomlore()
+		Case "olafstead_to_umbral_grotto"
+			Return Story_Recipe_olafstead_to_umbral_grotto()
+		Case "sifhalla_to_olafstead"
+			Return Story_Recipe_sifhalla_to_olafstead()
+		Case "tarnished_to_rata"
+			Return Story_Recipe_tarnished_to_rata()
+		Case "umbral_grotto_to_vlox"
+			Return Story_Recipe_umbral_grotto_to_vlox()
+		Case "vlox_to_gadds"
+			Return Story_Recipe_vlox_to_gadds()
+		Case "vlox_to_tarnished"
+			Return Story_Recipe_vlox_to_tarnished()
+		Case "heart_of_the_shiverpeaks"
+			Return Story_Recipe_heart_of_the_shiverpeaks()
+	EndSwitch
+	Local $l_as[0]
+	Return $l_as
+EndFunc
+

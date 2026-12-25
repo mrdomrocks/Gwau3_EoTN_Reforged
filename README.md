@@ -1,69 +1,47 @@
-# Eye of the North quest review
+# Eye of the North Story Completer
 
-Review of [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) for building a new GwAu3 bot that completes Eye of the North quests.
+GwAu3 bot that completes the Eye of the North primary story in normal mode, from the campaign access quest through A Time for Heroes and the Against the Destroyers reward.
 
-The older [Py4GW](https://github.com/apoguita/Py4GW) repository is retired. This review uses Reforged `main` at commit `251a93f` (25 Dec 2026).
+The recorded routes, dialog ids, and mission steps come from [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) at commit `251a93f`. The script uses the same GwAu3 include layout as the Factions Character Leveler: AutoIt3 x86, `API\_GwAu3.au3`, Pathfinder when its maps are already installed, and UtilityAI for combat.
 
-## Verdict
+## Run
 
-Reforged has enough recorded routes, dialogs, and storyline scripts to design the bot. It does not contain a finished Eye of the North completer.
+1. Copy this folder into `GwAu3\Scripts\EotN-Story-Completer` so `EotN_Story_Completer.au3` can include `..\..\API\_GwAu3.au3`.
+2. Launch Guild Wars and log the character in.
+3. Run `EotN_Story_Completer.au3` with AutoIt3 x86.
+   On Windows the script asks for administrator rights so it can read the client. On Linux under Wine it stays in the current process; launch it inside the same Wine prefix as Guild Wars.
+4. Pick the character and click Start.
 
-The furthest storyline bot, `Widgets/Automation/Bots/Levelers/Eotn storyline BT.py`, runs the Norn, Ebon Vanguard, and Asura arcs, then Heart of the Shiverpeaks and Destruction's Depths. It never runs A Time for Heroes, which is the mission that finishes Against the Destroyers.
+The bot sets normal mode, adds unlocked heroes (Gwen, Vekk, Ogden, and any other story heroes already available), and fills with henchmen only when no hero can be added.
 
-## Sources in Reforged
+Progress is written to `Progress\<Character Name>.txt`. Click a row in the list to set a different resume point. A character with no progress file is placed from the quest log and the unlocked outposts.
 
-| Source | Role |
-| --- | --- |
-| `json/modular/quests/eotn`, `missions/eotn`, `routes/eotn`, `dungeons` | Recorded steps: map ids, waypoints, dialog ids |
-| `Sources/modular_data/prebuilt/modular_eotn.py` | 36-phase campaign order. `create_eotn_campaign_bot` is unused by widgets |
-| `Widgets/Automation/Bots/Levelers/Eotn storyline BT.py` | Longest storyline run. Stops after Destruction's Depths |
-| `Widgets/Automation/Bots/Levelers/Eotn storyline bot.py` | Stops after Finding the Bloodstone |
-| `Widgets/Automation/Bots/Levelers/Eotn storyline bot Multibox.py` | Same cutoff, no heroes |
-| `Widgets/Automation/Bots/Levelers/Factions/Factions Character Leveler.py` | Factions start into Eye of the North, hub quests, then Auspicious Beginnings to level 20 |
+Pathfinder is used when `GWPathfinder.dll` and its maps are already in the API plugin folder. If they are missing, the bot walks the recorded waypoints directly and does not download the map archive.
 
-Quest ids live in `Py4GWCoreLib/enums_src/Quest_enums.py`. The client quest API can read completion and the quest log. The recorded recipes do not gate on those checks.
+## What it completes
 
-## Primary storyline
+1. Access: I Feel the Earth Move Under Cantha's Feet, What Lies Beneath, or Hole of Istan, then Boreal Station and Ice Cliff Chasms.
+2. Hall of Monuments: the scrying pool, The Missing Vanguard, Northern Allies, and The Knowledgeable Asura.
+3. Outpost unlocks from Gunnar's Hold through Rata Sum.
+4. Asura arc: Finding Gadd, Finding the Bloodstone, Lab Space, The Elusive Golemancer, A Little Help, and G.O.L.E.M.
+5. Ebon Vanguard arc: Search for the Ebon Vanguard, Against the Charr, The Dawn of Rebellion, Warband of Brothers, What Must Be Done, and Assault on the Stronghold.
+6. Norn arc: Tracking the Nornbear, Curse of the Nornbear, Flames of the Bear Spirit, Blood Washes Blood, Vision of the Raven Spirit, and A Gate Too Far.
+7. Finale: the final scrying-pool vision, Heart of the Shiverpeaks, Destruction's Depths, and A Time for Heroes.
 
-Compared with the [wiki list of Eye of the North missions and primary quests](https://wiki.guildwars.com/wiki/List_of_Eye_of_the_North_missions_and_primary_quests).
+A Time for Heroes follows the normal-mode shore plan: clear the Destroyers of Life, then fight the Great Destroyer, then hand the quest in to High Priest Alkar.
 
-Usable paths exist for the Factions access start, the three story arcs, Heart of the Shiverpeaks, and Destruction's Depths. The storyline BT folds some quests together: Flames of the Bear Spirit sits inside Blood Washes Blood, and Against the Charr plus The Dawn of Rebellion sit inside Search for the Ebon Vanguard.
+## Limits
 
-Partial:
+This is a normal-mode primary-story completer. It does not run hard mode, dungeons other than Heart of the Shiverpeaks, or secondary quests such as The Big Unfriendly Jotun.
 
-- What Lies Beneath is recorded, and the storyline bots do not run it.
-- The Beginning of the End is only implied by the access path.
-- Against the Destroyers is started, not finished.
-- Northern Allies, The Knowledgeable Asura, and The Missing Vanguard are taken by the Factions leveler and are not completed as named story phases.
-- A Little Help JSON stops before G.O.L.E.M. The storyline BT continues into the mission.
-- Against the Charr JSON is five steps.
-- The Final Vision is a cinematic, and the JSON only walks to the scrying pool.
+The character should already be able to leave the starter island and reach Kaineng Center, Lion's Arch, or Kamadan. A Factions character that has finished the Factions Character Leveler through the Eye of the North pool can start from the Hall of Monuments or Gunnar's Hold.
 
-Missing:
+Mission fights depend on the character's own skill bar and the hero bars already on the heroes. The bot loads the Factions leveler bars for Gwen, Vekk, Ogden, Mox, and Olias when those heroes join.
 
-- Hole of Istan, the Nightfall start.
-- A Time for Heroes as a real mission run. The JSON is eight steps, and the storyline bots omit it.
+Wintersday outposts are used when Lion's Arch, Kamadan, or Eye of the North is the event map.
 
-## Other Eye of the North content
+## Credit
 
-Outpost unlock walks exist as route JSON and as older scripts under `Sources/aC_Scripts`. The only secondary quest with a modular recipe is The Big Unfriendly Jotun. The Factions leveler completes Punch the Clown for the Kilroy farm. Title farms, Vaettir, and skill unlocks are separate bots, not story completion.
-
-[Issue 73](https://github.com/apoguita/Py4GW_Reforged/issues/73) records dialog failures on the storyline bot, including Finding Gadd and G.O.L.E.M. A GwAu3 bot should confirm quest state after a dialog, not treat a sent dialog id as success.
-
-## GwAu3 bot plan
-
-Port quest ids, map ids, dialog ids, and waypoints. Keep the AutoIt API used by the existing Factions leveler. Do not carry over the Py4GW in-process Python runtime.
-
-1. Access. Detect the Prophecies, Factions, or Nightfall start. Reach Boreal Station and the Eye of the North.
-2. Hall of Monuments. Unlock Gwen, Ogden, and Vekk. Take the hub quests and the story book.
-3. Outposts. Walk each unlock route once, then travel.
-4. Three arcs. Run Norn, Vanguard, and Asura, gated by the quest log.
-5. Finale. Final Vision, Heart of the Shiverpeaks, Destruction's Depths, and a rewritten A Time for Heroes.
-6. Later. Secondary quests, hero quests, skill unlocks, and title farms.
-
-Build rules:
-
-- Gate every phase on quest id, map id, and reward state.
-- Add heroes as the story grants them.
-- Prefer map-load and out-of-combat checks over recorded waits.
-- Keep the first slice to the primary storyline through A Time for Heroes.
+- Route and dialog source: Py4GW Reforged, by Apo
+- Framework: GwAu3
+- Access path through the Hall of Monuments follows the Factions Character Leveler route by Apo and Wick

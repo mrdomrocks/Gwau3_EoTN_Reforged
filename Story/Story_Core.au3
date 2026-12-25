@@ -1,0 +1,874 @@
+#include-once
+
+; Travel, movement, combat, dialog, party, and quest helpers.
+
+Func Out($a_s_Text)
+	Log_Info($a_s_Text, "EotN", 0)
+EndFunc
+
+Func Story_LogCallback($a_s_Message, $a_i_MsgType = 0, $a_s_Author = "")
+	#forceref $a_i_MsgType, $a_s_Author
+	If $g_h_LogEdit = 0 Then Return
+	Local $l_s_Now = GUICtrlRead($g_h_LogEdit)
+	GUICtrlSetData($g_h_LogEdit, $l_s_Now & $a_s_Message & @CRLF)
+	_GUICtrlEdit_Scroll($g_h_LogEdit, $SB_SCROLLCARET)
+EndFunc
+
+Func Story_NormName($a_s_Name)
+	Local $l_i_Nul = StringInStr($a_s_Name, Chr(0))
+	If $l_i_Nul > 0 Then $a_s_Name = StringLeft($a_s_Name, $l_i_Nul - 1)
+	Return StringStripWS($a_s_Name, 3)
+EndFunc
+
+Func Story_Fold($a_s_Name)
+	$a_s_Name = StringLower(Story_NormName($a_s_Name))
+	$a_s_Name = StringReplace($a_s_Name, ".", "")
+	$a_s_Name = StringReplace($a_s_Name, "'", "")
+	$a_s_Name = StringReplace($a_s_Name, " ", "")
+	$a_s_Name = StringReplace($a_s_Name, "-", "")
+	Return $a_s_Name
+EndFunc
+
+Func Story_IsWine()
+	DllCall("ntdll.dll", "ptr", "wine_get_version")
+	Return @error = 0
+EndFunc
+
+Func Story_EnsureAdmin()
+	If Story_IsWine() Or IsAdmin() Then Return
+	Local $l_i_Arg
+	For $l_i_Arg = 1 To $CmdLine[0]
+		If $CmdLine[$l_i_Arg] = "-elevated" Then
+			MsgBox(16, "Eye of the North Story Completer", "Windows needs this script to run as administrator so it can read Guild Wars.")
+			Exit
+		EndIf
+	Next
+	Local $l_s_Args = ""
+	If Not @Compiled Then $l_s_Args = '"' & @ScriptFullPath & '"'
+	For $l_i_Arg = 1 To $CmdLine[0]
+		Local $l_s_One = $CmdLine[$l_i_Arg]
+		If StringInStr($l_s_One, " ") Or $l_s_One = "" Then $l_s_One = '"' & $l_s_One & '"'
+		If $l_s_Args <> "" Then $l_s_Args &= " "
+		$l_s_Args &= $l_s_One
+	Next
+	If $l_s_Args <> "" Then $l_s_Args &= " "
+	$l_s_Args &= "-elevated"
+	ShellExecute(@AutoItExe, $l_s_Args, @ScriptDir, "runas")
+	Exit
+EndFunc
+
+Func Story_WaitMs($a_i_Ms)
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < $a_i_Ms
+		If $g_b_StoryPaused Then Return False
+		Story_SkipCinematic()
+		If Story_ShouldFight() Then Story_CombatTick()
+		Sleep(100)
+	WEnd
+	Return True
+EndFunc
+
+Func Story_PlayingCinematic()
+	If Map_GetInstanceInfo("IsLoading") Then Return False
+	Local $l_p = Game_GetGameInfo("Cinematic")
+	If $l_p = 0 Then Return False
+	If Memory_Read($l_p) = 0 And Memory_Read($l_p + 0x4) = 0 Then Return False
+	Return True
+EndFunc
+
+Func Story_SkipCinematic()
+	If Not Story_PlayingCinematic() Then
+		$g_b_CinematicLogged = False
+		Return False
+	EndIf
+	If $g_h_CinematicSkip <> 0 And TimerDiff($g_h_CinematicSkip) < 250 Then Return True
+	Cinematic_SkipCinematic()
+	$g_h_CinematicSkip = TimerInit()
+	If Not $g_b_CinematicLogged Then
+		Out("[Move] Skipping cinematic")
+		$g_b_CinematicLogged = True
+	EndIf
+	Return True
+EndFunc
+
+Func Story_WaitCinematic($a_i_Start = 8000, $a_i_Play = 180000)
+	Local $l_h = TimerInit()
+	Local $l_b_Saw = False
+	While TimerDiff($l_h) < $a_i_Start
+		If $g_b_StoryPaused Then Return False
+		If Story_PlayingCinematic() Or Map_GetInstanceInfo("IsLoading") Then
+			$l_b_Saw = True
+			ExitLoop
+		EndIf
+		Sleep(150)
+	WEnd
+	If Not $l_b_Saw Then Return True
+	$l_h = TimerInit()
+	While Story_PlayingCinematic() Or Map_GetInstanceInfo("IsLoading")
+		If $g_b_StoryPaused Then Return False
+		If TimerDiff($l_h) > $a_i_Play Then
+			Out("[Move] Cinematic skip timed out")
+			Return False
+		EndIf
+		Story_SkipCinematic()
+		Sleep(200)
+	WEnd
+	Return Story_WaitReady()
+EndFunc
+
+Func Story_WaitReady($a_i_Timeout = 45000)
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < $a_i_Timeout
+		If $g_b_StoryPaused Then Return False
+		Story_SkipCinematic()
+		If Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 Then
+			Sleep(400)
+			If Not Map_GetInstanceInfo("IsLoading") Then Return True
+		EndIf
+		Sleep(200)
+	WEnd
+	Return Not Map_GetInstanceInfo("IsLoading")
+EndFunc
+
+Func Story_WaitMap($a_i_Map, $a_i_Timeout = 45000)
+	Local $l_i_Want = Story_ResolveMap($a_i_Map)
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < $a_i_Timeout
+		If $g_b_StoryPaused Then Return False
+		Story_SkipCinematic()
+		If Story_MapMatches(Map_GetMapID(), $l_i_Want) And Not Map_GetInstanceInfo("IsLoading") Then Return Story_WaitReady()
+		Sleep(200)
+	WEnd
+	Out("[Move] Timed out waiting for map " & $a_i_Map & " (still " & Map_GetMapID() & ")")
+	Return Story_MapMatches(Map_GetMapID(), $l_i_Want)
+EndFunc
+
+Func Story_MapMatches($a_i_Have, $a_i_Want)
+	If $a_i_Have = $a_i_Want Then Return True
+	If Story_IsEotn($a_i_Have) And Story_IsEotn($a_i_Want) Then Return True
+	If Story_IsLionsArch($a_i_Have) And Story_IsLionsArch($a_i_Want) Then Return True
+	If Story_IsKamadan($a_i_Have) And Story_IsKamadan($a_i_Want) Then Return True
+	Return False
+EndFunc
+
+Func Story_IsEotn($a_i_Map = -1)
+	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
+	Return $a_i_Map = $MAP_EOTN Or $a_i_Map = $MAP_EOTN_EVENT
+EndFunc
+
+Func Story_IsLionsArch($a_i_Map = -1)
+	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
+	Return $a_i_Map = $MAP_LIONS_ARCH Or $a_i_Map = $MAP_LIONS_ARCH_WINTERSDAY
+EndFunc
+
+Func Story_IsKamadan($a_i_Map = -1)
+	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
+	Return $a_i_Map = $MAP_KAMADAN Or $a_i_Map = $MAP_KAMADAN_WINTERSDAY
+EndFunc
+
+Func Story_ResolveMap($a_i_Map)
+	If $a_i_Map = $MAP_EOTN Or $a_i_Map = $MAP_EOTN_EVENT Then
+		If Story_IsEotn() Then Return Map_GetMapID()
+		If Map_IsMapUnlocked($MAP_EOTN_EVENT) Then Return $MAP_EOTN_EVENT
+		Return $MAP_EOTN
+	EndIf
+	If $a_i_Map = $MAP_LIONS_ARCH Or $a_i_Map = $MAP_LIONS_ARCH_WINTERSDAY Then
+		If Story_IsLionsArch() Then Return Map_GetMapID()
+		If Map_IsMapUnlocked($MAP_LIONS_ARCH_WINTERSDAY) Then Return $MAP_LIONS_ARCH_WINTERSDAY
+		Return $MAP_LIONS_ARCH
+	EndIf
+	If $a_i_Map = $MAP_KAMADAN Or $a_i_Map = $MAP_KAMADAN_WINTERSDAY Then
+		If Story_IsKamadan() Then Return Map_GetMapID()
+		If Map_IsMapUnlocked($MAP_KAMADAN_WINTERSDAY) Then Return $MAP_KAMADAN_WINTERSDAY
+		Return $MAP_KAMADAN
+	EndIf
+	Return $a_i_Map
+EndFunc
+
+Func Story_MapUnlocked($a_i_Map)
+	$a_i_Map = Story_ResolveMap($a_i_Map)
+	If Map_IsMapUnlocked($a_i_Map) Then Return True
+	If $a_i_Map = $MAP_EOTN And Map_IsMapUnlocked($MAP_EOTN_EVENT) Then Return True
+	If $a_i_Map = $MAP_LIONS_ARCH And Map_IsMapUnlocked($MAP_LIONS_ARCH_WINTERSDAY) Then Return True
+	If $a_i_Map = $MAP_KAMADAN And Map_IsMapUnlocked($MAP_KAMADAN_WINTERSDAY) Then Return True
+	Return False
+EndFunc
+
+Func Story_ShouldFight()
+	If Map_GetInstanceInfo("IsLoading") Then Return False
+	If Map_GetInstanceInfo("IsOutpost") Then Return False
+	Return True
+EndFunc
+
+Func Story_EnsureCombat()
+	If Not Story_ShouldFight() Then
+		$g_b_SkillCacheReady = False
+		Return True
+	EndIf
+	Local $l_i_Map = Map_GetMapID()
+	If $g_b_SkillCacheReady And $g_i_SkillCacheMap = $l_i_Map Then Return True
+	Local $l_b_Cached = False
+	If Map_GetInstanceInfo("IsExplorable") Then
+		$l_b_Cached = Cache_SkillBar()
+	Else
+		UAI_CacheSkillBar()
+		$l_b_Cached = True
+	EndIf
+	If $l_b_Cached Then
+		$g_b_SkillCacheReady = True
+		$g_i_SkillCacheMap = $l_i_Map
+		Return True
+	EndIf
+	Return False
+EndFunc
+
+Func Story_CombatTick()
+	If Not Story_ShouldFight() Then Return
+	If Agent_GetAgentInfo(-2, "IsDead") Then Return
+	Story_EnsureCombat()
+	Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+	UAI_Fight($l_f_X, $l_f_Y, 1250, 3500)
+EndFunc
+
+Func Story_EnsurePathfinder()
+	If $g_b_PathfinderReady Then Return True
+	Local $l_s_Dll = $DLL_PATH
+	Local $l_s_Dir = StringRegExpReplace($l_s_Dll, "\\[^\\]+$", "")
+	If Not FileExists($l_s_Dll) Then
+		Out("[Move] Pathfinder DLL is not next to the API. Walking recorded points directly.")
+		Return False
+	EndIf
+	If Not FileExists($l_s_Dir & "\maps") And Not FileExists($l_s_Dir & "\maps.rar") Then
+		Out("[Move] Pathfinder maps are missing. Walking recorded points directly.")
+		Return False
+	EndIf
+	$g_bPathfinder_Debug = False
+	If Pathfinder_Initialize() Then
+		$g_b_PathfinderReady = True
+		Out("[Move] Pathfinder is ready")
+		Return True
+	EndIf
+	Out("[Move] Pathfinder did not start. Walking recorded points directly.")
+	Return False
+EndFunc
+
+Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
+	Local $l_i_Start = Map_GetMapID()
+	Local $l_h = TimerInit()
+	Local $l_f_Last = 999999
+	Local $l_i_Stuck = 0
+	While TimerDiff($l_h) < $a_i_Timeout
+		If $g_b_StoryPaused Then Return False
+		Story_SkipCinematic()
+		If Map_GetMapID() <> $l_i_Start Then Return True
+		If Story_IsWiped() Then Return False
+		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+		If Story_ShouldFight() And Story_EnemyNear(1100) Then
+			Story_CombatTick()
+			If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+		EndIf
+		Local $l_i_Plane = Agent_GetAgentInfo(-2, "Plane")
+		Map_MoveLayer($a_f_X, $a_f_Y, $l_i_Plane)
+		Sleep(250)
+		Local $l_f_Now = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
+		If $l_f_Now > $l_f_Last - 30 Then
+			$l_i_Stuck += 1
+		Else
+			$l_i_Stuck = 0
+		EndIf
+		$l_f_Last = $l_f_Now
+		If $l_i_Stuck >= 12 Then
+			Map_Move($a_f_X + Random(-180, 180), $a_f_Y + Random(-180, 180), 0)
+			Sleep(300)
+			$l_i_Stuck = 0
+		EndIf
+	WEnd
+	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Or Map_GetMapID() <> $l_i_Start
+EndFunc
+
+Func Story_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = True)
+	If $g_b_StoryPaused Then Return False
+	If Story_IsWiped() Then Return False
+	Local $l_i_Start = Map_GetMapID()
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+	If Story_ShouldFight() Then
+		$a_b_Combat = True
+		Story_EnsureCombat()
+	Else
+		$a_b_Combat = False
+	EndIf
+
+	Local $l_b_Ok = False
+	If Story_EnsurePathfinder() And Pathfinder_IsMapAvailable(Map_GetMapID(), Map_GetInstanceInfo("Type")) Then
+		Local $l_i_Aggro = -1
+		If $a_b_Combat Then $l_i_Aggro = 1250
+		Local $l_i_Ret = Pathfinder_MoveTo($a_f_X, $a_f_Y, -1, 0, $l_i_Aggro)
+		If $l_i_Ret = $PATHFINDER_MAP_CHANGED Or Map_GetMapID() <> $l_i_Start Then Return True
+		If $l_i_Ret = $PATHFINDER_DEFEATED Then Return False
+		$l_b_Ok = ($l_i_Ret = $PATHFINDER_OK)
+	EndIf
+	If Map_GetMapID() <> $l_i_Start Then Return True
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+	If Not $l_b_Ok Then $l_b_Ok = Story_MoveDirect($a_f_X, $a_f_Y)
+	If Map_GetMapID() <> $l_i_Start Then Return True
+	If $a_b_Combat Then Story_CombatTick()
+	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < ($STORY_ARRIVE + 80)
+EndFunc
+
+Func Story_EnemyNear($a_f_Range)
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "Allegiance") <> $GC_I_ALLEGIANCE_ENEMY Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		If Agent_GetDistance($i) <= $a_f_Range Then Return True
+	Next
+	Return False
+EndFunc
+
+Func Story_IsWiped()
+	If Map_GetInstanceInfo("IsLoading") Then Return False
+	If Party_GetPartyContextInfo("IsDefeated") Then Return True
+	Return False
+EndFunc
+
+Func Story_RecoverWipe()
+	If Not Story_IsWiped() And Not Agent_GetAgentInfo(-2, "IsDead") Then Return True
+	Out("[Move] Party is defeated. Returning to the outpost.")
+	Map_ReturnToOutpost()
+	Sleep(1000)
+	Return Story_WaitReady(60000)
+EndFunc
+
+Func Story_Travel($a_i_Map)
+	$a_i_Map = Story_ResolveMap($a_i_Map)
+	If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return Story_WaitReady()
+	If Not Story_MapUnlocked($a_i_Map) And Not Story_MapMatches(Map_GetMapID(), $a_i_Map) Then
+		Out("[Move] Map " & $a_i_Map & " is not unlocked yet")
+		Return False
+	EndIf
+	If Not Map_GetInstanceInfo("IsOutpost") Then
+		Map_ReturnToOutpost()
+		Story_WaitReady(45000)
+	EndIf
+	Out("[Move] Travel to map " & $a_i_Map)
+	If Not Map_TravelTo($a_i_Map) Then
+		Out("[Move] Travel to map " & $a_i_Map & " failed")
+		Return False
+	EndIf
+	$g_b_SkillCacheReady = False
+	Return Story_WaitMap($a_i_Map)
+EndFunc
+
+Func Story_TravelIfUnlocked($a_i_Map)
+	If Story_MapMatches(Map_GetMapID(), $a_i_Map) Then Return True
+	If Not Story_MapUnlocked($a_i_Map) Then Return False
+	Return Story_Travel($a_i_Map)
+EndFunc
+
+Func Story_Exit($a_f_X, $a_f_Y, $a_i_Map)
+	Local $l_i_Start = Map_GetMapID()
+	If Story_MapMatches($l_i_Start, $a_i_Map) Then Return True
+	Out("[Move] Exit to map " & $a_i_Map)
+	Story_MoveTo($a_f_X, $a_f_Y, True)
+	If Story_MapMatches(Map_GetMapID(), $a_i_Map) Then Return Story_WaitReady()
+	Local $i
+	For $i = 1 To 8
+		If Map_GetMapID() <> $l_i_Start Then ExitLoop
+		Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
+		Sleep(400)
+	Next
+	If Map_GetMapID() <> $l_i_Start Then Return Story_WaitMap($a_i_Map, 30000) Or Story_WaitReady()
+	Out("[Move] Did not leave through " & Round($a_f_X) & ", " & Round($a_f_Y))
+	Return False
+EndFunc
+
+Func Story_FindByName($a_s_Name, $a_f_Range = 6000)
+	Local $l_s_Want = Story_Fold($a_s_Name)
+	If $l_s_Want = "" Then Return 0
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		Local $l_s_Have = Story_Fold(Agent_GetAgentInfo($i, "Name"))
+		If $l_s_Have = "" Then ContinueLoop
+		If $l_s_Have <> $l_s_Want And Not StringInStr($l_s_Have, $l_s_Want) And Not StringInStr($l_s_Want, $l_s_Have) Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistance($i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+Func Story_FindByModel($a_i_Model, $a_f_Range = 6000)
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Number(Agent_GetAgentInfo($i, "PlayerNumber")) <> $a_i_Model Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistance($i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+Func Story_FindNearestTalk($a_f_X, $a_f_Y, $a_f_Range = 500)
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		Local $l_i_Alleg = Agent_GetAgentInfo($i, "Allegiance")
+		Local $l_b_Gadget = Agent_GetAgentInfo($i, "IsGadgetType")
+		If $l_i_Alleg <> $GC_I_ALLEGIANCE_NPC And Not $l_b_Gadget Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($a_f_X, $a_f_Y, $i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+Func Story_FindQuestNpc($a_f_Range = 2500)
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "HasQuest") Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistance($i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+Func Story_FindGadgetAt($a_f_X, $a_f_Y, $a_f_Range = 600)
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Not Agent_GetAgentInfo($i, "IsGadgetType") Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($a_f_X, $a_f_Y, $i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+Func Story_FindGroundModel($a_i_Model, $a_f_Range = 2500)
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		Local $l_i_ItemModel = Item_GetItemInfoByAgentID($i, "ModelID")
+		If Number($l_i_ItemModel) <> $a_i_Model Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistance($i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+Func Story_AgentId($a_i_Agent)
+	Local $l_i_Id = Number(Agent_GetAgentInfo($a_i_Agent, "ID"))
+	If $l_i_Id = 0 Then $l_i_Id = Number($a_i_Agent)
+	Return $l_i_Id
+EndFunc
+
+Func Story_Approach($a_i_Agent, $a_i_Timeout = 8000)
+	If $a_i_Agent = 0 Then Return False
+	Local $l_i_Id = Story_AgentId($a_i_Agent)
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < $a_i_Timeout
+		If $g_b_StoryPaused Then Return False
+		If Agent_GetAgentPtr($a_i_Agent) = 0 Then Return False
+		If Agent_GetDistance($a_i_Agent) < $STORY_TALK Then Return True
+		Map_Move(Agent_GetAgentInfo($a_i_Agent, "X"), Agent_GetAgentInfo($a_i_Agent, "Y"), 20)
+		Sleep(200)
+	WEnd
+	Return Agent_GetDistance($a_i_Agent) < ($STORY_TALK + 80)
+EndFunc
+
+Func Story_Interact($a_i_Agent)
+	If $a_i_Agent = 0 Then Return False
+	Local $l_i_Id = Story_AgentId($a_i_Agent)
+	Agent_ChangeTarget($l_i_Id)
+	Sleep(150)
+	If Agent_GetAgentInfo($a_i_Agent, "IsGadgetType") Then
+		Agent_GoSignpost($l_i_Id)
+	Else
+		Agent_GoNPC($l_i_Id)
+	EndIf
+	Sleep(400)
+	Return Story_Approach($a_i_Agent)
+EndFunc
+
+Func Story_SendDialogs($a_s_Ids)
+	Local $l_as = StringSplit($a_s_Ids, ",", 2)
+	Local $i
+	For $i = 0 To UBound($l_as) - 1
+		Local $l_s = StringStripWS($l_as[$i], 3)
+		If $l_s = "" Then ContinueLoop
+		Local $l_i = Number($l_s)
+		Out("[Dialog] " & $l_s)
+		Ui_Dialog($l_i)
+		Sleep(700)
+		Story_SkipCinematic()
+	Next
+	Return True
+EndFunc
+
+Func Story_ResolveNamed($a_s_Name)
+	Local $l_i = Story_FindByName($a_s_Name)
+	If $l_i <> 0 Then Return $l_i
+	If Story_Fold($a_s_Name) = Story_Fold("Jora") Then
+		$l_i = Story_FindByModel($MODEL_JORA)
+		If $l_i = 0 Then $l_i = Story_FindByModel($MODEL_JORA_ALT)
+	EndIf
+	If Story_Fold($a_s_Name) = Story_Fold("Gwen") Then $l_i = Story_FindByModel($MODEL_GWEN)
+	If Story_Fold($a_s_Name) = Story_Fold("Ogden Stonehealer") Then $l_i = Story_FindByModel($MODEL_OGDEN)
+	If Story_Fold($a_s_Name) = Story_Fold("Vekk") Then $l_i = Story_FindByModel($MODEL_VEKK)
+	If Story_Fold($a_s_Name) = Story_Fold("Scrying Pool") Then $l_i = Story_FindByModel($MODEL_POOL)
+	If $l_i = 0 Then $l_i = Story_FindQuestNpc(1800)
+	Return $l_i
+EndFunc
+
+Func Story_TalkName($a_s_Name)
+	Local $l_i = 0
+	If $a_s_Name = "" Then
+		$l_i = Story_FindQuestNpc(2500)
+		If $l_i = 0 Then $l_i = Story_FindNearestTalk(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), 600)
+	Else
+		$l_i = Story_ResolveNamed($a_s_Name)
+	EndIf
+	If $l_i = 0 Then
+		Out("[Dialog] Could not find " & $a_s_Name)
+		Return False
+	EndIf
+	Story_MoveTo(Agent_GetAgentInfo($l_i, "X"), Agent_GetAgentInfo($l_i, "Y"), Story_ShouldFight())
+	If $a_s_Name = "" Then
+		Local $l_i_Again = Story_FindQuestNpc(800)
+		If $l_i_Again = 0 Then $l_i_Again = Story_FindNearestTalk(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), 500)
+		If $l_i_Again <> 0 Then $l_i = $l_i_Again
+	Else
+		Local $l_i_Named = Story_ResolveNamed($a_s_Name)
+		If $l_i_Named <> 0 Then $l_i = $l_i_Named
+	EndIf
+	If $l_i = 0 Or Agent_GetAgentPtr($l_i) = 0 Then Return False
+	Return Story_Interact($l_i)
+EndFunc
+
+Func Story_DialogName($a_s_Name, $a_s_Ids)
+	If $a_s_Name = "Scrying Pool" Then Return Story_UseScryingPool()
+	If Not Story_TalkName($a_s_Name) Then
+		; Quest objects sometimes have no usable name until approached.
+		Local $l_i = Story_FindQuestNpc(2200)
+		If $l_i = 0 Then Return False
+		Story_MoveTo(Agent_GetAgentInfo($l_i, "X"), Agent_GetAgentInfo($l_i, "Y"), Story_ShouldFight())
+		If Not Story_Interact($l_i) Then Return False
+	EndIf
+	Sleep(400)
+	Story_SendDialogs($a_s_Ids)
+	Story_WaitCinematic(2500, 120000)
+	Return True
+EndFunc
+
+Func Story_UseGadget($a_s_Name, $a_f_X, $a_f_Y, $a_s_Ids = "")
+	If $a_f_X <> 0 Or $a_f_Y <> 0 Then Story_MoveTo($a_f_X, $a_f_Y, True)
+	Local $l_i = 0
+	If $a_s_Name <> "" Then $l_i = Story_FindByName($a_s_Name, 1200)
+	If $l_i = 0 And ($a_f_X <> 0 Or $a_f_Y <> 0) Then $l_i = Story_FindGadgetAt($a_f_X, $a_f_Y, 800)
+	If $l_i = 0 Then $l_i = Story_FindNearestTalk($a_f_X, $a_f_Y, 700)
+	If $l_i = 0 Then
+		Out("[Dialog] Gadget " & $a_s_Name & " was not found")
+		Return False
+	EndIf
+	If Not Story_Interact($l_i) Then Return False
+	If $a_s_Ids <> "" Then Story_SendDialogs($a_s_Ids)
+	Sleep(500)
+	Return True
+EndFunc
+
+Func Story_PickupModel($a_i_Model)
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < 12000
+		If $g_b_StoryPaused Then Return False
+		Local $l_i = Story_FindGroundModel($a_i_Model)
+		If $l_i <> 0 Then
+			Story_MoveTo(Agent_GetAgentInfo($l_i, "X"), Agent_GetAgentInfo($l_i, "Y"), True)
+			Agent_ChangeTarget(Story_AgentId($l_i))
+			Sleep(150)
+			Item_PickUpItem(Story_AgentId($l_i))
+			Sleep(700)
+			Return True
+		EndIf
+		Sleep(250)
+	WEnd
+	Out("[Item] Ground model " & $a_i_Model & " was not found")
+	Return False
+EndFunc
+
+Func Story_KillName($a_s_Name, $a_i_Timeout = 90000)
+	Out("[Combat] Fighting " & $a_s_Name)
+	Local $l_h = TimerInit()
+	Local $l_b_Seen = False
+	While TimerDiff($l_h) < $a_i_Timeout
+		If $g_b_StoryPaused Then Return False
+		If Story_IsWiped() Then Return False
+		Story_SkipCinematic()
+		Local $l_i = Story_FindByName($a_s_Name, 5000)
+		If $l_i = 0 Then
+			If $l_b_Seen Then Return True
+			Story_CombatTick()
+			Sleep(250)
+			ContinueLoop
+		EndIf
+		If Agent_GetAgentInfo($l_i, "IsDead") Then Return True
+		$l_b_Seen = True
+		Story_MoveTo(Agent_GetAgentInfo($l_i, "X"), Agent_GetAgentInfo($l_i, "Y"), True)
+		Agent_ChangeTarget(Story_AgentId($l_i))
+		Agent_Attack(Story_AgentId($l_i), True)
+		Story_CombatTick()
+	WEnd
+	Local $l_i_Left = Story_FindByName($a_s_Name, 5000)
+	If $l_i_Left = 0 Or Agent_GetAgentInfo($l_i_Left, "IsDead") Then Return True
+	Out("[Combat] " & $a_s_Name & " is still alive")
+	Return False
+EndFunc
+
+Func Story_HasQuest($a_i_Quest)
+	If $a_i_Quest = 0 Then Return False
+	Return Quest_GetQuestInfo($a_i_Quest, "HasQuest")
+EndFunc
+
+Func Story_QuestReady($a_i_Quest)
+	If Not Story_HasQuest($a_i_Quest) Then Return False
+	Return Quest_GetQuestInfo($a_i_Quest, "IsCompleted")
+EndFunc
+
+Func Story_QuestDialog($a_i_Quest, $a_i_Kind)
+	; Accept is 0x008<quest>01, reward is 0x008<quest>07, written as the dialog id the client expects.
+	Return Number("0x" & Hex(BitOR(0x00800000, BitShift($a_i_Quest, -8), $a_i_Kind), 8))
+EndFunc
+
+Func Story_AcceptQuest($a_i_Quest, $a_s_Name = "")
+	If Story_HasQuest($a_i_Quest) Then Return True
+	If $a_s_Name <> "" Then Story_TalkName($a_s_Name)
+	Ui_AcceptQuest($a_i_Quest)
+	Sleep(600)
+	Ui_Dialog(Story_QuestDialog($a_i_Quest, 0x01))
+	Sleep(600)
+	Return Story_HasQuest($a_i_Quest)
+EndFunc
+
+Func Story_RewardQuest($a_i_Quest, $a_s_Name = "")
+	If Not Story_HasQuest($a_i_Quest) Then Return True
+	If Not Story_QuestReady($a_i_Quest) Then Return False
+	If $a_s_Name <> "" Then Story_TalkName($a_s_Name)
+	If $a_s_Name = "" Then
+		Local $l_f_X = Quest_GetQuestInfo($a_i_Quest, "MarkerX")
+		Local $l_f_Y = Quest_GetQuestInfo($a_i_Quest, "MarkerY")
+		If $l_f_X <> 0 Or $l_f_Y <> 0 Then Story_MoveTo($l_f_X, $l_f_Y, Story_ShouldFight())
+		Local $l_i = Story_FindQuestNpc(1500)
+		If $l_i = 0 Then $l_i = Story_FindNearestTalk(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), 400)
+		If $l_i <> 0 Then Story_Interact($l_i)
+	EndIf
+	Ui_Dialog(Story_QuestDialog($a_i_Quest, 0x07))
+	Sleep(700)
+	Ui_RewardQuest($a_i_Quest)
+	Sleep(700)
+	Return Not Story_HasQuest($a_i_Quest)
+EndFunc
+
+Func Story_WaitQuestReady($a_i_Quest, $a_i_Timeout = 180000)
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < $a_i_Timeout
+		If $g_b_StoryPaused Then Return False
+		If Story_IsWiped() Then Return False
+		Story_SkipCinematic()
+		If Not Story_HasQuest($a_i_Quest) Then Return True
+		If Story_QuestReady($a_i_Quest) Then Return True
+		If Story_ShouldFight() Then Story_CombatTick()
+		Sleep(300)
+	WEnd
+	Return Story_QuestReady($a_i_Quest) Or Not Story_HasQuest($a_i_Quest)
+EndFunc
+
+Func Story_HeroCount()
+	Local $l_i = Party_GetPartyContextInfo("HeroCount")
+	If $l_i > 0 Then Return $l_i
+	Return Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
+EndFunc
+
+Func Story_PartyHasHero($a_i_Hero)
+	Local $l_i_Count = Story_HeroCount()
+	Local $i
+	For $i = 1 To $l_i_Count
+		If Party_GetMyPartyHeroInfo($i, "HeroID") = $a_i_Hero Then Return True
+	Next
+	Return False
+EndFunc
+
+Func Story_PartySize()
+	Local $l_i = 1 + Story_HeroCount()
+	Local $l_i_Hench = Party_GetMyPartyInfo("ArrayHenchmanPartyMemberSize")
+	If $l_i_Hench > 0 Then $l_i += $l_i_Hench
+	Return $l_i
+EndFunc
+
+Func Story_TryAddHero($a_i_Hero, $a_s_Bar)
+	If Story_PartyHasHero($a_i_Hero) Then Return True
+	Local $l_i_Max = Map_GetCurrentAreaInfo("MaxPartySize")
+	If $l_i_Max <= 0 Then $l_i_Max = 4
+	If Story_PartySize() >= $l_i_Max Then Return False
+	Party_AddHero($a_i_Hero)
+	Sleep(400)
+	If Not Story_PartyHasHero($a_i_Hero) Then Return False
+	Local $l_i_Count = Story_HeroCount()
+	Local $i
+	For $i = 1 To $l_i_Count
+		If Party_GetMyPartyHeroInfo($i, "HeroID") = $a_i_Hero Then
+			If $a_s_Bar <> "" Then Attribute_LoadSkillTemplate($a_s_Bar, $i)
+			ExitLoop
+		EndIf
+	Next
+	Return True
+EndFunc
+
+Func Story_AddHenchmen()
+	Local $l_i_Max = Map_GetCurrentAreaInfo("MaxPartySize")
+	If $l_i_Max <= 0 Then $l_i_Max = 4
+	Local $i
+	For $i = 1 To 10
+		If Story_PartySize() >= $l_i_Max Then ExitLoop
+		Party_AddNpc($i)
+		Sleep(250)
+	Next
+EndFunc
+
+Func Story_PrepareParty()
+	If Not Map_GetInstanceInfo("IsOutpost") Then Return True
+	Ui_SetDifficulty(False)
+	Sleep(200)
+	Story_TryAddHero($GC_I_HERO_ID_GWEN, "OQhkAsC8gFKgGckjHFRUGCA")
+	Story_TryAddHero($GC_I_HERO_ID_VEKK, "OgVDI8gsCawROeUEtZIA")
+	Story_TryAddHero($GC_I_HERO_ID_OGDEN_STONEHEALER, "OwUUMsG/E4GgMnZskzkIZQAA")
+	Story_TryAddHero($GC_I_HERO_ID_MOX, "OgCikys8wchuD4xb5VAAAAAA")
+	Story_TryAddHero($GC_I_HERO_ID_OLIAS, "OABBYJ8YmVhmZCAAAA")
+	Story_TryAddHero($GC_I_HERO_ID_JORA, "")
+	Story_TryAddHero($GC_I_HERO_ID_XANDRA, "")
+	Story_TryAddHero($GC_I_HERO_ID_PYRE_FIERCESHOT, "")
+	Story_TryAddHero($GC_I_HERO_ID_LIVIA, "")
+	If Story_HeroCount() = 0 Then Story_AddHenchmen()
+	Return True
+EndFunc
+
+Func Story_FlagHeroes($a_f_X, $a_f_Y)
+	Party_CommandAll($a_f_X, $a_f_Y)
+	Sleep(200)
+EndFunc
+
+Func Story_UnflagHeroes()
+	Party_CancelAll()
+	Sleep(200)
+EndFunc
+
+Func Story_UseScryingPool()
+	Out("[Move] Using the scrying pool")
+	Story_MoveTo(-6662, 6584, False)
+	Local $l_i_Pool = Story_FindByModel($MODEL_POOL, 800)
+	If $l_i_Pool = 0 Then $l_i_Pool = Story_FindGadgetAt(-6662, 6584, 500)
+	If $l_i_Pool = 0 Then $l_i_Pool = Story_FindByName("Scrying Pool", 800)
+	If $l_i_Pool = 0 Then
+		Out("[Move] Scrying pool was not found")
+		Return False
+	EndIf
+	Story_Interact($l_i_Pool)
+	Sleep(500)
+	Local $l_ai[6] = [0x839104, 0x64C, 0x64E, 0x63A, 0x63C, 0x63F]
+	Local $i
+	For $i = 0 To 5
+		If Story_PlayingCinematic() Or Map_GetMapID() <> $MAP_HOM Then ExitLoop
+		Ui_Dialog($l_ai[$i])
+		Sleep(800)
+	Next
+	Story_WaitCinematic(10000, 180000)
+	If Map_GetMapID() <> $MAP_HOM Then Map_WaitMapLoading($MAP_HOM, -1, 30000)
+	Return Story_WaitReady()
+EndFunc
+
+Func Story_ProgressPath()
+	Local $l_s = Story_NormName(Player_GetCharName())
+	If $l_s = "" Then $l_s = $g_s_CharName
+	$l_s = StringRegExpReplace($l_s, '[\\/:*?"<>|]', "_")
+	DirCreate(@ScriptDir & "\Progress")
+	Return @ScriptDir & "\Progress\" & $l_s & ".txt"
+EndFunc
+
+Func Story_SaveProgress()
+	Local $l_s_Path = Story_ProgressPath()
+	Local $l_h = FileOpen($l_s_Path, 2)
+	If $l_h = -1 Then Return
+	FileWriteLine($l_h, "# Current step: " & $g_i_Step)
+	Local $i
+	For $i = 0 To $STORY_STEP_COUNT - 1
+		If $g_ab_StepDone[$i] Then FileWriteLine($l_h, $g_as_StepNames[$i])
+	Next
+	FileClose($l_h)
+EndFunc
+
+Func Story_LoadProgress()
+	Local $l_s_Path = Story_ProgressPath()
+	If Not FileExists($l_s_Path) Then Return False
+	Local $l_h = FileOpen($l_s_Path, 0)
+	If $l_h = -1 Then Return False
+	Local $l_i_Current = -1
+	While 1
+		Local $l_s = FileReadLine($l_h)
+		If @error Then ExitLoop
+		$l_s = StringStripWS($l_s, 3)
+		If StringLeft($l_s, 15) = "# Current step:" Then
+			$l_i_Current = Number(StringStripWS(StringTrimLeft($l_s, 15), 3))
+			ContinueLoop
+		EndIf
+		Local $i
+		For $i = 0 To $STORY_STEP_COUNT - 1
+			If $l_s = $g_as_StepNames[$i] Then $g_ab_StepDone[$i] = True
+		Next
+	WEnd
+	FileClose($l_h)
+	If $l_i_Current >= 0 Then $g_i_Step = $l_i_Current
+	Return True
+EndFunc
+
+Func Story_MarkDone($a_i_Step)
+	If $a_i_Step < 0 Or $a_i_Step >= $STORY_STEP_COUNT Then Return
+	$g_ab_StepDone[$a_i_Step] = True
+	Story_SaveProgress()
+EndFunc
