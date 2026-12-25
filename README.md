@@ -6,7 +6,7 @@ The recorded routes, dialog ids, and mission steps come from [Py4GW Reforged](ht
 
 ## Run
 
-1. Copy this folder into `GwAu3\Scripts\EotN-Story-Completer` so `EotN_Story_Completer.au3` can include `..\..\API\_GwAu3.au3`.
+1. Keep this folder at `GwAu3-main\Scripts\Gwau3_EoTN_Reforged-main` so `EotN_Story_Completer.au3` can include `..\..\API\_GwAu3.au3`.
 2. Launch Guild Wars and log the character in.
 3. Run `EotN_Story_Completer.au3` with AutoIt3 x86.
    On Windows the script asks for administrator rights so it can read the client. On Linux under Wine it stays in the current process; launch it inside the same Wine prefix as Guild Wars.
