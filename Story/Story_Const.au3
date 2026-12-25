@@ -28,13 +28,13 @@ Global Const $STORY_STEP_WARBAND = 22
 Global Const $STORY_STEP_MUST_BE_DONE = 23
 Global Const $STORY_STEP_ASSAULT = 24
 Global Const $STORY_STEP_VANGUARD_REWARD = 25
-Global Const $STORY_STEP_ALLIES_REWARD = 26
-Global Const $STORY_STEP_TRACKING = 27
-Global Const $STORY_STEP_CURSE = 28
-Global Const $STORY_STEP_FLAMES = 29
-Global Const $STORY_STEP_BLOOD = 30
-Global Const $STORY_STEP_VISION = 31
-Global Const $STORY_STEP_GATE = 32
+Global Const $STORY_STEP_TRACKING = 26
+Global Const $STORY_STEP_CURSE = 27
+Global Const $STORY_STEP_FLAMES = 28
+Global Const $STORY_STEP_BLOOD = 29
+Global Const $STORY_STEP_VISION = 30
+Global Const $STORY_STEP_GATE = 31
+Global Const $STORY_STEP_ALLIES_REWARD = 32
 Global Const $STORY_STEP_FINAL_VISION = 33
 Global Const $STORY_STEP_HEART = 34
 Global Const $STORY_STEP_DEPTHS = 35
@@ -70,13 +70,13 @@ Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"What Must Be Done", _
 		"Assault on the Stronghold", _
 		"The Missing Vanguard", _
-		"Northern Allies", _
 		"Tracking the Nornbear", _
 		"Curse of the Nornbear", _
 		"Flames of the Bear Spirit", _
 		"Blood Washes Blood", _
 		"Vision of the Raven Spirit", _
 		"A Gate Too Far", _
+		"Northern Allies", _
 		"The Final Vision", _
 		"Heart of the Shiverpeaks", _
 		"Destruction's Depths", _

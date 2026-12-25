@@ -96,7 +96,7 @@ Func Msn_PrepareParty($a_s_Mission, $a_i_Outpost = 0)
 EndFunc
 
 Func Story_ZaishenMission($a_s_Name, $a_i_Quest, $a_s_RewardNpc = "")
-	If Story_QuestSettled($a_i_Quest) And Not Story_HasQuest($a_i_Quest) And Story_LaterQuestInLog($a_i_Quest) Then Return True
+	If Story_QuestSettled($a_i_Quest) Then Return True
 	If Story_HasQuest($a_i_Quest) And Story_QuestReady($a_i_Quest) Then Return Story_FinishQuest($a_i_Quest, $a_s_RewardNpc)
 	$g_b_MsnHardMode = False
 	Ui_SetDifficulty(False)
@@ -105,5 +105,6 @@ Func Story_ZaishenMission($a_s_Name, $a_i_Quest, $a_s_RewardNpc = "")
 	Local $l_b_Done = Msn_RunMission($a_s_Name)
 	Story_WaitCinematic(4000, 120000)
 	If Story_HasQuest($a_i_Quest) Then Return Story_FinishQuest($a_i_Quest, $a_s_RewardNpc)
-	Return $l_b_Done Or Not Story_HasQuest($a_i_Quest)
+	If Story_QuestSettled($a_i_Quest) Then Return True
+	Return $l_b_Done
 EndFunc
