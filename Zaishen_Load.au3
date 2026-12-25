@@ -56,6 +56,7 @@ Global Const $MSN_AG_THRONE = 0
 
 $g_b_MsnHardMode = False
 $g_b_Vanquisher_UnlockOutposts = False
+$g_b_Vanquisher_UsePathfinder = True
 $g_s_TeamIni = @ScriptDir & "\Teams.ini"
 
 Func Msn_Log($a_s_Text)
@@ -99,6 +100,7 @@ Func Story_ZaishenMission($a_s_Name, $a_i_Quest, $a_s_RewardNpc = "")
 	If Story_HasQuest($a_i_Quest) And Story_QuestReady($a_i_Quest) Then Return Story_FinishQuest($a_i_Quest, $a_s_RewardNpc)
 	$g_b_MsnHardMode = False
 	Ui_SetDifficulty(False)
+	Story_EnsurePathfinder()
 	Story_PrepareParty()
 	Local $l_b_Done = Msn_RunMission($a_s_Name)
 	Story_WaitCinematic(4000, 120000)

@@ -416,7 +416,7 @@ Func Msn_WalkUpTo($a_f_X, $a_f_Y, $a_i_Try = 1)
     While TimerDiff($l_h_Walk) < 20000
         If Agent_GetDistanceToXY($a_f_X, $a_f_Y) <= $MSN_WALKUP_NEAR Then Return
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return
-        Move($a_f_X, $a_f_Y, 0)
+        Msn_PathStep($a_f_X, $a_f_Y)
         Sleep(300)
         If Agent_GetDistanceToXY($l_f_LastX, $l_f_LastY) > 30 Then
             $l_h_Still = TimerInit()
@@ -441,7 +441,7 @@ Func Msn_TalkToNpcOnce($a_i_Npc, $a_f_X, $a_f_Y, $a_s_Who)
     Local $l_h_Look = TimerInit()
     While $l_i_Agent = 0 And TimerDiff($l_h_Look) < 60000
         If Msn_ShouldStop() Then Return False
-        If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 200 Then Map_Move($a_f_X, $a_f_Y)
+        If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 200 Then Msn_PathStep($a_f_X, $a_f_Y)
         Sleep(500)
         $l_i_Agent = Msn_FindNpc($a_i_Npc, $a_f_X, $a_f_Y)
     WEnd
@@ -897,7 +897,7 @@ Func Msn_MissionWalk(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_s_Name, $a_i_
                 ExitLoop
             EndIf
             If $g_b_MsnFormed Or $g_b_MsnFormHeld Then Msn_FormHold(False) ; heroes follow again
-            Move($l_f_X, $l_f_Y, 0)
+            Msn_PathStep($l_f_X, $l_f_Y)
             Sleep(200)
             If TimerDiff($l_h_Stuck) > 3000 Then ; hardly moved in 3 s
                 ; Position can read stale while the game has us moving: not stuck, unless it happens 3 times running
@@ -919,6 +919,7 @@ Func Msn_MissionWalk(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_s_Name, $a_i_
                         ExitLoop
                     EndIf
                     $l_i_Tries += 1
+                    Msn_PathClear()
                     Msn_MissionUnstick($a_a_Path, $l_i_Idx - $l_i_Step, $l_f_X, $l_f_Y, $l_i_Tries)
                 EndIf
                 $l_f_LastX = Agent_GetAgentInfo(-2, "X")

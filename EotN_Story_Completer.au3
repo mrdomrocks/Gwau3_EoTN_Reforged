@@ -182,6 +182,7 @@ Func StartBot()
 	$g_b_NeedResume = True
 	$g_i_ProcessID = $l_i_Pid
 	Ui_SetDifficulty(False)
+	Story_EnsurePathfinder()
 	Out("Initialized for " & $g_s_CharName & ". Normal mode is selected.")
 EndFunc
 

@@ -222,17 +222,9 @@ EndFunc
 ; Load the GwAu3 Pathfinder plugin once. Its first use sets up the map data (Vanquisher_PathfinderMaps.au3).
 Func _Vanquisher_PathfinderReady()
     If $g_hPathfinderDLL <> 0 And $g_hPathfinderDLL <> -1 Then Return True
-    ; Off (the default): never loaded, nothing downloaded
+    ; The story completer loads the installed maps and does not download the archive.
     If Not $g_b_Vanquisher_UsePathfinder Then Return False
-    $DLL_PATH = @ScriptDir & "\..\API\Plugins\Pathfinder\GWPathfinder.dll"
-    If Not FileExists($DLL_PATH) Then Return False
-    ; No maps it can load: not loaded at all (it would say every map is there and then find no path)
-    If Not _Vanquisher_PathfinderGetMaps(StringLeft($DLL_PATH, StringInStr($DLL_PATH, "\", 0, -1) - 1)) Then Return False
-    CurrentAction("Loading the Pathfinder plugin...")
-    Local $l_b_Ready = Pathfinder_Initialize() <> 0
-    ; The plugin's debug logging is on by default (a line per path)
-    $g_bPathfinder_Debug = False
-    Return $l_b_Ready
+    Return Story_EnsurePathfinder()
 EndFunc
 
 ; The Pathfinder's instance type: 0 outpost, 1 explorable, -1 neither (loading), as its own movement code reads it

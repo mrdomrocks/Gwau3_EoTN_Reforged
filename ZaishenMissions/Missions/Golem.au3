@@ -712,12 +712,12 @@ EndFunc
 Func Msn_GlWalkInto(Const ByRef $a_a_Path, $a_i_Map)
     For $l_i_Idx = 0 To UBound($a_a_Path) - 1
         Local $l_h_Walk = TimerInit()
-        Map_Move($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1])
+        Msn_PathStep($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1])
         While Agent_GetDistanceToXY($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1]) > 150 And TimerDiff($l_h_Walk) < 30000
             If Msn_ShouldStop() Then Return False
             If Map_GetMapID() = $a_i_Map Or Map_GetInstanceInfo("IsLoading") Then Return Msn_GlAwaitMap($a_i_Map, 30000)
             Sleep(250)
-            Map_Move($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1])
+            Msn_PathStep($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1])
         WEnd
     Next
     Local $l_i_Last = UBound($a_a_Path) - 1

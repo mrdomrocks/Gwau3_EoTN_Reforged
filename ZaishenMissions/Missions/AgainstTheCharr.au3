@@ -260,12 +260,12 @@ EndFunc
 Func Msn_AtcWalkInto(Const ByRef $a_a_Path, $a_i_Map)
     For $l_i_Idx = 0 To UBound($a_a_Path) - 1
         Local $l_h_Walk = TimerInit()
-        Map_Move($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1])
+        Msn_PathStep($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1])
         While Agent_GetDistanceToXY($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1]) > 150 And TimerDiff($l_h_Walk) < 30000
             If Msn_ShouldStop() Then Return False
             If Map_GetMapID() = $a_i_Map Or Map_GetInstanceInfo("IsLoading") Then Return Msn_AtcAwaitMap($a_i_Map, 30000)
             Sleep(250)
-            Map_Move($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1])
+            Msn_PathStep($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1])
         WEnd
     Next
     ; Recorded paths can end well short of the portal (up to 2000+). First the game's own portal nearest the path's
@@ -309,11 +309,11 @@ EndFunc
 ; Toward (X, Y) for up to $a_i_Ms; True as soon as map $a_i_Map is loading or loaded
 Func Msn_AtcPushTo($a_f_X, $a_f_Y, $a_i_Map, $a_i_Ms)
     Local $l_h_Wait = TimerInit()
-    Map_Move($a_f_X, $a_f_Y)
+    Msn_PathStep($a_f_X, $a_f_Y)
     While TimerDiff($l_h_Wait) < $a_i_Ms
         If Msn_ShouldStop() Then Return False
         If Map_GetMapID() = $a_i_Map Or Map_GetInstanceInfo("IsLoading") Then Return True
-        If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 100 And Not Agent_GetAgentInfo(-2, "IsMoving") Then Map_Move($a_f_X, $a_f_Y)
+        If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 100 And Not Agent_GetAgentInfo(-2, "IsMoving") Then Msn_PathStep($a_f_X, $a_f_Y)
         Sleep(250)
     WEnd
     Return Map_GetMapID() = $a_i_Map Or Map_GetInstanceInfo("IsLoading")

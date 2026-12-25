@@ -230,24 +230,114 @@ EndFunc
 
 Func Story_EnsurePathfinder()
 	If $g_b_PathfinderReady Then Return True
-	Local $l_s_Dll = $DLL_PATH
-	Local $l_s_Dir = StringRegExpReplace($l_s_Dll, "\\[^\\]+$", "")
-	If Not FileExists($l_s_Dll) Then
+	If $g_b_PathfinderFailed Then Return False
+	If $DLL_PATH = "" Then $DLL_PATH = @ScriptDir & "\..\..\API\Plugins\Pathfinder\GWPathfinder.dll"
+	Local $l_s_Dir = StringRegExpReplace($DLL_PATH, "\\[^\\]+$", "")
+	If Not FileExists($DLL_PATH) Then
+		$g_b_PathfinderFailed = True
 		Out("[Move] Pathfinder DLL is not next to the API. Walking recorded points directly.")
 		Return False
 	EndIf
-	If Not FileExists($l_s_Dir & "\maps") And Not FileExists($l_s_Dir & "\maps.rar") Then
+	If Not FileExists($l_s_Dir & "\maps") Then
+		$g_b_PathfinderFailed = True
 		Out("[Move] Pathfinder maps are missing. Walking recorded points directly.")
 		Return False
 	EndIf
-	$g_bPathfinder_Debug = False
-	If Pathfinder_Initialize() Then
-		$g_b_PathfinderReady = True
-		Out("[Move] Pathfinder is ready")
-		Return True
+	; Pathfinder_Initialize is skipped. Its update check can delete the maps already installed.
+	Local $l_h_Dll = $g_hPathfinderDLL
+	If $l_h_Dll = 0 Or $l_h_Dll = -1 Then $l_h_Dll = DllOpen($DLL_PATH)
+	If $l_h_Dll = -1 Then
+		$g_b_PathfinderFailed = True
+		Out("[Move] Pathfinder did not open. Walking recorded points directly.")
+		Return False
 	EndIf
-	Out("[Move] Pathfinder did not start. Walking recorded points directly.")
-	Return False
+	Local $l_av_Init = DllCall($l_h_Dll, "int:cdecl", "Initialize")
+	If @error Or Not IsArray($l_av_Init) Or $l_av_Init[0] = 0 Then
+		$g_b_PathfinderFailed = True
+		Out("[Move] Pathfinder did not start. Walking recorded points directly.")
+		Return False
+	EndIf
+	$g_hPathfinderDLL = $l_h_Dll
+	$g_bPathfinder_Debug = False
+	$g_b_PathfinderReady = True
+	Out("[Move] Pathfinder is ready")
+	Return True
+EndFunc
+
+Func Story_PathfinderMapReady()
+	If Not Story_EnsurePathfinder() Then Return False
+	Local $l_i_Type = Map_GetInstanceInfo("Type")
+	If $l_i_Type <> 0 And $l_i_Type <> 1 Then Return False
+	Return Pathfinder_IsMapAvailable(Map_GetMapID(), $l_i_Type)
+EndFunc
+
+; Path from here to (X, Y). 0 when this map has no Pathfinder file or no route.
+Func Story_FindPath($a_f_X, $a_f_Y)
+	If Not Story_PathfinderMapReady() Then Return 0
+	Local $l_i_Type = Map_GetInstanceInfo("Type")
+	Local $l_a_Path = Pathfinder_FindPath(Map_GetMapID(), $l_i_Type, Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), Agent_GetAgentInfo(-2, "Plane"), $a_f_X, $a_f_Y, -1)
+	If @error Or Not IsArray($l_a_Path) Or UBound($l_a_Path) < 1 Then Return 0
+	Return $l_a_Path
+EndFunc
+
+Func Story_PathLayer($a_v_Layer)
+	If $a_v_Layer = "" Or Number($a_v_Layer) < 0 Then Return Agent_GetAgentInfo(-2, "Plane")
+	Return Number($a_v_Layer)
+EndFunc
+
+; Walks the Pathfinder points to (X, Y), on each point's layer. False when there is no path or the walk stalls.
+Func Story_WalkPath($a_f_X, $a_f_Y, $a_b_Combat)
+	Local $l_a_Path = Story_FindPath($a_f_X, $a_f_Y)
+	If Not IsArray($l_a_Path) Then Return False
+	Local $l_i_Start = Map_GetMapID()
+	Local $l_h = TimerInit()
+	Local $l_i_Idx = 0
+	Local $l_i_Stuck = 0
+	Local $l_f_Last = 999999
+	Local $l_b_Repathed = False
+	While TimerDiff($l_h) < 180000
+		If $g_b_StoryPaused Then Return False
+		Story_SkipCinematic()
+		If Map_GetMapID() <> $l_i_Start Then Return True
+		If Story_IsWiped() Then Return False
+		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+		If $a_b_Combat And Story_ShouldFight() And Story_EnemyNear(1250) Then
+			Story_CombatTick()
+			If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+			$l_a_Path = Story_FindPath($a_f_X, $a_f_Y)
+			If Not IsArray($l_a_Path) Then Return False
+			$l_i_Idx = 0
+		EndIf
+		While $l_i_Idx < UBound($l_a_Path) - 1 And Agent_GetDistanceToXY($l_a_Path[$l_i_Idx][0], $l_a_Path[$l_i_Idx][1]) < 220
+			$l_i_Idx += 1
+		WEnd
+		Local $l_f_GoX = $a_f_X
+		Local $l_f_GoY = $a_f_Y
+		Local $l_i_Layer = Agent_GetAgentInfo(-2, "Plane")
+		If $l_i_Idx < UBound($l_a_Path) Then
+			$l_f_GoX = $l_a_Path[$l_i_Idx][0]
+			$l_f_GoY = $l_a_Path[$l_i_Idx][1]
+			$l_i_Layer = Story_PathLayer($l_a_Path[$l_i_Idx][2])
+		EndIf
+		Map_MoveLayer($l_f_GoX, $l_f_GoY, $l_i_Layer)
+		Sleep(200)
+		Local $l_f_Now = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
+		If $l_f_Now > $l_f_Last - 25 Then
+			$l_i_Stuck += 1
+		Else
+			$l_i_Stuck = 0
+		EndIf
+		$l_f_Last = $l_f_Now
+		If $l_i_Stuck >= 10 Then
+			If $l_b_Repathed Then Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < ($STORY_ARRIVE + 80)
+			$l_a_Path = Story_FindPath($a_f_X, $a_f_Y)
+			If Not IsArray($l_a_Path) Then Return False
+			$l_i_Idx = 0
+			$l_i_Stuck = 0
+			$l_b_Repathed = True
+		EndIf
+	WEnd
+	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < ($STORY_ARRIVE + 80) Or Map_GetMapID() <> $l_i_Start
 EndFunc
 
 Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
@@ -297,14 +387,7 @@ Func Story_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = True)
 	EndIf
 
 	Local $l_b_Ok = False
-	If Story_EnsurePathfinder() And Pathfinder_IsMapAvailable(Map_GetMapID(), Map_GetInstanceInfo("Type")) Then
-		Local $l_i_Aggro = -1
-		If $a_b_Combat Then $l_i_Aggro = 1250
-		Local $l_i_Ret = Pathfinder_MoveTo($a_f_X, $a_f_Y, -1, 0, $l_i_Aggro)
-		If $l_i_Ret = $PATHFINDER_MAP_CHANGED Or Map_GetMapID() <> $l_i_Start Then Return True
-		If $l_i_Ret = $PATHFINDER_DEFEATED Then Return False
-		$l_b_Ok = ($l_i_Ret = $PATHFINDER_OK)
-	EndIf
+	If Story_PathfinderMapReady() Then $l_b_Ok = Story_WalkPath($a_f_X, $a_f_Y, $a_b_Combat)
 	If Map_GetMapID() <> $l_i_Start Then Return True
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
 	If Not $l_b_Ok Then $l_b_Ok = Story_MoveDirect($a_f_X, $a_f_Y)
@@ -508,7 +591,11 @@ Func Story_Approach($a_i_Agent, $a_i_Timeout = 8000)
 		If $g_b_StoryPaused Then Return False
 		If Agent_GetAgentPtr($a_i_Agent) = 0 Then Return False
 		If Agent_GetDistance($a_i_Agent) < $STORY_TALK Then Return True
-		Map_Move(Agent_GetAgentInfo($a_i_Agent, "X"), Agent_GetAgentInfo($a_i_Agent, "Y"), 20)
+		If Agent_GetDistance($a_i_Agent) > 600 Then
+			Story_MoveTo(Agent_GetAgentInfo($a_i_Agent, "X"), Agent_GetAgentInfo($a_i_Agent, "Y"), Story_ShouldFight())
+		Else
+			Map_MoveLayer(Agent_GetAgentInfo($a_i_Agent, "X"), Agent_GetAgentInfo($a_i_Agent, "Y"), Agent_GetAgentInfo(-2, "Plane"))
+		EndIf
 		Sleep(200)
 	WEnd
 	Return Agent_GetDistance($a_i_Agent) < ($STORY_TALK + 80)

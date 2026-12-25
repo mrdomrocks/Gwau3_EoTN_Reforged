@@ -2,7 +2,7 @@
 
 GwAu3 bot that completes the Eye of the North primary story in normal mode, from the campaign access quest through A Time for Heroes and the Against the Destroyers reward.
 
-The recorded routes, dialog ids, and quest steps come from [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) at commit `251a93f`. The primary missions, Heart of the Shiverpeaks, Destruction's Depths, and A Time for Heroes are run by the Eye of the North mission scripts from the Zaishen runner. The script uses the same GwAu3 include layout as the Factions Character Leveler: AutoIt3 x86, `API\_GwAu3.au3`, and Pathfinder when its maps are already installed. Mission fights use the Zaishen mission combat runtime. Other story fights use UtilityAI.
+The recorded routes, dialog ids, and quest steps come from [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) at commit `251a93f`. The primary missions, Heart of the Shiverpeaks, Destruction's Depths, and A Time for Heroes are run by the Eye of the North mission scripts from the Zaishen runner. The script uses the same GwAu3 include layout as the Factions Character Leveler: AutoIt3 x86, `API\_GwAu3.au3`, and Pathfinder for story walks and mission walks when that map has a mesh. Mission fights use the Zaishen mission combat runtime. Other story fights use UtilityAI.
 
 ## Run
 
@@ -16,7 +16,7 @@ The bot sets normal mode, adds unlocked heroes (Gwen, Vekk, Ogden, and any other
 
 Progress is written to `Progress\<Character Name>.txt`. Click a row in the list to set a different resume point. A character with no progress file is placed from the quest log and the unlocked outposts. Unlock steps for outposts that are already open are skipped on resume as well.
 
-Pathfinder is used when `GWPathfinder.dll` and its maps are already in the API plugin folder. If they are missing, the bot walks the recorded waypoints directly and does not download the map archive.
+Pathfinder is part of the pathing. The bot loads `GWPathfinder.dll` and the maps already in the API plugin folder, then walks each Pathfinder route on the waypoint layers. A map with no Pathfinder file still uses the recorded waypoints. The bot does not download or replace the map archive.
 
 ## What it completes
 
