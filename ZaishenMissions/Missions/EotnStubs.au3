@@ -569,3 +569,35 @@ EndFunc
 Func Msn_IsQuietHeroes()
 	Return True
 EndFunc
+
+; This GwAu3 build uses these names. The Zaishen engine calls the older names.
+Func UAI_DeterminateWeaponSets()
+	Return UAI_DetermineWeaponSets()
+EndFunc
+
+Func UAI_CanCast($a_i_SkillSlot)
+	Return UAI_CanUse($a_i_SkillSlot)
+EndFunc
+
+Func UAI_UpkeepBetweenFights()
+	Return False
+EndFunc
+
+Func _Vanquisher_PumpGUI()
+EndFunc
+
+Func Merchant_RequestQuote($a_i_ModelID)
+	#forceref $a_i_ModelID
+	Return False
+EndFunc
+
+Func Merchant_TraderBuy()
+	Return False
+EndFunc
+
+Func WD_MissionStep($a_s_Mission, $a_i_Step)
+	#forceref $a_s_Mission, $a_i_Step
+EndFunc
+
+Func FieldRecorder_Tick()
+EndFunc

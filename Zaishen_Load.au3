@@ -17,6 +17,28 @@
 
 Global $boolrun = False
 
+; Names the imported engine reads. The Zaishen window declares the sell and travel ones.
+Global $LeaderName = ""
+Global $Map_To_Zone = 0
+Global $Map_To_Farm = 0
+Global $AvgTime[1] = [0]
+Global $ModelID = 0
+Global $isBlueSell = False
+Global $isPurpleSell = False
+Global $isGoldSell = False
+Global $isBlackSell = False
+Global $isWhiteSell = False
+Global $isOtherSell = False
+Global $isCSalvSell = False
+Global $isCBagSell = False
+Global $isCollSell = False
+Global $isPconsSell = False
+Global Const $g_a_MsnProfessionNames[11] = ["", "Warrior", "Ranger", "Monk", "Necromancer", "Mesmer", "Elementalist", "Assassin", "Ritualist", "Paragon", "Dervish"]
+Global Const $g_a_MsnAuguryTemplates[11] = ["", "OQITEZKbHSXcXsW05oX76A4K4B", "OgATcV8lZSXcXsW05oX76A4K4BA", "OwITgTbCZSXcXsW05oX76A4K4B", "OAJTgTbaYSXcXsW05oX76A4K4B", "OQJTgTbCYSXcXsW05oX76A4K4B", "OgJTgTbyYSXcXsW05oX76A4K4B", "OwJjglW5IT6i7i1iOH9aXHAXBP", "OAKjglWJJT6i7i1iOH9aXHAXBP", "OQKjglWZJT6i7i1iOH9aXHAXBP", "OgKjglWJLT6i7i1iOH9aXHAXBP"]
+Global Const $g_a_MsnIsRunnerTemplates[11] = ["", "", "", "", "", "", "", "", "", "", ""]
+Global Const $MSN_IS_CELESTIAL_BUILD = ""
+Global Const $MSN_AG_THRONE = 0
+
 #include "ZaishenMissions\Zaishen\Vanquish\Core\Vanquisher_Globals.au3"
 #include "ZaishenMissions\Zaishen\Vanquish\Core\Vanquisher_Compat.au3"
 #include "ZaishenMissions\Zaishen\Vanquish\Core\GwAu3_AddOns.au3"
