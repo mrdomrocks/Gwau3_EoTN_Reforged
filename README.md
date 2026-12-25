@@ -14,7 +14,7 @@ The recorded routes, dialog ids, and mission steps come from [Py4GW Reforged](ht
 
 The bot sets normal mode, adds unlocked heroes (Gwen, Vekk, Ogden, and any other story heroes already available), and fills with henchmen only when no hero can be added.
 
-Progress is written to `Progress\<Character Name>.txt`. Click a row in the list to set a different resume point. A character with no progress file is placed from the quest log and the unlocked outposts.
+Progress is written to `Progress\<Character Name>.txt`. Click a row in the list to set a different resume point. A character with no progress file is placed from the quest log and the unlocked outposts. Unlock steps for outposts that are already open are skipped on resume as well.
 
 Pathfinder is used when `GWPathfinder.dll` and its maps are already in the API plugin folder. If they are missing, the bot walks the recorded waypoints directly and does not download the map archive.
 
@@ -22,7 +22,7 @@ Pathfinder is used when `GWPathfinder.dll` and its maps are already in the API p
 
 1. Access: I Feel the Earth Move Under Cantha's Feet, What Lies Beneath, or Hole of Istan, then Boreal Station and Ice Cliff Chasms.
 2. Hall of Monuments: the scrying pool, The Missing Vanguard, Northern Allies, and The Knowledgeable Asura.
-3. Outpost unlocks from Gunnar's Hold through Rata Sum.
+3. Outpost unlocks from Gunnar's Hold through Rata Sum. An outpost that is already unlocked is skipped, and the bot travels there directly when a quest needs it.
 4. Asura arc: Finding Gadd, Finding the Bloodstone, Lab Space, The Elusive Golemancer, A Little Help, and G.O.L.E.M.
 5. Ebon Vanguard arc: Search for the Ebon Vanguard, Against the Charr, The Dawn of Rebellion, Warband of Brothers, What Must Be Done, and Assault on the Stronghold.
 6. Norn arc: Tracking the Nornbear, Curse of the Nornbear, Flames of the Bear Spirit, Blood Washes Blood, Vision of the Raven Spirit, and A Gate Too Far.

@@ -352,7 +352,9 @@ Func Story_Travel($a_i_Map)
 	If Not Map_GetInstanceInfo("IsOutpost") Then
 		Map_ReturnToOutpost()
 		Story_WaitReady(45000)
+		If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return True
 	EndIf
+	If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return Story_WaitReady()
 	Out("[Move] Travel to map " & $a_i_Map)
 	If Not Map_TravelTo($a_i_Map) Then
 		Out("[Move] Travel to map " & $a_i_Map & " failed")

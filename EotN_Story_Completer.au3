@@ -94,8 +94,9 @@ While 1
 			GUICtrlSetState($g_h_StartButton, $GUI_ENABLE)
 			GUICtrlSetState($g_h_PauseButton, $GUI_DISABLE)
 		Else
+			Story_SkipOpenOutposts()
 			Story_RefreshList()
-			If Not Story_ExecuteStep($g_i_Step) Then Sleep(800)
+			If $g_i_Step < $STORY_STEP_DONE And Not Story_ExecuteStep($g_i_Step) Then Sleep(800)
 			Story_RefreshList()
 		EndIf
 	EndIf
