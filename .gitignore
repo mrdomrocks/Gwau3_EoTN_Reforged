@@ -1,2 +1,5 @@
 Progress/*.txt
 Progress/*.tmp
+logs/
+Teams.ini
+Travel.ini

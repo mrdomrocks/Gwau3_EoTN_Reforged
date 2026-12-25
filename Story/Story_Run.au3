@@ -497,14 +497,36 @@ Func Story_RunMission($a_s_Key, $a_i_Quest, $a_i_Outpost, $a_s_RewardNpc = "")
 		Local $l_f_Y = Quest_GetQuestInfo($a_i_Quest, "MarkerY")
 		If $l_f_X <> 0 Or $l_f_Y <> 0 Then Story_MoveTo($l_f_X, $l_f_Y, False)
 	EndIf
-	If Not Story_RunRecipe($a_s_Key) Then
-		If Story_IsWiped() Then Story_RecoverWipe()
-		If Not Story_QuestReady($a_i_Quest) And Story_HasQuest($a_i_Quest) Then Return False
+	Local $l_s_Zaishen = Story_ZaishenName($a_s_Key)
+	If $l_s_Zaishen = "" Then
+		Out("[Step] No Zaishen mission script for " & $a_s_Key)
+		Return False
 	EndIf
-	Story_WaitCinematic(4000, 120000)
-	If $a_i_Outpost <> 0 And Not Map_GetInstanceInfo("IsOutpost") Then Story_WaitMap($a_i_Outpost, 30000)
-	If Story_HasQuest($a_i_Quest) Then Return Story_FinishQuest($a_i_Quest, $a_s_RewardNpc)
-	Return True
+	Return Story_ZaishenMission($l_s_Zaishen, $a_i_Quest, $a_s_RewardNpc)
+EndFunc
+
+Func Story_ZaishenName($a_s_Key)
+	Switch $a_s_Key
+		Case "finding_the_bloodstone"
+			Return "Finding the Bloodstone"
+		Case "the_elusive_golemancer"
+			Return "The Elusive Golemancer"
+		Case "genius_operated_living_enchanted_manifestation"
+			Return "G.O.L.E.M."
+		Case "against_the_charr"
+			Return "Against the Charr"
+		Case "warband_of_brothers"
+			Return "Warband of Brothers"
+		Case "assault_on_the_stronghold"
+			Return "Assault on the Stronghold"
+		Case "curse_of_the_nornbear"
+			Return "Curse of the Nornbear"
+		Case "blood_washes_blood"
+			Return "Blood Washes Blood"
+		Case "a_gate_too_far"
+			Return "A Gate Too Far"
+	EndSwitch
+	Return ""
 EndFunc
 
 Func Story_StepFinalVision()
@@ -527,12 +549,15 @@ Func Story_StepHeart()
 		Story_RunRecipe("eotn_to_jalis")
 		Story_DialogName("Jalis Ironhammer", "0x833101")
 	EndIf
-	If Not Story_RunRecipe("heart_of_the_shiverpeaks") Then
+	$g_b_MsnHardMode = False
+	Ui_SetDifficulty(False)
+	Story_PrepareParty()
+	If Not Msn_HsHeart() Then
 		If Story_IsWiped() Then Story_RecoverWipe()
-		If Not Story_QuestReady($QUEST_HEART) Then Return False
+		If Story_HasQuest($QUEST_HEART) And Not Story_QuestReady($QUEST_HEART) Then Return False
 	EndIf
-	If Map_GetMapID() <> $MAP_HALL_OF_MISTS Then Story_WaitMap($MAP_HALL_OF_MISTS, 30000)
-	Return Story_FinishQuest($QUEST_HEART, "Jalis Ironhammer")
+	If Story_HasQuest($QUEST_HEART) Then Return Story_FinishQuest($QUEST_HEART, "Jalis Ironhammer")
+	Return True
 EndFunc
 
 Func Story_StepDepths()
@@ -545,7 +570,8 @@ Func Story_StepDepths()
 		Story_DialogName("Jalis Ironhammer", "0x86,0x84")
 		Story_WaitMap($MAP_DEPTHS_1, 30000)
 	EndIf
-	If Not Story_RunRecipe("destructions_depths") Then
+	$g_b_MsnHardMode = False
+	If Not Msn_RunMission("Destruction's Depths") Then
 		If Story_IsWiped() Then Story_RecoverWipe()
 		If Not Story_MapUnlocked($MAP_CTC) And Map_GetMapID() <> $MAP_CTC Then Return False
 	EndIf
@@ -562,43 +588,12 @@ Func Story_StepHeroes()
 		If Not Story_Travel($MAP_CTC) Then Return False
 		Return Story_FinishQuest($QUEST_HEROES, "High Priest Alkar")
 	EndIf
-	If Not Story_Travel($MAP_CTC) Then Return False
-	Story_PrepareParty()
-	Story_MoveTo(17, -820, False)
-	Story_DialogName("High Priest Alkar", "0x86,0x84")
-	If Not Story_WaitMap($MAP_HEROES, 45000) Then
-		If Map_GetMapID() <> $MAP_HEROES Then Return False
+	$g_b_MsnHardMode = False
+	If Not Msn_RunMission("A Time for Heroes") Then
+		If Story_IsWiped() Then Story_RecoverWipe()
+		If Story_HasQuest($QUEST_HEROES) And Not Story_QuestReady($QUEST_HEROES) Then Return False
 	EndIf
-	; Normal mode: clear the three Destroyers of Life from the near shore, then fight the Great Destroyer.
-	Story_MoveTo(-15488, 19062, True)
-	Story_MoveTo(-14486, 16187, True)
-	Local $l_h = TimerInit()
-	While TimerDiff($l_h) < 180000
-		If $g_b_StoryPaused Then Return False
-		If Story_IsWiped() Then Return False
-		If Map_GetMapID() <> $MAP_HEROES Then ExitLoop
-		If Story_QuestReady($QUEST_HEROES) Then ExitLoop
-		Local $l_i_Life = Story_FindByName("Destroyer of Life", 6000)
-		If $l_i_Life <> 0 And Not Agent_GetAgentInfo($l_i_Life, "IsDead") Then
-			Story_KillName("Destroyer of Life", 60000)
-		Else
-			Local $l_i_Boss = Story_FindByName("Great Destroyer", 8000)
-			If $l_i_Boss <> 0 Then
-				Story_FlagHeroes(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"))
-				Story_KillName("Great Destroyer", 120000)
-				Story_UnflagHeroes()
-			Else
-				Story_CombatTick()
-				Story_MoveTo(-14486, 16187, True)
-			EndIf
-		EndIf
-		Sleep(250)
-	WEnd
 	Story_WaitCinematic(8000, 180000)
-	If Map_GetMapID() = $MAP_HEROES_END Or Map_GetMapID() = $MAP_HEROES Then Story_WaitReady(60000)
-	If Not Map_GetInstanceInfo("IsOutpost") Then
-		Story_WaitMap($MAP_CTC, 45000)
-	EndIf
 	If Map_GetMapID() <> $MAP_CTC And Story_MapUnlocked($MAP_CTC) Then Story_Travel($MAP_CTC)
 	If Story_HasQuest($QUEST_HEROES) Then Return Story_FinishQuest($QUEST_HEROES, "High Priest Alkar")
 	Return Not Story_HasQuest($QUEST_HEROES)
@@ -700,7 +695,11 @@ Func Story_ExecuteStep($a_i_Step)
 				$l_b_Ok = Story_RunQuestRecipe("search_for_the_ebon_vanguard", $QUEST_SEARCH, "Vanguard Helmet")
 			EndIf
 		Case $STORY_STEP_CHARR
-			$l_b_Ok = Story_RunMission("against_the_charr", $QUEST_CHARR, $MAP_DALADA, "")
+			If Not Story_EnsureOutpost($MAP_LONGEYE, "gunnars_to_longeyes") Then
+				$l_b_Ok = False
+			Else
+				$l_b_Ok = Story_RunMission("against_the_charr", $QUEST_CHARR, $MAP_LONGEYE, "")
+			EndIf
 		Case $STORY_STEP_DAWN
 			$l_b_Ok = Story_RunQuestRecipe("the_dawn_of_rebellion", $QUEST_DAWN, "Gron Fierceclaw")
 		Case $STORY_STEP_WARBAND
@@ -719,7 +718,7 @@ Func Story_ExecuteStep($a_i_Step)
 			If Not Story_EnsureUnlocked($MAP_DOOMLORE, "longeyes_to_doomlore") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunMission("assault_on_the_stronghold", $QUEST_ASSAULT, $MAP_DALADA, "Captain Langmar")
+				$l_b_Ok = Story_RunMission("assault_on_the_stronghold", $QUEST_ASSAULT, $MAP_DOOMLORE, "Captain Langmar")
 			EndIf
 		Case $STORY_STEP_VANGUARD_REWARD
 			If Story_HasQuest($QUEST_MISSING_VANGUARD) Then
@@ -762,10 +761,10 @@ Func Story_ExecuteStep($a_i_Step)
 				$l_b_Ok = Story_RunQuestRecipe("flames_of_the_bear_spirit", $QUEST_FLAMES, "Egil Fireteller")
 			EndIf
 		Case $STORY_STEP_BLOOD
-			If Not Story_EnsureOutpost($MAP_GUNNAR, "eotn_to_gunnars") Then
+			If Not Story_EnsureOutpost($MAP_SIFHALLA, "gunnars_to_sifhala") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunMission("blood_washes_blood", $QUEST_BLOOD, $MAP_GUNNAR, "Egil Fireteller")
+				$l_b_Ok = Story_RunMission("blood_washes_blood", $QUEST_BLOOD, $MAP_SIFHALLA, "Egil Fireteller")
 			EndIf
 		Case $STORY_STEP_VISION
 			If Not Story_EnsureOutpost($MAP_OLAFSTEAD, "sifhalla_to_olafstead") Then

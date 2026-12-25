@@ -13,6 +13,7 @@ Story_EnsureAdmin()
 #include "Story/Story_Const.au3"
 #include "Story/Story_Core.au3"
 #include "Story/Story_Recipes.au3"
+#include "Zaishen_Load.au3"
 #include "Story/Story_Run.au3"
 
 $DLL_PATH = @ScriptDir & "\..\..\API\Plugins\Pathfinder\GWPathfinder.dll"

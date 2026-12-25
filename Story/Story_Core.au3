@@ -1,10 +1,7 @@
 #include-once
 
 ; Travel, movement, combat, dialog, party, and quest helpers.
-
-Func Out($a_s_Text)
-	Log_Info($a_s_Text, "EotN", 0)
-EndFunc
+; Out() comes from the imported vanquish engine, which writes the story log.
 
 Func Story_LogCallback($a_s_Message, $a_i_MsgType = 0, $a_s_Author = "")
 	#forceref $a_i_MsgType, $a_s_Author
