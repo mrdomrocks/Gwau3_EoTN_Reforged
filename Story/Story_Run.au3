@@ -79,6 +79,7 @@ EndFunc
 ; Pyre stands in the Grothmar camp after Against the Charr. Talk before any walk back to Longeye's Ledge.
 Func Story_TalkToPyre()
 	If Map_GetMapID() <> $MAP_GROTHMAR Then Return True
+	If Story_HasQuest($QUEST_DAWN) Or Story_QuestReady($QUEST_DAWN) Then Return True
 	Out("[Quest] Speaking to Pyre Fierceshot.")
 	Local $l_i_Pyre = Story_FindByName("Pyre Fierceshot", 5000)
 	If $l_i_Pyre = 0 Then
