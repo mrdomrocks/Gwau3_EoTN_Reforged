@@ -435,13 +435,52 @@ Func Story_Travel($a_i_Map)
 		If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return True
 	EndIf
 	If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return Story_WaitReady()
-	Out("[Move] Travel to map " & $a_i_Map)
-	If Not Map_TravelTo($a_i_Map) Then
-		Out("[Move] Travel to map " & $a_i_Map & " failed")
-		Return False
-	EndIf
-	$g_b_SkillCacheReady = False
-	Return Story_WaitMap($a_i_Map)
+	Local $l_i_Try
+	For $l_i_Try = 1 To 3
+		If $g_b_StoryPaused Then Return False
+		If $l_i_Try = 3 Then
+			; A party that is too big, or led by someone else, keeps the game from travelling.
+			Party_LeaveGroup(True)
+			Sleep(1500)
+		Else
+			Story_PrepareParty()
+			Local $l_i_Max = Number(Map_GetAreaInfo($a_i_Map, "MaxPartySize"))
+			If $l_i_Max > 0 And Story_PartySize() > $l_i_Max Then
+				Out("[Move] The party of " & Story_PartySize() & " is over that outpost's limit of " & $l_i_Max & ". Clearing it.")
+				Party_LeaveGroup(True)
+				Sleep(1500)
+			EndIf
+		EndIf
+		Out("[Move] Travel to map " & $a_i_Map & " (try " & $l_i_Try & " of 3)")
+		If $l_i_Try = 1 Then
+			Map_MoveMap($a_i_Map, Map_GetCharacterInfo("Region"), 0, Map_GetCharacterInfo("Language"))
+		Else
+			Travel_Move($a_i_Map, True)
+		EndIf
+		If Story_WaitTravel($a_i_Map) Then
+			$g_b_SkillCacheReady = False
+			Return Story_WaitReady()
+		EndIf
+		Out("[Move] The game did not travel. Still in map " & Map_GetMapID() & ", region " & Map_GetCharacterInfo("Region") & ", language " & Map_GetCharacterInfo("Language") & ", party of " & Story_PartySize() & ", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ".")
+	Next
+	Out("[Move] Travel to map " & $a_i_Map & " failed")
+	Return False
+EndFunc
+
+; Waits for the map itself. 12 seconds for the travel to start, longer once it is loading.
+Func Story_WaitTravel($a_i_Map)
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < 60000
+		If $g_b_StoryPaused Then Return False
+		If Map_GetInstanceInfo("IsLoading") Then
+			Sleep(250)
+			ContinueLoop
+		EndIf
+		If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return True
+		If TimerDiff($l_h) > 12000 Then Return False
+		Sleep(250)
+	WEnd
+	Return False
 EndFunc
 
 Func Story_Exit($a_f_X, $a_f_Y, $a_i_Map)
