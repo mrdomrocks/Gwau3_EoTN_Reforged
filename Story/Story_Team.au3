@@ -82,8 +82,8 @@ Func Story_LoadSavedTeam($a_s_What = "", $a_i_Outpost = 0)
 	Next
 	Local $l_i_Heroes = Story_TeamHeroes($l_a_Team)
 	If $l_s_Key = $g_s_StoryTeamKey And $g_s_StoryTeamParty = Story_TeamPartyNow() Then
-		; Still in the outpost the team was changed in: the mission has to leave and come back before it starts.
-		$g_b_TeamChanged = $g_i_StoryTeamMap = Map_GetMapID()
+		; The team is already in this outpost. The mission starts from here.
+		$g_b_TeamChanged = False
 		If Not $g_b_TeamChanged Then $g_i_StoryTeamMap = 0
 		Story_TeamBehaviours($l_a_Team, $l_a_Behav)
 		Return $l_i_Heroes > 0

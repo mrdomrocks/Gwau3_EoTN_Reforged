@@ -71,7 +71,7 @@ Outposts have no rows of their own. After Attach, the log names each story outpo
 
 On a character with none of these open, Finding Gadd does the walk from Gunnar's Hold to Gadd's Encampment.
 
-Mission travel goes through Embark Beach before entering an outpost, which is how those scripts avoid a failed mission start. The character needs Embark Beach available.
+A mission starts from its own outpost when the character is already there. If the client has crashed or been closed, the bot travels to that outpost and starts the mission. Embark Beach is not used for that start.
 
 ## Limits
 

@@ -767,44 +767,28 @@ Func Msn_SetMissionMode()
     EndIf
     $g_i_MsnPartyReady = 0
     If Not Msn_PrepareParty($g_s_MsnRunning) Then Return False
-    ; Party or build changes in the outpost make Enter Mission 007: out to Embark Beach and back first
-    If $g_b_TeamChanged Then
-        Local $l_i_Outpost = Map_GetMapID()
-        Msn_Log("Party or builds changed here — out to Embark Beach and back before entering, so the game has them fresh.")
-        Msn_GoToEmbarkBeach()
-        If Not Msn_TravelInto($l_i_Outpost, $g_s_MsnRunning) Then Return False
-        If Not SwitchMode($g_b_MsnHardMode ? 1 : 0) Then
-            Msn_Log("Couldn't set " & $l_s_Mode & " Mode again after coming back — skipping this mission.")
-            Return False
-        EndIf
-    EndIf
     Return True
 EndFunc
 
-; Travels into a mission's outpost, via Embark Beach if already there: entering right after login there gives 007.
-; The party is set up before travelling in (changes in the outpost itself also give 007), unless the current outpost's
-; party limit is too small. False if it couldn't get there.
+; Travels into a mission's outpost when the character is not already there.
+; Already in that outpost, the mission starts from here. Embark Beach is not used.
+; False if it couldn't get there.
 Func Msn_TravelInto($a_i_Outpost, $a_s_Name)
     $g_i_MsnPartyReady = 0
     If Map_GetMapID() <> $a_i_Outpost And Not _Vanquisher_UnlockHave($a_i_Outpost) Then
-        ; Unlocked here, the Embark Beach round trip below still applies
         If Not ($g_b_Vanquisher_UnlockOutposts And _Vanquisher_UnlockOutpost($a_i_Outpost, _Vanquisher_UnlockMinParty(True))) Then
             Msn_Log($a_s_Name & "'s outpost (map " & $a_i_Outpost & ") isn't unlocked on this character — skipping it.")
             Return False
         EndIf
     EndIf
-    ; Current outpost's party limit too small to set the party up: go to Embark Beach first
-    If $g_s_MsnRunning <> "" And Map_GetMapID() <> $a_i_Outpost And Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") _
-            And Map_GetAreaInfo(Map_GetMapID(), "MaxPartySize") < Map_GetAreaInfo($a_i_Outpost, "MaxPartySize") Then
-        Msn_Log("This outpost's party limit is " & Map_GetAreaInfo(Map_GetMapID(), "MaxPartySize") & ", under " & $a_s_Name & "'s " & _
-                Map_GetAreaInfo($a_i_Outpost, "MaxPartySize") & " — to Embark Beach to set the party up there.")
-        Msn_GoToEmbarkBeach()
-    EndIf
-    If Map_GetMapID() = $a_i_Outpost And Map_GetInstanceInfo("IsOutpost") Then
-        Msn_Log("Already in " & $a_s_Name & " — out to Embark Beach and back, so the bot travels in itself before entering.")
-        Msn_GoToEmbarkBeach()
-    ElseIf Not Map_GetInstanceInfo("IsOutpost") Then
-        Msn_GoToEmbarkBeach()
+    If Map_GetMapID() = $a_i_Outpost And Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") Then
+        Msn_Log("Already in " & $a_s_Name & ".")
+        If Msn_OutpostSettled($a_i_Outpost) Then
+            Msn_PartyBarrier("the outpost")
+            Return True
+        EndIf
+        Msn_Log("Couldn't settle in " & $a_s_Name & ".")
+        Return False
     EndIf
     If $g_s_MsnRunning <> "" And Map_GetMapID() <> $a_i_Outpost And Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") _
             And Map_GetAreaInfo(Map_GetMapID(), "MaxPartySize") >= Map_GetAreaInfo($a_i_Outpost, "MaxPartySize") Then
