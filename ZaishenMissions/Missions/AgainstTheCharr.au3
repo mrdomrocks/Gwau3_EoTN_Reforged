@@ -95,15 +95,10 @@ Func Msn_AtcEnter()
     If Map_GetMapID() <> $MSN_ATC_WARDOWNS Then Return False
     Msn_MissionStart()
     ; Numbered steps (Msn_Step): 1-2 in the Wardowns, 3-4 in the mission
+    ; The blessing ends on a map change, so it is taken again whenever this map is entered.
+    If Not Msn_VanguardPatrolOn() Then Msn_AtcBlessing()
     If Msn_Step(1, "the Ascalonian Refugee") Then
-        ; The Ascalonian Refugee: optional, skipped if absent
-        If Msn_FindNpc($MSN_ATC_REFUGEE, $MSN_ATC_REFUGEE_X, $MSN_ATC_REFUGEE_Y) <> 0 Then
-            Msn_Log('Talking to the Ascalonian Refugee ("For Ascalon!").')
-            If Msn_TalkToNpc($MSN_ATC_REFUGEE, $MSN_ATC_REFUGEE_X, $MSN_ATC_REFUGEE_Y, "Ascalonian Refugee") Then
-                Ui_Dialog(0x84)
-                Sleep(1000)
-            EndIf
-        EndIf
+        If Not Msn_VanguardPatrolOn() Then Msn_AtcBlessing()
     EndIf
     If Msn_Step(2, "to the Vanguard Helmet and into the mission") Then
         Msn_Log("To the Vanguard Helmet.")
@@ -112,6 +107,42 @@ Func Msn_AtcEnter()
     EndIf
     ; In the Wardowns with mission steps saved: can't carry on from here
     Return False
+EndFunc
+
+; True when Vanguard Patrol, one of its ranks, or Veteran Vanguard Patrol is on.
+Func Msn_VanguardPatrolOn()
+    Local $l_ai[6] = [2578, 2579, 2580, 2581, 2550, 2582]
+    Local $i
+    For $i = 0 To 5
+        If Agent_GetAgentEffectInfo(-2, $l_ai[$i]) <> 0 Then Return True
+    Next
+    Return False
+EndFunc
+
+; The refugee by the Longeye exit gives Vanguard Patrol. 0x84 sent before the dialog opens is lost, so the talk waits and the effect is checked.
+Func Msn_AtcBlessing()
+    If Msn_VanguardPatrolOn() Then
+        Msn_Log("Vanguard Patrol is on.")
+        Return
+    EndIf
+    Local $l_i_Npc = $MSN_ATC_REFUGEE
+    If Msn_FindNpc(2037, $MSN_ATC_REFUGEE_X, $MSN_ATC_REFUGEE_Y) <> 0 And Msn_FindNpc($MSN_ATC_REFUGEE, $MSN_ATC_REFUGEE_X, $MSN_ATC_REFUGEE_Y) = 0 Then $l_i_Npc = 2037
+    Local $l_i_Try
+    For $l_i_Try = 1 To 3
+        If Msn_ShouldStop() Or Msn_MissionDown() Then Return
+        If Msn_VanguardPatrolOn() Then ExitLoop
+        Msn_Log('Talking to the Ascalonian Refugee for Vanguard Patrol ("For Ascalon!"), try ' & $l_i_Try & " of 3.")
+        If Msn_TalkToNpc($l_i_Npc, $MSN_ATC_REFUGEE_X, $MSN_ATC_REFUGEE_Y, "Ascalonian Refugee") Then
+            Sleep(1000)
+            Ui_Dialog(0x84)
+            Sleep(1500)
+        EndIf
+    Next
+    If Msn_VanguardPatrolOn() Then
+        Msn_Log("Vanguard Patrol is on.")
+    Else
+        Msn_Log("Vanguard Patrol is not on.")
+    EndIf
 EndFunc
 
 ; Examines the Vanguard Helmet (0x84) till it takes us in. A 0x84 sent before the dialog opens is lost, so with no

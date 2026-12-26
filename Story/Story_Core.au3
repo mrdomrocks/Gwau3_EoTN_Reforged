@@ -621,7 +621,11 @@ Func Story_Exit($a_f_X, $a_f_Y, $a_i_Map)
 	Out("[Move] Exit to map " & $a_i_Map)
 	Local $l_f_FromX = Agent_GetAgentInfo(-2, "X"), $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
 	Story_MoveTo($a_f_X, $a_f_Y, True)
-	If Story_MapMatches(Map_GetMapID(), $a_i_Map) Then Return Story_WaitReady()
+	If Story_MapMatches(Map_GetMapID(), $a_i_Map) Then
+		Local $l_b_Ready = Story_WaitReady()
+		If $l_b_Ready Then Story_TakeVanguardBlessing()
+		Return $l_b_Ready
+	EndIf
 	; Within arrival range is not through the portal. Walk past the coordinate until the map loads.
 	Local $l_f_DX = $a_f_X - $l_f_FromX, $l_f_DY = $a_f_Y - $l_f_FromY
 	Local $l_f_Len = Sqrt($l_f_DX ^ 2 + $l_f_DY ^ 2)
@@ -647,9 +651,63 @@ Func Story_Exit($a_f_X, $a_f_Y, $a_i_Map)
 		EndIf
 		Sleep(400)
 	Next
-	If Map_GetMapID() <> $l_i_Start Or Map_GetInstanceInfo("IsLoading") Then Return Story_WaitMap($a_i_Map, 30000) Or Story_WaitReady()
+	If Map_GetMapID() <> $l_i_Start Or Map_GetInstanceInfo("IsLoading") Then
+		Local $l_b_Left = Story_WaitMap($a_i_Map, 30000) Or Story_WaitReady()
+		If $l_b_Left Then Story_TakeVanguardBlessing()
+		Return $l_b_Left
+	EndIf
 	Out("[Move] Did not leave through " & Round($a_f_X) & ", " & Round($a_f_Y) & ". Now at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ".")
 	Return False
+EndFunc
+
+Func Story_VanguardPatrolOn()
+	Local $l_ai[6] = [2578, 2579, 2580, 2581, 2550, 2582]
+	Local $i
+	For $i = 0 To 5
+		If Agent_GetAgentEffectInfo(-2, $l_ai[$i]) <> 0 Then Return True
+	Next
+	Return False
+EndFunc
+
+; Ascalonian Refugees in the Charr homelands give Vanguard Patrol. The blessing ends when the map changes.
+Func Story_TakeVanguardBlessing()
+	Local $l_i_Map = Map_GetMapID()
+	If $l_i_Map <> $MAP_GROTHMAR And $l_i_Map <> 647 And $l_i_Map <> $MAP_ASSAULT Then Return
+	If Story_VanguardPatrolOn() Then
+		Out("[Blessing] Vanguard Patrol is on.")
+		Return
+	EndIf
+	Local $l_i_Npc = Story_FindByName("Ascalonian Refugee", 2500)
+	If $l_i_Npc = 0 Then $l_i_Npc = Story_FindByModel(2036, 2500)
+	If $l_i_Npc = 0 Then $l_i_Npc = Story_FindByModel(2037, 2500)
+	If $l_i_Npc = 0 And $l_i_Map = $MAP_GROTHMAR Then
+		Out("[Blessing] Walking to the Ascalonian Refugee.")
+		Story_MoveTo(-21765, 11480, True)
+		$l_i_Npc = Story_FindByName("Ascalonian Refugee", 2500)
+		If $l_i_Npc = 0 Then $l_i_Npc = Story_FindByModel(2036, 2500)
+		If $l_i_Npc = 0 Then $l_i_Npc = Story_FindByModel(2037, 2500)
+	EndIf
+	If $l_i_Npc = 0 Then
+		Out("[Blessing] The Ascalonian Refugee was not nearby.")
+		Return
+	EndIf
+	Local $l_i_Try
+	For $l_i_Try = 1 To 3
+		If Story_VanguardPatrolOn() Then ExitLoop
+		Out("[Blessing] Asking the Ascalonian Refugee for Vanguard Patrol.")
+		Story_MoveTo(Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), True)
+		If Story_Interact($l_i_Npc) Then
+			Sleep(1000)
+			Out("[Dialog] 0x84")
+			Ui_Dialog(0x84)
+			Sleep(1500)
+		EndIf
+	Next
+	If Story_VanguardPatrolOn() Then
+		Out("[Blessing] Vanguard Patrol is on.")
+	Else
+		Out("[Blessing] Vanguard Patrol is not on.")
+	EndIf
 EndFunc
 
 Func Story_FindByName($a_s_Name, $a_f_Range = 6000)
