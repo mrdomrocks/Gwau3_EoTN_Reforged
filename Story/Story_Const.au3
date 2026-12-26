@@ -281,6 +281,29 @@ Global $g_b_StoryQuestSeen = False
 Global Const $STORY_CODE_NEXT = 0x2
 Global Const $STORY_CODE_ARGUMENT = 0x10A
 Global Const $STORY_CODE_FINISHED = 0x2AF5
+; Set when the game decoder returns nothing, so the rest of that read does not wait on it again.
+Global $g_b_ObjectiveDecodeDead = False
+; Wiki order of the umbrella objectives. Used only when the game does not decode the text.
+; Northern Allies is left out: the optional Sif objective changes the order of the lines after it.
+Global Const $g_as_AsuraObjectives[9] = [ _
+		"Seek assistance from the Asura.", _
+		"Speak to Vekk in the Hall of Monuments.", _
+		"Journey through the Asura Gate in the Vloxen Excavations.", _
+		"Assemble a krewe for project G.O.L.E.M.", _
+		"Recruit Gadd to help with the project.", _
+		"Enlist Oola to help with the project.", _
+		"Acquire Renk's help with the project.", _
+		"Protect the golem foundry from the Destroyers.", _
+		"See Mamp for your reward." _
+		]
+Global Const $g_as_VanguardObjectives[6] = [ _
+		"Search for the Ebon Vanguard in the Charr homelands.", _
+		"Speak to Gwen in the Hall of Monuments.", _
+		"Travel to Longeye's Ledge and search for clues about the Vanguard.", _
+		"Free Pyre's warband and gain their aid.", _
+		"Free the remaining Ebon Vanguard from the stronghold of Hierophant Burntsoul.", _
+		"See Captain Langmar for your reward." _
+		]
 Global $g_ai_ObjectiveQuest[4] = [0, 0, 0, 0]
 Global $g_as_ObjectiveText[4] = ["", "", "", ""]
 Global $g_ah_ObjectiveRead[4] = [0, 0, 0, 0]
