@@ -294,7 +294,7 @@ EndFunc
 Func Story_Recipe_the_dawn_of_rebellion()
 	; Grothmar and Dalada follow the recorded vanquish roads. The old quest points were several thousand apart.
 	; After Pyre the road goes north from the camp to Dalada Uplands. It does not walk back along the road used to reach him.
-	Local $l_as[73] = [ _
+	Local $l_as[74] = [ _
 		"travel|650", _
 		"party", _
 		"move|-22469|13328|1", _
@@ -353,14 +353,15 @@ Func Story_Recipe_the_dawn_of_rebellion()
 		"move|24292|15195|1", _
 		"exit|25058|15327|647", _
 		"move|-17566|440|1", _
-		"move|-17988|3429|1", _
-		"move|-18952|3847|1", _
-		"move|-17027|5210|1", _
-		"move|-17622|7650|1", _
-		"move|-19296|9646|1", _
-		"move|-17460|10298|1", _
-		"move|-14933|10870|1", _
-		"move|-14310|12724|1", _
+		"move|-16293|-716|1", _
+		"move|-13838|-1316|1", _
+		"move|-13618|405|1", _
+		"move|-13257|2634|1", _
+		"move|-13273|5414|1", _
+		"move|-15959|6655|1", _
+		"move|-14466|9742|1", _
+		"move|-13779|11592|1", _
+		"move|-14930|13146|1", _
 		"move|-15468|13454|1", _
 		"move|-17616|14913|1", _
 		"move|-16927|16674|1", _
