@@ -916,6 +916,7 @@ Func Msn_MissionWalk(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_s_Name, $a_i_
         WEnd
         If $l_b_Skipped Then ContinueLoop
         Msn_MissionConsumables()
+        If $a_i_Aggro >= $MSN_M_FIGHT_RANGE And Msn_FoesToFight($a_i_Aggro) = 0 Then Msn_PickGold()
         If $a_i_Aggro >= $MSN_M_FIGHT_RANGE And _IsOpenChestsEnabled() And CheckForChest() Then Msn_Log("Opened a chest by " & $g_s_MsnMAt & ".")
         If $a_s_AtPoint <> "" And Not Call($a_s_AtPoint) Then Return False
     WEnd
@@ -1044,6 +1045,34 @@ Func Msn_MissionFight($a_f_X, $a_f_Y, $a_i_Range = $MSN_M_FIGHT_RANGE)
     If Msn_MissionDown() Or Msn_ShouldStop() Then Return
     ; No loot with a tight range: only passing through
     If Not $g_b_MsnNoLoot And $a_i_Range >= $MSN_M_FIGHT_RANGE And GetNumberOfFoesInRangeOfAgent(-2, $a_i_Range) = 0 Then PickUpLoot()
+    If $a_i_Range >= $MSN_M_FIGHT_RANGE Then Msn_PickGold()
+EndFunc
+
+; Gold coins within 1000 in an explorable. Missions already loot after a fight; this also takes coins passed on the walk.
+Func Msn_PickGold()
+    If Not Map_GetInstanceInfo("IsExplorable") Then Return
+    If Msn_MissionDown() Or Msn_ShouldStop() Then Return
+    If Number(Item_GetInventoryInfo("GoldCharacter")) >= 99000 Then Return
+    Local $l_a_Items = Item_GetItemArray()
+    If Not IsArray($l_a_Items) Then Return
+    Local $i
+    For $i = 1 To $l_a_Items[0]
+        If Msn_MissionDown() Or Msn_ShouldStop() Then Return
+        Local $l_p_Item = $l_a_Items[$i]
+        If Number(Item_GetItemInfoByPtr($l_p_Item, "ModelID")) <> 2511 Then ContinueLoop
+        Local $l_i_Agent = Item_GetItemInfoByPtr($l_p_Item, "AgentID")
+        If $l_i_Agent = 0 Then ContinueLoop
+        If Agent_GetDistance($l_i_Agent) > 1000 Then ContinueLoop
+        Local $l_i_Owner = Agent_GetAgentInfo($l_i_Agent, "Owner")
+        If $l_i_Owner <> 0 And $l_i_Owner <> Agent_GetMyID() Then ContinueLoop
+        Msn_Log("Picking up gold.")
+        Item_PickUpItem($l_i_Agent)
+        Local $l_h = TimerInit()
+        While Agent_GetAgentPtr($l_i_Agent) <> 0 And TimerDiff($l_h) < 8000
+            If Msn_MissionDown() Or Msn_ShouldStop() Then Return
+            Sleep(100)
+        WEnd
+    Next
 EndFunc
 
 ; The engine's walk back to the fight anchor, skipped when the heroes are with us (they followed, so walking back

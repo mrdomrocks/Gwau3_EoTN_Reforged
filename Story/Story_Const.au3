@@ -259,6 +259,8 @@ Global Const $MODEL_KEIRAN_BOW = 35829
 
 Global Const $STORY_ARRIVE = 180
 Global Const $STORY_TALK = 250
+Global Const $STORY_GOLD_MODEL = 2511
+Global Const $STORY_GOLD_RANGE = 1000
 
 Global $g_b_StoryPaused = False
 Global $g_b_StoryRunning = False

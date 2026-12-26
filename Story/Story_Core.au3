@@ -416,6 +416,8 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 		If Story_ShouldFight() And Story_EnemyNear(1100) Then
 			Story_CombatTick()
 			If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+		Else
+			Story_PickGold()
 		EndIf
 		Local $l_i_Plane = Agent_GetAgentInfo(-2, "Plane")
 		Story_SendMove($a_f_X, $a_f_Y, $l_i_Plane)
@@ -474,9 +476,42 @@ Func Story_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = True)
 	Out("[Move] Walking the recorded point directly on map " & $l_i_Start & ".")
 	Local $l_b_Ok = Story_MoveDirect($a_f_X, $a_f_Y)
 	If Map_GetMapID() <> $l_i_Start Then Return True
-	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then
+		Story_PickGold()
+		Return True
+	EndIf
 	If $a_b_Combat Then Story_CombatTick()
+	Story_PickGold()
 	Return $l_b_Ok And Agent_GetDistanceToXY($a_f_X, $a_f_Y) < ($STORY_ARRIVE + 80)
+EndFunc
+
+; Gold coins on the ground in an explorable. Left alone in an outpost, and when the character already carries 99k.
+Func Story_PickGold()
+	If $g_b_StoryPaused Then Return
+	If Not Map_GetInstanceInfo("IsExplorable") Then Return
+	If Story_IsWiped() Or Agent_GetAgentInfo(-2, "IsDead") Then Return
+	If Story_EnemyNear(1100) Then Return
+	If Number(Item_GetInventoryInfo("GoldCharacter")) >= 99000 Then Return
+	Local $l_a_Items = Item_GetItemArray()
+	If Not IsArray($l_a_Items) Then Return
+	Local $i
+	For $i = 1 To $l_a_Items[0]
+		If $g_b_StoryPaused Or Story_IsWiped() Then Return
+		Local $l_p_Item = $l_a_Items[$i]
+		If Number(Item_GetItemInfoByPtr($l_p_Item, "ModelID")) <> $STORY_GOLD_MODEL Then ContinueLoop
+		Local $l_i_Agent = Item_GetItemInfoByPtr($l_p_Item, "AgentID")
+		If $l_i_Agent = 0 Then ContinueLoop
+		If Agent_GetDistance($l_i_Agent) > $STORY_GOLD_RANGE Then ContinueLoop
+		Local $l_i_Owner = Agent_GetAgentInfo($l_i_Agent, "Owner")
+		If $l_i_Owner <> 0 And $l_i_Owner <> Agent_GetMyID() Then ContinueLoop
+		Out("[Loot] Picking up gold.")
+		Item_PickUpItem($l_i_Agent)
+		Local $l_h = TimerInit()
+		While Agent_GetAgentPtr($l_i_Agent) <> 0 And TimerDiff($l_h) < 8000
+			If $g_b_StoryPaused Or Story_ClientGone() Or Story_IsWiped() Then Return
+			Sleep(100)
+		WEnd
+	Next
 EndFunc
 
 Func Story_EnemyNear($a_f_Range)
@@ -979,20 +1014,30 @@ Func Story_KillName($a_s_Name, $a_i_Timeout = 90000)
 		Story_SkipCinematic()
 		Local $l_i = Story_FindByName($a_s_Name, 5000)
 		If $l_i = 0 Then
-			If $l_b_Seen Then Return True
+			If $l_b_Seen Then
+				Story_PickGold()
+				Return True
+			EndIf
 			Story_CombatTick()
 			Sleep(250)
 			ContinueLoop
 		EndIf
-		If Agent_GetAgentInfo($l_i, "IsDead") Then Return True
+		If Agent_GetAgentInfo($l_i, "IsDead") Then
+			Story_PickGold()
+			Return True
+		EndIf
 		$l_b_Seen = True
 		Story_MoveTo(Agent_GetAgentInfo($l_i, "X"), Agent_GetAgentInfo($l_i, "Y"), True)
 		Agent_ChangeTarget(Story_AgentId($l_i))
 		Agent_Attack(Story_AgentId($l_i), True)
 		Story_CombatTick()
 	WEnd
+	Story_PickGold()
 	Local $l_i_Left = Story_FindByName($a_s_Name, 5000)
-	If $l_i_Left = 0 Or Agent_GetAgentInfo($l_i_Left, "IsDead") Then Return True
+	If $l_i_Left = 0 Or Agent_GetAgentInfo($l_i_Left, "IsDead") Then
+		Story_PickGold()
+		Return True
+	EndIf
 	Out("[Combat] " & $a_s_Name & " is still alive")
 	Return False
 EndFunc

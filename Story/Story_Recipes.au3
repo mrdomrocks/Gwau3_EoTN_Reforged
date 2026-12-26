@@ -462,8 +462,9 @@ EndFunc
 
 Func Story_Recipe_what_must_be_done()
 	; Dalada Uplands uses the recorded roads between Doomlore, the Seer, the scouts, Gron and the saurus.
+	; From the Seer the road goes east to the scouts, then southwest to Gron. It does not climb north and walk back.
 	; After Gron the road south is walked in short hops. The straight line stalls on the ridge above the saurus.
-	Local $l_as[73] = [ _
+	Local $l_as[105] = [ _
 		"travel|648", _
 		"party", _
 		"move|-14462|17060|1", _
@@ -479,29 +480,61 @@ Func Story_Recipe_what_must_be_done()
 		"move|-1464|7471|1", _
 		"move|-2616|6456|1", _
 		"dialog|Seer Fiercereign|0x838D04", _
-		"move|560|5903|1", _
-		"move|2913|4795|1", _
-		"move|5426|4529|1", _
-		"move|7832|3823|1", _
-		"move|9680|5540|1", _
-		"move|9995|4300|1", _
-		"move|10755|8875|1", _
-		"move|12227|6007|1", _
-		"move|14046|4094|1", _
+		"move|-1776|6457|1", _
+		"move|-976|6457|1", _
+		"move|-176|6457|1", _
+		"move|624|6457|1", _
+		"move|1424|6457|1", _
+		"move|2224|6457|1", _
+		"move|3024|6457|1", _
+		"move|3824|6457|1", _
+		"move|4624|6457|1", _
+		"move|5424|6457|1", _
+		"move|6224|6457|1", _
+		"move|7049|6471|1", _
+		"move|7774|6197|1", _
+		"move|8624|6110|1", _
+		"move|9424|6110|1", _
+		"move|10224|6110|1", _
+		"move|11024|6110|1", _
+		"move|11874|6139|1", _
+		"move|12524|5591|1", _
+		"move|13199|5085|1", _
+		"move|14024|5071|1", _
 		"move|14723|5059|1", _
 		"wait|30300", _
-		"move|14046|4094|1", _
-		"move|12227|6007|1", _
-		"move|9680|5540|1", _
-		"move|7832|3823|1", _
-		"move|5450|2771|1", _
-		"move|2960|2528|1", _
-		"move|360|2679|1", _
-		"move|-2242|2917|1", _
-		"move|-4454|4119|1", _
-		"move|-7569|3340|1", _
-		"move|-9868|2151|1", _
-		"move|-11668|112|1", _
+		"move|13924|5071|1", _
+		"move|13074|5273|1", _
+		"move|12524|5879|1", _
+		"move|11724|6110|1", _
+		"move|10874|5966|1", _
+		"move|10124|5706|1", _
+		"move|9624|5071|1", _
+		"move|9224|4378|1", _
+		"move|8724|3685|1", _
+		"move|8124|3166|1", _
+		"move|7424|2762|1", _
+		"move|6624|2762|1", _
+		"move|5824|2762|1", _
+		"move|5024|2762|1", _
+		"move|4224|2473|1", _
+		"move|3524|2069|1", _
+		"move|3074|1347|1", _
+		"move|2324|914|1", _
+		"move|1524|914|1", _
+		"move|724|914|1", _
+		"move|-76|914|1", _
+		"move|-876|914|1", _
+		"move|-1676|914|1", _
+		"move|-2476|885|1", _
+		"move|-3276|568|1", _
+		"move|-4076|568|1", _
+		"move|-4876|568|1", _
+		"move|-5676|568|1", _
+		"move|-6476|568|1", _
+		"move|-7276|568|1", _
+		"move|-8026|308|1", _
+		"move|-8526|-385|1", _
 		"move|-9201|-662|1", _
 		"dialog|Gron Fierceclaw|0x838D04", _
 		"move|-8726|-1309|1", _
