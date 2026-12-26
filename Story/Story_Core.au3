@@ -465,7 +465,17 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 		EndIf
 		Out("[Move] The game did not travel. Still in map " & Map_GetMapID() & ", region " & Map_GetCharacterInfo("Region") & ", language " & Map_GetCharacterInfo("Language") & ", party of " & Story_PartySize() & ", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ".")
 	Next
+	; The client travel command, in case the party travel packet was ignored.
+	Out("[Move] Travel to map " & $a_i_Map & " by the client command")
+	Ui_MoveMap($a_i_Map, Map_GetCharacterInfo("Region"), Map_GetCharacterInfo("Language"), 0)
+	If Story_WaitTravel($a_i_Map) Then
+		$g_b_SkillCacheReady = False
+		If Not Story_WaitReady() Then Return False
+		Return Story_PrepareParty($a_s_What)
+	EndIf
 	Out("[Move] Travel to map " & $a_i_Map & " failed")
+	; A story outpost can still be reached on foot when the map travel does not leave.
+	If Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
 	Return False
 EndFunc
 

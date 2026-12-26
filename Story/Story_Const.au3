@@ -258,6 +258,7 @@ Global Const $STORY_TALK = 250
 
 Global $g_b_StoryPaused = False
 Global $g_b_StoryRunning = False
+Global $g_b_StoryOutpostWalk = False
 Global $g_b_PathfinderReady = False
 Global $g_b_PathfinderFailed = False
 Global $g_b_SkillCacheReady = False

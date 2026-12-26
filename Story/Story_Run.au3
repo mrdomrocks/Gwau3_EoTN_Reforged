@@ -164,6 +164,48 @@ Func Story_EnsureUnlocked($a_i_Map)
 	Return True
 EndFunc
 
+; Walks the recorded route to a story outpost, even when the unlock bit already says it is open.
+; Used when map travel stays in the current outpost.
+Func Story_WalkToStoryOutpost($a_i_Map)
+	If $g_b_StoryOutpostWalk Then Return False
+	Local $l_i_Row = -1
+	Local $i
+	For $i = 0 To UBound($g_a_StoryOutposts) - 1
+		If $g_a_StoryOutposts[$i][0] = $a_i_Map Then $l_i_Row = $i
+	Next
+	If $l_i_Row < 0 Then Return False
+	$g_b_StoryOutpostWalk = True
+	Local $l_b_Ok = Story_WalkStoryOutpostRow($l_i_Row)
+	$g_b_StoryOutpostWalk = False
+	Return $l_b_Ok
+EndFunc
+
+Func Story_WalkStoryOutpostRow($a_i_Row)
+	Local $l_i_Map = $g_a_StoryOutposts[$a_i_Row][0]
+	Local $l_i_From = $g_a_StoryOutposts[$a_i_Row][1]
+	If Story_MapMatches(Map_GetMapID(), $l_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return True
+	If Not Story_MapMatches(Map_GetMapID(), $l_i_From) Or Not Map_GetInstanceInfo("IsOutpost") Then
+		Local $l_i_Prev = -1
+		Local $i
+		For $i = 0 To UBound($g_a_StoryOutposts) - 1
+			If $g_a_StoryOutposts[$i][0] = $l_i_From Then $l_i_Prev = $i
+		Next
+		If $l_i_Prev >= 0 Then
+			If Not Story_WalkStoryOutpostRow($l_i_Prev) Then Return False
+		ElseIf Not Story_Travel($l_i_From) Then
+			Return False
+		EndIf
+	EndIf
+	If Not Story_MapMatches(Map_GetMapID(), $l_i_From) Then Return False
+	Out("[Move] Walking to " & $g_a_StoryOutposts[$a_i_Row][3] & ".")
+	Story_PrepareParty()
+	; Open-map 0: the route has to be walked even when the unlock bit already says the outpost is open.
+	Story_RunRecipe($g_a_StoryOutposts[$a_i_Row][2], 0)
+	If Story_MapMatches(Map_GetMapID(), $l_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return Story_WaitReady()
+	Out("[Move] " & $g_a_StoryOutposts[$a_i_Row][3] & " was not reached on foot.")
+	Return False
+EndFunc
+
 ; Opens an outpost if it is locked, and goes there.
 Func Story_EnsureOutpost($a_i_Map)
 	If Not Story_EnsureUnlocked($a_i_Map) Then Return False
