@@ -261,6 +261,7 @@ Global $g_b_StoryRunning = False
 Global $g_b_StoryOutpostWalk = False
 Global $g_b_PathfinderReady = False
 Global $g_b_PathfinderFailed = False
+Global $g_i_StoryPathMap = 0
 Global $g_b_SkillCacheReady = False
 Global $g_i_SkillCacheMap = 0
 Global $g_i_Step = 0
@@ -361,5 +362,5 @@ Global Const $g_a_StoryOutposts[10][4] = [ _
 		[$MAP_VLOX, $MAP_UMBRAL, "umbral_grotto_to_vlox", "Vlox's Falls"], _
 		[$MAP_GADDS, $MAP_VLOX, "vlox_to_gadds", "Gadd's Encampment"], _
 		[$MAP_TARNISHED, $MAP_VLOX, "vlox_to_tarnished", "Tarnished Haven"], _
-		[$MAP_RATA, $MAP_TARNISHED, "tarnished_to_rata", "Rata Sum"] _
+		[$MAP_RATA, $MAP_VLOX, "vlox_to_rata", "Rata Sum"] _
 		]

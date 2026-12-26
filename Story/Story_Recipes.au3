@@ -1144,6 +1144,43 @@ Func Story_Recipe_vlox_to_gadds()
 	Return $l_as
 EndFunc
 
+; First walk to Rata Sum: Vlox's Falls, Arbor Bay, Alcazia Tangle, Magus Stones. Used when map travel to Rata Sum does not leave.
+Func Story_Recipe_vlox_to_rata()
+	Local $l_as[30] = [ _
+		"travel|624", _
+		"party", _
+		"move|16356|14638|1", _
+		"move|15737|13131|1", _
+		"exit|15471|12385|485", _
+		"move|13856|11004|1", _
+		"move|6067|-95|1", _
+		"move|-4525|-4292|1", _
+		"move|-5923|-7830|1", _
+		"move|-2872|-11614|1", _
+		"move|-6080|-13317|1", _
+		"move|-12623|-14600|1", _
+		"move|-17826|-14505|1", _
+		"exit|-20751|-20094|572", _
+		"move|16143|13302|1", _
+		"move|11572|13967|1", _
+		"move|4551|15089|1", _
+		"move|-1219|14737|1", _
+		"move|-6124|15859|1", _
+		"move|-11606|14416|1", _
+		"move|-17312|12108|1", _
+		"move|-20647|9415|1", _
+		"move|-23916|9351|1", _
+		"move|-25863|10650|1", _
+		"exit|-26394|10028|569", _
+		"move|17610|-6862|1", _
+		"move|17279|-1470|1", _
+		"move|17874|7038|1", _
+		"move|16322|13060|1", _
+		"exit|16411|14405|640" _
+		]
+	Return $l_as
+EndFunc
+
 Func Story_Recipe_vlox_to_tarnished()
 	Local $l_as[38] = [ _
 		"travel|624", _
@@ -1336,6 +1373,8 @@ Func Story_RecipeSteps($a_s_Key)
 			Return Story_Recipe_umbral_grotto_to_vlox()
 		Case "vlox_to_gadds"
 			Return Story_Recipe_vlox_to_gadds()
+		Case "vlox_to_rata"
+			Return Story_Recipe_vlox_to_rata()
 		Case "vlox_to_tarnished"
 			Return Story_Recipe_vlox_to_tarnished()
 		Case "heart_of_the_shiverpeaks"

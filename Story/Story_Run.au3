@@ -80,10 +80,6 @@ Func Story_DoAction($a_s_Step)
 		Case "travel"
 			Local $l_i_Map = Number($l_as[1])
 			If Story_MapMatches(Map_GetMapID(), $l_i_Map) Then Return True
-			If Not Story_MapUnlocked($l_i_Map) Then
-				Out("[Move] Map " & $l_i_Map & " is locked. Not walking from here.")
-				Return False
-			EndIf
 			Return Story_Travel($l_i_Map)
 		Case "move"
 			Return Story_MoveTo(Number($l_as[1]), Number($l_as[2]), True)
@@ -167,8 +163,26 @@ EndFunc
 
 ; Walks the recorded route to a story outpost, even when the unlock bit already says it is open.
 ; Used when map travel stays in the current outpost.
+Func Story_WalkNamedOutpost($a_s_Recipe, $a_i_Map, $a_s_Name)
+	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
+	Out("[Move] Walking to " & $a_s_Name & ".")
+	Story_PrepareParty()
+	Story_RunRecipe($a_s_Recipe, 0)
+	If $g_b_StoryPaused Then Return False
+	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
+	Out("[Move] " & $a_s_Name & " was not reached on foot.")
+	Return False
+EndFunc
+
 Func Story_WalkToStoryOutpost($a_i_Map)
 	If $g_b_StoryOutpostWalk Then Return False
+	; Rata Sum from Tarnished Haven keeps the recorded Alcazia and Riven Earth walk.
+	If $a_i_Map = $MAP_RATA And Story_ArrivedTravel($MAP_TARNISHED) Then
+		$g_b_StoryOutpostWalk = True
+		Local $l_b_Tarnished = Story_WalkNamedOutpost("tarnished_to_rata", $MAP_RATA, "Rata Sum")
+		$g_b_StoryOutpostWalk = False
+		Return $l_b_Tarnished
+	EndIf
 	Local $l_i_Row = -1
 	Local $i
 	For $i = 0 To UBound($g_a_StoryOutposts) - 1

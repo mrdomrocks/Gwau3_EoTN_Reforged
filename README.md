@@ -42,7 +42,7 @@ On Attach or Start the bot reads the quest log the same way the Zaishen runner d
 
 Click a row while the bot is stopped to start from that row. When a step keeps failing, the bot pauses and says which NPC or quest it was stuck on.
 
-Pathfinder is part of the pathing. The bot loads `GWPathfinder.dll` and the maps already in the API plugin folder, then walks each Pathfinder route on the waypoint layers. A map with no Pathfinder file still uses the recorded waypoints. The bot does not download or replace the map archive. If map travel stays in the current outpost, the bot walks the recorded route to the next story outpost. Party travel can take about 10 seconds to start. Pause stops that walk; Resume runs the step again.
+Pathfinder is part of the pathing. The bot loads `GWPathfinder.dll` and the maps already in the API plugin folder, then walks each Pathfinder route on the waypoint layers. A map with no Pathfinder file still uses the recorded waypoints. The bot does not download or replace the map archive. If map travel stays in the current outpost, the bot walks the recorded route to the next story outpost. From Vlox's Falls that walk to Rata Sum goes through Arbor Bay, Alcazia Tangle, and Magus Stones, which is the way Lab Space and A Little Help reach the Asura quests. Party travel can take about 10 seconds to start. Pause stops that walk; Resume runs the step again.
 
 ## The steps
 
@@ -78,7 +78,8 @@ Outposts have no rows of their own. A quest that needs a locked outpost walks th
 - Eye of the North, Gunnar's Hold, Longeye's Ledge, Doomlore Shrine
 - Gunnar's Hold, Sifhalla, Olafstead, Umbral Grotto, Vlox's Falls
 - Vlox's Falls, Gadd's Encampment
-- Vlox's Falls, Tarnished Haven, Rata Sum
+- Vlox's Falls, Tarnished Haven
+- Vlox's Falls, Arbor Bay, Alcazia Tangle, Magus Stones, Rata Sum
 
 The Asura arc runs first, so on a character with none of these open, Finding Gadd does the walk from Gunnar's Hold to Gadd's Encampment. Doomlore Shrine's gate stays shut until The Dawn of Rebellion is handed in, so that quest starts from Longeye's Ledge and opens the outpost itself.
 

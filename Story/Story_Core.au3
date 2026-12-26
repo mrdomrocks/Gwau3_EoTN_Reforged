@@ -274,6 +274,10 @@ EndFunc
 ; Path from here to (X, Y). 0 when this map has no Pathfinder file or no route.
 Func Story_FindPath($a_f_X, $a_f_Y)
 	If Not Story_PathfinderMapReady() Then Return 0
+	If $g_i_StoryPathMap <> Map_GetMapID() Then
+		$g_i_StoryPathMap = Map_GetMapID()
+		Out("[Move] Finding a path on map " & $g_i_StoryPathMap & ".")
+	EndIf
 	Local $l_i_Type = Map_GetInstanceInfo("Type")
 	Local $l_a_Path = Pathfinder_FindPath(Map_GetMapID(), $l_i_Type, Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), Agent_GetAgentInfo(-2, "Plane"), $a_f_X, $a_f_Y, -1)
 	If @error Or Not IsArray($l_a_Path) Or UBound($l_a_Path) < 1 Then Return 0
@@ -283,6 +287,20 @@ EndFunc
 Func Story_PathLayer($a_v_Layer)
 	If $a_v_Layer = "" Or Number($a_v_Layer) < 0 Then Return Agent_GetAgentInfo(-2, "Plane")
 	Return Number($a_v_Layer)
+EndFunc
+
+; Sends a move. A Pathfinder layer the client ignores leaves the character standing, so a still character is sent again on the plane it is on.
+Func Story_SendMove($a_f_X, $a_f_Y, $a_i_Layer)
+	Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+	Map_MoveLayer($a_f_X, $a_f_Y, $a_i_Layer)
+	Sleep(200)
+	If Map_GetInstanceInfo("IsLoading") Then Return
+	Local $l_f_Moved = Sqrt((Agent_GetAgentInfo(-2, "X") - $l_f_X) ^ 2 + (Agent_GetAgentInfo(-2, "Y") - $l_f_Y) ^ 2)
+	If $l_f_Moved >= 20 Then Return
+	Local $l_i_Plane = Agent_GetAgentInfo(-2, "Plane")
+	If $l_i_Plane <> $a_i_Layer Then Map_MoveLayer($a_f_X, $a_f_Y, $l_i_Plane)
+	Map_Move($a_f_X, $a_f_Y, 0)
 EndFunc
 
 ; Walks the Pathfinder points to (X, Y), on each point's layer. False when there is no path or the walk stalls.
@@ -295,12 +313,22 @@ Func Story_WalkPath($a_f_X, $a_f_Y, $a_b_Combat)
 	Local $l_i_Stuck = 0
 	Local $l_f_Last = 999999
 	Local $l_b_Repathed = False
+	Local $l_f_FromX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
 	While TimerDiff($l_h) < 180000
 		If $g_b_StoryPaused Then Return False
 		Story_SkipCinematic()
 		If Map_GetMapID() <> $l_i_Start Then Return True
 		If Story_IsWiped() Then Return False
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+		; Still on the starting spot: let the direct walk take over instead of waiting out the Pathfinder route.
+		If TimerDiff($l_h) > 8000 Then
+			Local $l_f_Drift = Sqrt((Agent_GetAgentInfo(-2, "X") - $l_f_FromX) ^ 2 + (Agent_GetAgentInfo(-2, "Y") - $l_f_FromY) ^ 2)
+			If $l_f_Drift < 80 Then
+				Out("[Move] Pathfinder walk stayed at " & Round($l_f_FromX) & ", " & Round($l_f_FromY) & ". Walking the point directly.")
+				Return False
+			EndIf
+		EndIf
 		If $a_b_Combat And Story_ShouldFight() And Story_EnemyNear(1250) Then
 			Story_CombatTick()
 			If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
@@ -319,8 +347,7 @@ Func Story_WalkPath($a_f_X, $a_f_Y, $a_b_Combat)
 			$l_f_GoY = $l_a_Path[$l_i_Idx][1]
 			$l_i_Layer = Story_PathLayer($l_a_Path[$l_i_Idx][2])
 		EndIf
-		Map_MoveLayer($l_f_GoX, $l_f_GoY, $l_i_Layer)
-		Sleep(200)
+		Story_SendMove($l_f_GoX, $l_f_GoY, $l_i_Layer)
 		Local $l_f_Now = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
 		If $l_f_Now > $l_f_Last - 25 Then
 			$l_i_Stuck += 1
@@ -356,8 +383,7 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 			If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
 		EndIf
 		Local $l_i_Plane = Agent_GetAgentInfo(-2, "Plane")
-		Map_MoveLayer($a_f_X, $a_f_Y, $l_i_Plane)
-		Sleep(250)
+		Story_SendMove($a_f_X, $a_f_Y, $l_i_Plane)
 		Local $l_f_Now = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
 		If $l_f_Now > $l_f_Last - 30 Then
 			$l_i_Stuck += 1
@@ -379,6 +405,7 @@ Func Story_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = True)
 	If Story_IsWiped() Then Return False
 	Local $l_i_Start = Map_GetMapID()
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+	Out("[Move] Walking to " & Round($a_f_X) & ", " & Round($a_f_Y) & " from " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & " on map " & $l_i_Start & ".")
 	If Story_ShouldFight() Then
 		$a_b_Combat = True
 		Story_EnsureCombat()
@@ -422,6 +449,14 @@ Func Story_RecoverWipe()
 	Return Story_WaitReady(60000)
 EndFunc
 
+Func Story_IsStoryOutpost($a_i_Map)
+	Local $i
+	For $i = 0 To UBound($g_a_StoryOutposts) - 1
+		If $g_a_StoryOutposts[$i][0] = $a_i_Map Then Return True
+	Next
+	Return False
+EndFunc
+
 ; Towns such as Rata Sum are travel destinations. Arrived means this map, loaded, and not an explorable.
 Func Story_ArrivedTravel($a_i_Map)
 	If Not Story_MapMatches(Map_GetMapID(), $a_i_Map) Then Return False
@@ -435,6 +470,8 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
 	If Not Story_MapUnlocked($a_i_Map) And Not Story_MapMatches(Map_GetMapID(), $a_i_Map) Then
 		Out("[Move] Map " & $a_i_Map & " is not unlocked yet")
+		; The unlock bit can stay clear after the outpost is open. A story outpost is still walked.
+		If Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
 		Return False
 	EndIf
 	If Map_GetInstanceInfo("IsExplorable") Then
@@ -444,22 +481,19 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 	EndIf
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
 	Local $l_i_Try
-	For $l_i_Try = 1 To 3
+	Local $l_i_Tries = 3
+	; A story outpost that refuses the first travel is walked. More district tries only keep the character standing.
+	If Story_IsStoryOutpost($a_i_Map) Then $l_i_Tries = 1
+	For $l_i_Try = 1 To $l_i_Tries
 		If $g_b_StoryPaused Then Return False
-		If $l_i_Try = 3 Then
-			; A party that is too big, or led by someone else, keeps the game from travelling.
+		Story_PrepareParty($a_s_What, $a_i_Map)
+		Local $l_i_Max = Number(Map_GetAreaInfo($a_i_Map, "MaxPartySize"))
+		If $l_i_Max > 0 And Story_PartySize() > $l_i_Max Then
+			Out("[Move] The party of " & Story_PartySize() & " is over that outpost's limit of " & $l_i_Max & ". Clearing it.")
 			Party_LeaveGroup(True)
 			Sleep(1500)
-		Else
-			Story_PrepareParty($a_s_What, $a_i_Map)
-			Local $l_i_Max = Number(Map_GetAreaInfo($a_i_Map, "MaxPartySize"))
-			If $l_i_Max > 0 And Story_PartySize() > $l_i_Max Then
-				Out("[Move] The party of " & Story_PartySize() & " is over that outpost's limit of " & $l_i_Max & ". Clearing it.")
-				Party_LeaveGroup(True)
-				Sleep(1500)
-			EndIf
 		EndIf
-		Out("[Move] Travel to map " & $a_i_Map & " (try " & $l_i_Try & " of 3)")
+		Out("[Move] Travel to map " & $a_i_Map & " (try " & $l_i_Try & " of " & $l_i_Tries & ")")
 		If $l_i_Try = 1 Then
 			Map_MoveMap($a_i_Map, Map_GetCharacterInfo("Region"), 0, Map_GetCharacterInfo("Language"))
 		Else
@@ -472,7 +506,7 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 			Return Story_PrepareParty($a_s_What)
 		EndIf
 		If $g_b_StoryPaused Then Return False
-		Out("[Move] The game did not travel. Still in map " & Map_GetMapID() & ", region " & Map_GetCharacterInfo("Region") & ", language " & Map_GetCharacterInfo("Language") & ", party of " & Story_PartySize() & ", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ".")
+		Out("[Move] The game did not travel. Still in map " & Map_GetMapID() & ", region " & Map_GetCharacterInfo("Region") & ", language " & Map_GetCharacterInfo("Language") & ", party of " & Story_PartySize() & ", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ", unlocked " & Story_MapUnlocked($a_i_Map) & ".")
 	Next
 	If $g_b_StoryPaused Then Return False
 	; The client travel command, in case the party travel packet was ignored.
