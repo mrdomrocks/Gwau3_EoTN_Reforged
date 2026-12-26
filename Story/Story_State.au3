@@ -200,11 +200,6 @@ Func Story_DepthsState()
 EndFunc
 
 Func Story_StepState($a_i_Step)
-	Local $l_i_Map = Story_UnlockStepMap($a_i_Step)
-	If $l_i_Map <> 0 Then
-		If Story_OutpostOpen($l_i_Map) Or Story_FinaleReached() Or Story_Finished() Then Return 1
-		Return 0
-	EndIf
 	Local $l_i_Row = Story_PlanRow($STORY_PLAN_STEP, $a_i_Step)
 	If $l_i_Row >= 0 Then Return Story_PlanState($l_i_Row)
 	Switch $a_i_Step

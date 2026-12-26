@@ -4,56 +4,38 @@
 
 Global Const $STORY_STEP_ACCESS = 0
 Global Const $STORY_STEP_HUB = 1
-Global Const $STORY_STEP_GUNNAR = 2
-Global Const $STORY_STEP_LONGEYE = 3
-Global Const $STORY_STEP_SIFHALLA = 4
-Global Const $STORY_STEP_OLAFSTEAD = 5
-Global Const $STORY_STEP_UMBRAL = 6
-Global Const $STORY_STEP_VLOX = 7
-Global Const $STORY_STEP_GADDS = 8
-Global Const $STORY_STEP_TARNISHED = 9
-Global Const $STORY_STEP_RATA = 10
-Global Const $STORY_STEP_FINDING_GADD = 11
-Global Const $STORY_STEP_BLOODSTONE = 12
-Global Const $STORY_STEP_LAB = 13
-Global Const $STORY_STEP_GOLEMANCER = 14
-Global Const $STORY_STEP_LITTLE_HELP = 15
-Global Const $STORY_STEP_GOLEM = 16
-Global Const $STORY_STEP_ASURA_REWARD = 17
-Global Const $STORY_STEP_SEARCH = 18
-Global Const $STORY_STEP_CHARR = 19
-Global Const $STORY_STEP_DAWN = 20
-Global Const $STORY_STEP_WARBAND = 21
-Global Const $STORY_STEP_MUST_BE_DONE = 22
-Global Const $STORY_STEP_ASSAULT = 23
-Global Const $STORY_STEP_VANGUARD_REWARD = 24
-Global Const $STORY_STEP_TRACKING = 25
-Global Const $STORY_STEP_CURSE = 26
-Global Const $STORY_STEP_FLAMES = 27
-Global Const $STORY_STEP_BLOOD = 28
-Global Const $STORY_STEP_VISION = 29
-Global Const $STORY_STEP_GATE = 30
-Global Const $STORY_STEP_ALLIES_REWARD = 31
-Global Const $STORY_STEP_FINAL_VISION = 32
-Global Const $STORY_STEP_HEART = 33
-Global Const $STORY_STEP_DEPTHS = 34
-Global Const $STORY_STEP_HEROES = 35
-Global Const $STORY_STEP_DESTROYERS_REWARD = 36
-Global Const $STORY_STEP_DONE = 37
-Global Const $STORY_STEP_COUNT = 38
+Global Const $STORY_STEP_FINDING_GADD = 2
+Global Const $STORY_STEP_BLOODSTONE = 3
+Global Const $STORY_STEP_LAB = 4
+Global Const $STORY_STEP_GOLEMANCER = 5
+Global Const $STORY_STEP_LITTLE_HELP = 6
+Global Const $STORY_STEP_GOLEM = 7
+Global Const $STORY_STEP_ASURA_REWARD = 8
+Global Const $STORY_STEP_SEARCH = 9
+Global Const $STORY_STEP_CHARR = 10
+Global Const $STORY_STEP_DAWN = 11
+Global Const $STORY_STEP_WARBAND = 12
+Global Const $STORY_STEP_MUST_BE_DONE = 13
+Global Const $STORY_STEP_ASSAULT = 14
+Global Const $STORY_STEP_VANGUARD_REWARD = 15
+Global Const $STORY_STEP_TRACKING = 16
+Global Const $STORY_STEP_CURSE = 17
+Global Const $STORY_STEP_FLAMES = 18
+Global Const $STORY_STEP_BLOOD = 19
+Global Const $STORY_STEP_VISION = 20
+Global Const $STORY_STEP_GATE = 21
+Global Const $STORY_STEP_ALLIES_REWARD = 22
+Global Const $STORY_STEP_FINAL_VISION = 23
+Global Const $STORY_STEP_HEART = 24
+Global Const $STORY_STEP_DEPTHS = 25
+Global Const $STORY_STEP_HEROES = 26
+Global Const $STORY_STEP_DESTROYERS_REWARD = 27
+Global Const $STORY_STEP_DONE = 28
+Global Const $STORY_STEP_COUNT = 29
 
 Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"Reach Eye of the North", _
 		"Hall of Monuments", _
-		"Unlock Gunnar's Hold", _
-		"Unlock Longeye's Ledge", _
-		"Unlock Sifhalla", _
-		"Unlock Olafstead", _
-		"Unlock Umbral Grotto", _
-		"Unlock Vlox's Falls", _
-		"Unlock Gadd's Encampment", _
-		"Unlock Tarnished Haven", _
-		"Unlock Rata Sum", _
 		"Finding Gadd", _
 		"Finding the Bloodstone", _
 		"Lab Space", _
@@ -256,3 +238,17 @@ Global $g_b_StoryQuestSeen = False
 Global $g_ai_ObjectiveQuest[4] = [0, 0, 0, 0]
 Global $g_as_ObjectiveText[4] = ["", "", "", ""]
 Global $g_ah_ObjectiveRead[4] = [0, 0, 0, 0]
+
+; The walk that opens each outpost and the outpost it starts from. A quest step opens what it needs through this.
+Global Const $g_a_StoryOutposts[10][4] = [ _
+		[$MAP_GUNNAR, $MAP_EOTN, "eotn_to_gunnars", "Gunnar's Hold"], _
+		[$MAP_LONGEYE, $MAP_GUNNAR, "gunnars_to_longeyes", "Longeye's Ledge"], _
+		[$MAP_DOOMLORE, $MAP_LONGEYE, "longeyes_to_doomlore", "Doomlore Shrine"], _
+		[$MAP_SIFHALLA, $MAP_GUNNAR, "gunnars_to_sifhala", "Sifhalla"], _
+		[$MAP_OLAFSTEAD, $MAP_SIFHALLA, "sifhalla_to_olafstead", "Olafstead"], _
+		[$MAP_UMBRAL, $MAP_OLAFSTEAD, "olafstead_to_umbral_grotto", "Umbral Grotto"], _
+		[$MAP_VLOX, $MAP_UMBRAL, "umbral_grotto_to_vlox", "Vlox's Falls"], _
+		[$MAP_GADDS, $MAP_VLOX, "vlox_to_gadds", "Gadd's Encampment"], _
+		[$MAP_TARNISHED, $MAP_VLOX, "vlox_to_tarnished", "Tarnished Haven"], _
+		[$MAP_RATA, $MAP_TARNISHED, "tarnished_to_rata", "Rata Sum"] _
+		]

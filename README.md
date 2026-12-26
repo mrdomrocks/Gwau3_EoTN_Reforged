@@ -35,7 +35,7 @@ The order follows the [Guild Wars Wiki list of Eye of the North missions and pri
 
 1. **Reach Eye of the North.** I Feel the Earth Move Under Cantha's Feet, What Lies Beneath or Hole of Istan, then Boreal Station, where Against the Destroyers is given.
 2. **Hall of Monuments.** Jora outside Boreal Station, Gwen, then the scrying pool for The First Vision and the three arc quests.
-3. **Outposts.** Gunnar's Hold, Longeye's Ledge, Sifhalla, Olafstead, Umbral Grotto, Vlox's Falls, Gadd's Encampment, Tarnished Haven and Rata Sum. Any that are open are skipped.
+3. **The three arcs**, in this order:
 
 | Arc | Quests, in order | Handed in to |
 | --- | --- | --- |
@@ -48,7 +48,16 @@ The order follows the [Guild Wars Wiki list of Eye of the North missions and pri
 6. **A Time for Heroes**, from High Priest Alkar in Central Transfer Chamber.
 7. **Against the Destroyers**, handed in to Droknar in the Epilogue that follows. He is only there after A Time for Heroes, so if the reward is missed the bot runs that mission again.
 
-Doomlore Shrine is not in the outpost list because its gate stays shut until The Dawn of Rebellion is handed in. The bot starts that quest from Longeye's Ledge and opens the outpost on the way.
+### Outposts
+
+Outposts have no rows of their own. A quest that needs a locked outpost walks there first, opening the ones before it on the way. Open outposts are travelled to directly.
+
+- Eye of the North, Gunnar's Hold, Longeye's Ledge, Doomlore Shrine
+- Gunnar's Hold, Sifhalla, Olafstead, Umbral Grotto, Vlox's Falls
+- Vlox's Falls, Gadd's Encampment
+- Vlox's Falls, Tarnished Haven, Rata Sum
+
+The Asura arc runs first, so on a character with none of these open, Finding Gadd does the walk from Gunnar's Hold to Gadd's Encampment. Doomlore Shrine's gate stays shut until The Dawn of Rebellion is handed in, so that quest starts from Longeye's Ledge and opens the outpost itself.
 
 Mission travel goes through Embark Beach before entering an outpost, which is how those scripts avoid a failed mission start. The character needs Embark Beach available.
 

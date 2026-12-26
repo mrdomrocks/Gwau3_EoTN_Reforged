@@ -102,7 +102,6 @@ While 1
 			While $g_i_Step < $STORY_STEP_DONE And $g_ab_StepDone[$g_i_Step]
 				$g_i_Step += 1
 			WEnd
-			Story_SkipOpenOutposts()
 			Story_RefreshList()
 			If $g_i_Step < $STORY_STEP_DONE And Not $g_ab_StepDone[$g_i_Step] And Not Story_ExecuteStep($g_i_Step) Then Sleep(800)
 			Story_RefreshList()
