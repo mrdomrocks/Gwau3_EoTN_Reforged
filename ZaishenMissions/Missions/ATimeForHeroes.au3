@@ -8,7 +8,7 @@
 ; - The boss: heroes fanned out (only for him, not the pools). Pain Inverter, if it's on the bar, is kept from the fight AI and cast by us on him as
 ;   he starts a damaging skill (Searing Breath, Lava Blast, Flame Jet), so the hit lands and he takes it back. Never
 ;   during Lava Wave (submerged, immune). No interrupts from us: the heroes' AI uses theirs.
-; - His death ends the quest; the game takes the party to the Epilogue (710), travelled out of.
+; - His death ends the quest; the game takes the party to the Epilogue (710): Droknar's reward, then travelled out of.
 
 Global Const $MSN_ATFH_QUEST = 869
 Global Const $MSN_ATFH_POOL_QUEST = 0x365
@@ -272,6 +272,8 @@ Func Msn_AtfhFinish()
         If Game_GetGameInfo("IsCinematic") Then Cinematic_SkipCinematic()
         Sleep(1000)
     WEnd
+    ; Droknar gives the Against the Destroyers reward here and nowhere else
+    If Map_GetMapID() = $MSN_ATFH_EPILOGUE Then Story_DroknarReward()
     If Not Map_GetInstanceInfo("IsOutpost") Then Msn_AtcMapOut()
     Return True
 EndFunc

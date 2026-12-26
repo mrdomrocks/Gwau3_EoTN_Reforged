@@ -2,7 +2,8 @@
 
 ; Quest-gated story steps. Recorded routes come from Story_Recipes.au3.
 
-Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0)
+; $a_i_Quest is the quest the route takes and finishes. The route stops when its giver does not hand it over.
+Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0)
 	If $a_i_OpenMap <> 0 And Story_OutpostOpen($a_i_OpenMap) Then
 		Out("[Step] Map " & $a_i_OpenMap & " is already unlocked. Skipping " & $a_s_Key & ".")
 		Return True
@@ -13,8 +14,14 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0)
 		Return False
 	EndIf
 	Out("[Step] Running " & $a_s_Key & " (" & UBound($l_as) & " actions)")
+	Local $l_i_Accept = Story_RecipeAccept($l_as, $a_i_Quest)
+	Local $l_i_First = 0
+	; Already holding the quest, and the route travels on right after the giver: start from there.
+	If $l_i_Accept >= 0 And $l_i_Accept < UBound($l_as) - 1 And Story_HasQuest($a_i_Quest) Then
+		If StringLeft($l_as[$l_i_Accept + 1], 7) = "travel|" Then $l_i_First = $l_i_Accept + 1
+	EndIf
 	Local $i
-	For $i = 0 To UBound($l_as) - 1
+	For $i = $l_i_First To UBound($l_as) - 1
 		If $g_b_StoryPaused Then Return False
 		If $a_i_OpenMap <> 0 And Story_OutpostOpen($a_i_OpenMap) Then
 			Out("[Step] Map " & $a_i_OpenMap & " is already unlocked. Stopping the unlock walk.")
@@ -25,13 +32,43 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0)
 			Return False
 		EndIf
 		Story_SkipCinematic()
+		If $a_i_Quest <> 0 And Story_HasQuest($a_i_Quest) Then $g_b_StoryQuestSeen = True
 		If Not Story_DoAction($l_as[$i]) Then
 			If $a_i_OpenMap <> 0 And Story_OutpostOpen($a_i_OpenMap) Then Return True
 			Out("[Step] Action failed: " & $l_as[$i])
 			Return False
 		EndIf
+		If $i = $l_i_Accept Then
+			If Not Story_WaitHasQuest($a_i_Quest, 5000) Then
+				Local $l_as_Giver = StringSplit($l_as[$i], "|", 2)
+				$g_s_StoryBlocked = $l_as_Giver[1] & " did not give " & $g_s_CurrentHeader & "."
+				Return False
+			EndIf
+			$g_b_StoryQuestSeen = True
+		EndIf
 	Next
 	Return True
+EndFunc
+
+; The action that accepts the quest, or -1.
+Func Story_RecipeAccept(ByRef $a_as_Steps, $a_i_Quest)
+	If $a_i_Quest = 0 Then Return -1
+	Local $l_s_Id = "0x" & Hex(Story_QuestDialog($a_i_Quest, 0x01), 6)
+	Local $i
+	For $i = 0 To UBound($a_as_Steps) - 1
+		If StringLeft($a_as_Steps[$i], 7) = "dialog|" And StringInStr($a_as_Steps[$i], $l_s_Id) Then Return $i
+	Next
+	Return -1
+EndFunc
+
+Func Story_WaitHasQuest($a_i_Quest, $a_i_Timeout)
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < $a_i_Timeout
+		If Story_HasQuest($a_i_Quest) Then Return True
+		If $g_b_StoryPaused Then Return False
+		Sleep(250)
+	WEnd
+	Return Story_HasQuest($a_i_Quest)
 EndFunc
 
 Func Story_DoAction($a_s_Step)
@@ -91,223 +128,6 @@ Func Story_DoAction($a_s_Step)
 	Return False
 EndFunc
 
-; A quest still in the log is unfinished. The three arcs run together, so a quest
-; from another arc is not proof that this one was handed in.
-Func Story_AnyQuestInLog($a_ai_Quests)
-	Local $i
-	For $i = 0 To UBound($a_ai_Quests) - 1
-		If Story_HasQuest($a_ai_Quests[$i]) Then Return True
-	Next
-	Return False
-EndFunc
-
-Func Story_FinaleStarted()
-	If Story_HasQuest($QUEST_HEART) Or Story_HasQuest($QUEST_DEPTHS) Or Story_HasQuest($QUEST_HEROES) Then Return True
-	If Story_MapUnlocked($MAP_CTC) Or Map_GetMapID() = $MAP_CTC Then Return True
-	If Story_QuestReady($QUEST_AGAINST_DESTROYERS) Then Return True
-	Return False
-EndFunc
-
-Func Story_AsuraChildInLog()
-	Local $l_ai[6] = [$QUEST_FINDING_GADD, $QUEST_BLOODSTONE, $QUEST_LAB, $QUEST_GOLEMANCER, $QUEST_LITTLE_HELP, $QUEST_GOLEM]
-	Return Story_AnyQuestInLog($l_ai)
-EndFunc
-
-Func Story_VanguardChildInLog()
-	Local $l_ai[6] = [$QUEST_SEARCH, $QUEST_CHARR, $QUEST_DAWN, $QUEST_WARBAND, $QUEST_MUST_BE_DONE, $QUEST_ASSAULT]
-	Return Story_AnyQuestInLog($l_ai)
-EndFunc
-
-Func Story_NornChildInLog()
-	Local $l_ai[6] = [$QUEST_TRACKING, $QUEST_CURSE, $QUEST_FLAMES, $QUEST_BLOOD, $QUEST_VISION, $QUEST_GATE]
-	Return Story_AnyQuestInLog($l_ai)
-EndFunc
-
-; The first scrying-pool vision gives all three umbrella quests together.
-; An umbrella that is gone while another is still in the log has been handed in.
-Func Story_ArcRewarded($a_i_Umbrella)
-	If Story_HasQuest($a_i_Umbrella) Then Return False
-	If Story_FinaleStarted() Then Return True
-	If $a_i_Umbrella <> $QUEST_KNOWLEDGEABLE_ASURA And Story_HasQuest($QUEST_KNOWLEDGEABLE_ASURA) Then Return True
-	If $a_i_Umbrella <> $QUEST_MISSING_VANGUARD And Story_HasQuest($QUEST_MISSING_VANGUARD) Then Return True
-	If $a_i_Umbrella <> $QUEST_NORTHERN_ALLIES And Story_HasQuest($QUEST_NORTHERN_ALLIES) Then Return True
-	If Story_HasQuest($QUEST_AGAINST_DESTROYERS) And Not Story_AsuraChildInLog() And Not Story_VanguardChildInLog() And Not Story_NornChildInLog() Then
-		If Story_OutpostOpen($MAP_RATA) And Story_OutpostOpen($MAP_DOOMLORE) And Story_OutpostOpen($MAP_OLAFSTEAD) Then Return True
-	EndIf
-	Return False
-EndFunc
-
-Func Story_HubDone()
-	If Story_FinaleStarted() Then Return True
-	If Story_HasQuest($QUEST_MISSING_VANGUARD) And Story_HasQuest($QUEST_NORTHERN_ALLIES) And Story_HasQuest($QUEST_KNOWLEDGEABLE_ASURA) Then Return True
-	If Story_ArcRewarded($QUEST_MISSING_VANGUARD) And Story_ArcRewarded($QUEST_KNOWLEDGEABLE_ASURA) And Story_ArcRewarded($QUEST_NORTHERN_ALLIES) Then Return True
-	Return False
-EndFunc
-
-Func Story_LaterQuestInLog($a_i_Quest)
-	If Story_HasQuest($a_i_Quest) Then Return False
-	Switch $a_i_Quest
-		Case $QUEST_EARTH_MOVE, $QUEST_HOLE_OF_ISTAN, $QUEST_WHAT_LIES_BENEATH, $QUEST_BEGINNING_OF_THE_END
-			Return Story_ReachedNorth() Or Story_HasQuest($QUEST_AGAINST_DESTROYERS)
-		Case $QUEST_FINDING_GADD
-			If Story_HasQuest($QUEST_BLOODSTONE) Or Story_HasQuest($QUEST_GOLEM) Then Return True
-			Return Story_ArcRewarded($QUEST_KNOWLEDGEABLE_ASURA)
-		Case $QUEST_BLOODSTONE
-			If Story_HasQuest($QUEST_GOLEM) Then Return True
-			Return Story_ArcRewarded($QUEST_KNOWLEDGEABLE_ASURA)
-		Case $QUEST_LAB
-			If Story_HasQuest($QUEST_GOLEMANCER) Or Story_HasQuest($QUEST_GOLEM) Then Return True
-			Return Story_ArcRewarded($QUEST_KNOWLEDGEABLE_ASURA)
-		Case $QUEST_GOLEMANCER
-			If Story_HasQuest($QUEST_GOLEM) Then Return True
-			Return Story_ArcRewarded($QUEST_KNOWLEDGEABLE_ASURA)
-		Case $QUEST_LITTLE_HELP, $QUEST_GOLEM
-			Return Story_ArcRewarded($QUEST_KNOWLEDGEABLE_ASURA)
-		Case $QUEST_KNOWLEDGEABLE_ASURA
-			Return Story_ArcRewarded($QUEST_KNOWLEDGEABLE_ASURA)
-		Case $QUEST_SEARCH
-			If Story_HasQuest($QUEST_CHARR) Or Story_HasQuest($QUEST_DAWN) Or Story_HasQuest($QUEST_WARBAND) Or Story_HasQuest($QUEST_MUST_BE_DONE) Or Story_HasQuest($QUEST_ASSAULT) Then Return True
-			Return Story_ArcRewarded($QUEST_MISSING_VANGUARD)
-		Case $QUEST_CHARR
-			If Story_HasQuest($QUEST_DAWN) Or Story_HasQuest($QUEST_WARBAND) Or Story_HasQuest($QUEST_MUST_BE_DONE) Or Story_HasQuest($QUEST_ASSAULT) Then Return True
-			Return Story_ArcRewarded($QUEST_MISSING_VANGUARD)
-		Case $QUEST_DAWN
-			If Story_HasQuest($QUEST_WARBAND) Or Story_HasQuest($QUEST_MUST_BE_DONE) Or Story_HasQuest($QUEST_ASSAULT) Then Return True
-			Return Story_ArcRewarded($QUEST_MISSING_VANGUARD)
-		Case $QUEST_WARBAND
-			If Story_HasQuest($QUEST_MUST_BE_DONE) Or Story_HasQuest($QUEST_ASSAULT) Then Return True
-			Return Story_ArcRewarded($QUEST_MISSING_VANGUARD)
-		Case $QUEST_MUST_BE_DONE
-			If Story_HasQuest($QUEST_ASSAULT) Then Return True
-			Return Story_ArcRewarded($QUEST_MISSING_VANGUARD)
-		Case $QUEST_ASSAULT, $QUEST_MISSING_VANGUARD
-			Return Story_ArcRewarded($QUEST_MISSING_VANGUARD)
-		Case $QUEST_TRACKING
-			If Story_HasQuest($QUEST_CURSE) Or Story_HasQuest($QUEST_FLAMES) Or Story_HasQuest($QUEST_BLOOD) Or Story_HasQuest($QUEST_VISION) Or Story_HasQuest($QUEST_GATE) Then Return True
-			Return Story_ArcRewarded($QUEST_NORTHERN_ALLIES)
-		Case $QUEST_CURSE
-			If Story_HasQuest($QUEST_FLAMES) Or Story_HasQuest($QUEST_BLOOD) Or Story_HasQuest($QUEST_VISION) Or Story_HasQuest($QUEST_GATE) Then Return True
-			Return Story_ArcRewarded($QUEST_NORTHERN_ALLIES)
-		Case $QUEST_FLAMES
-			If Story_HasQuest($QUEST_BLOOD) Then Return True
-			Return Story_ArcRewarded($QUEST_NORTHERN_ALLIES)
-		Case $QUEST_VISION
-			If Story_HasQuest($QUEST_GATE) Then Return True
-			Return Story_ArcRewarded($QUEST_NORTHERN_ALLIES)
-		Case $QUEST_BLOOD, $QUEST_GATE, $QUEST_NORTHERN_ALLIES
-			Return Story_ArcRewarded($QUEST_NORTHERN_ALLIES)
-		Case $QUEST_HEART
-			If Story_HasQuest($QUEST_DEPTHS) Or Story_HasQuest($QUEST_HEROES) Then Return True
-			Return Story_MapUnlocked($MAP_CTC) Or Story_QuestReady($QUEST_AGAINST_DESTROYERS)
-		Case $QUEST_DEPTHS
-			If Story_HasQuest($QUEST_HEROES) Then Return True
-			Return Story_MapUnlocked($MAP_CTC) Or Story_QuestReady($QUEST_AGAINST_DESTROYERS)
-		Case $QUEST_HEROES
-			If Story_QuestReady($QUEST_AGAINST_DESTROYERS) Then Return True
-			Return Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) And Story_FinaleStarted()
-		Case $QUEST_AGAINST_DESTROYERS
-			Return Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) And Story_ReachedNorth()
-	EndSwitch
-	Return False
-EndFunc
-
-Func Story_QuestSettled($a_i_Quest)
-	If Story_HasQuest($a_i_Quest) Then Return False
-	If Story_LaterQuestInLog($a_i_Quest) Then Return True
-	Return False
-EndFunc
-
-Func Story_QuestStepDone($a_i_Quest)
-	If Story_HasQuest($a_i_Quest) Then Return False
-	Return Story_QuestSettled($a_i_Quest)
-EndFunc
-
-Func Story_LogOpenQuests()
-	Local $l_as_Name[28] = ["Against the Destroyers", "The Missing Vanguard", "The Knowledgeable Asura", "Northern Allies", "Finding Gadd", "Finding the Bloodstone", "Lab Space", "The Elusive Golemancer", "A Little Help", "G.O.L.E.M.", "Search for the Ebon Vanguard", "Against the Charr", "The Dawn of Rebellion", "Warband of Brothers", "What Must Be Done", "Assault on the Stronghold", "Tracking the Nornbear", "Curse of the Nornbear", "Flames of the Bear Spirit", "Blood Washes Blood", "Vision of the Raven Spirit", "A Gate Too Far", "Heart of the Shiverpeaks", "Destruction's Depths", "A Time for Heroes", "I Feel the Earth Move", "Hole of Istan", "What Lies Beneath"]
-	Local $l_ai[28] = [$QUEST_AGAINST_DESTROYERS, $QUEST_MISSING_VANGUARD, $QUEST_KNOWLEDGEABLE_ASURA, $QUEST_NORTHERN_ALLIES, $QUEST_FINDING_GADD, $QUEST_BLOODSTONE, $QUEST_LAB, $QUEST_GOLEMANCER, $QUEST_LITTLE_HELP, $QUEST_GOLEM, $QUEST_SEARCH, $QUEST_CHARR, $QUEST_DAWN, $QUEST_WARBAND, $QUEST_MUST_BE_DONE, $QUEST_ASSAULT, $QUEST_TRACKING, $QUEST_CURSE, $QUEST_FLAMES, $QUEST_BLOOD, $QUEST_VISION, $QUEST_GATE, $QUEST_HEART, $QUEST_DEPTHS, $QUEST_HEROES, $QUEST_EARTH_MOVE, $QUEST_HOLE_OF_ISTAN, $QUEST_WHAT_LIES_BENEATH]
-	Local $l_s = ""
-	Local $i
-	For $i = 0 To UBound($l_ai) - 1
-		If Story_HasQuest($l_ai[$i]) Then
-			If $l_s <> "" Then $l_s &= ", "
-			$l_s &= $l_as_Name[$i]
-		EndIf
-	Next
-	If $l_s = "" Then
-		Out("[Quest] No Eye of the North primary quest is in the log.")
-	Else
-		Out("[Quest] In the log: " & $l_s)
-	EndIf
-EndFunc
-
-Func Story_StepComplete($a_i_Step)
-	Local $l_i_Map = Story_UnlockStepMap($a_i_Step)
-	If $l_i_Map <> 0 Then Return Story_OutpostOpen($l_i_Map)
-	Switch $a_i_Step
-		Case $STORY_STEP_ACCESS
-			Return Story_ReachedNorth()
-		Case $STORY_STEP_HUB
-			Return Story_HubDone()
-		Case $STORY_STEP_FINDING_GADD
-			Return Story_QuestStepDone($QUEST_FINDING_GADD)
-		Case $STORY_STEP_BLOODSTONE
-			Return Story_QuestStepDone($QUEST_BLOODSTONE)
-		Case $STORY_STEP_LAB
-			Return Story_QuestStepDone($QUEST_LAB)
-		Case $STORY_STEP_GOLEMANCER
-			Return Story_QuestStepDone($QUEST_GOLEMANCER)
-		Case $STORY_STEP_LITTLE_HELP
-			Return Story_QuestStepDone($QUEST_LITTLE_HELP)
-		Case $STORY_STEP_GOLEM
-			Return Story_QuestStepDone($QUEST_GOLEM)
-		Case $STORY_STEP_ASURA_REWARD
-			Return Story_ArcRewarded($QUEST_KNOWLEDGEABLE_ASURA)
-		Case $STORY_STEP_SEARCH
-			Return Story_QuestStepDone($QUEST_SEARCH)
-		Case $STORY_STEP_CHARR
-			Return Story_QuestStepDone($QUEST_CHARR)
-		Case $STORY_STEP_DAWN
-			Return Story_QuestStepDone($QUEST_DAWN)
-		Case $STORY_STEP_WARBAND
-			Return Story_QuestStepDone($QUEST_WARBAND)
-		Case $STORY_STEP_MUST_BE_DONE
-			Return Story_QuestStepDone($QUEST_MUST_BE_DONE)
-		Case $STORY_STEP_ASSAULT
-			Return Story_QuestStepDone($QUEST_ASSAULT)
-		Case $STORY_STEP_VANGUARD_REWARD
-			Return Story_ArcRewarded($QUEST_MISSING_VANGUARD)
-		Case $STORY_STEP_TRACKING
-			Return Story_QuestStepDone($QUEST_TRACKING)
-		Case $STORY_STEP_CURSE
-			Return Story_QuestStepDone($QUEST_CURSE)
-		Case $STORY_STEP_FLAMES
-			Return Story_QuestStepDone($QUEST_FLAMES)
-		Case $STORY_STEP_BLOOD
-			Return Story_QuestStepDone($QUEST_BLOOD)
-		Case $STORY_STEP_VISION
-			Return Story_QuestStepDone($QUEST_VISION)
-		Case $STORY_STEP_GATE
-			Return Story_QuestStepDone($QUEST_GATE)
-		Case $STORY_STEP_ALLIES_REWARD
-			Return Story_ArcRewarded($QUEST_NORTHERN_ALLIES)
-		Case $STORY_STEP_FINAL_VISION
-			Return Story_FinaleStarted()
-		Case $STORY_STEP_HEART
-			Return Story_QuestStepDone($QUEST_HEART)
-		Case $STORY_STEP_DEPTHS
-			If Story_HasQuest($QUEST_DEPTHS) Then Return False
-			Return Story_MapUnlocked($MAP_CTC) Or Story_QuestStepDone($QUEST_DEPTHS)
-		Case $STORY_STEP_HEROES
-			Return Story_QuestStepDone($QUEST_HEROES)
-		Case $STORY_STEP_DESTROYERS_REWARD
-			If Story_HasQuest($QUEST_AGAINST_DESTROYERS) Then Return False
-			Return Story_ReachedNorth() And Story_FinaleStarted()
-		Case $STORY_STEP_DONE
-			Return False
-	EndSwitch
-	Return False
-EndFunc
-
 Func Story_ReachedNorth()
 	If Story_IsEotn() Or Map_GetMapID() = $MAP_HOM Or Map_GetMapID() = $MAP_BOREAL Then Return True
 	If Story_MapUnlocked($MAP_EOTN) Or Map_IsMapUnlocked($MAP_BOREAL) Or Map_IsMapUnlocked($MAP_HOM) Then Return True
@@ -329,8 +149,6 @@ Func Story_UnlockStepMap($a_i_Step)
 			Return $MAP_GUNNAR
 		Case $STORY_STEP_LONGEYE
 			Return $MAP_LONGEYE
-		Case $STORY_STEP_DOOMLORE
-			Return $MAP_DOOMLORE
 		Case $STORY_STEP_SIFHALLA
 			Return $MAP_SIFHALLA
 		Case $STORY_STEP_OLAFSTEAD
@@ -385,34 +203,6 @@ Func Story_EnsureUnlocked($a_i_Map, $a_s_Route)
 	Return Story_UnlockByRoute($a_s_Route, $a_i_Map)
 EndFunc
 
-Func Story_InferStep()
-	Story_WaitReady(15000)
-	Local $l_b_File = Story_LoadProgress()
-	Local $i
-	For $i = 0 To $STORY_STEP_COUNT - 1
-		$g_ab_StepDone[$i] = False
-	Next
-	Story_LogOpenQuests()
-	For $i = 0 To $STORY_STEP_DONE - 1
-		$g_ab_StepDone[$i] = Story_StepComplete($i)
-	Next
-	$g_i_Step = $STORY_STEP_DONE
-	For $i = 0 To $STORY_STEP_DONE - 1
-		If Not $g_ab_StepDone[$i] Then
-			$g_i_Step = $i
-			ExitLoop
-		EndIf
-	Next
-	If $g_i_Step >= $STORY_STEP_DONE Then $g_ab_StepDone[$STORY_STEP_DONE] = True
-	Story_SkipOpenOutposts()
-	Story_SaveProgress()
-	If $l_b_File Then
-		Out("[Step] Quest log checked. Resuming at " & $g_as_StepNames[$g_i_Step])
-	Else
-		Out("[Step] No progress file. Starting at " & $g_as_StepNames[$g_i_Step])
-	EndIf
-EndFunc
-
 Func Story_FinishQuest($a_i_Quest, $a_s_Name = "")
 	If Not Story_HasQuest($a_i_Quest) Then Return True
 	If Not Story_QuestReady($a_i_Quest) Then
@@ -448,7 +238,7 @@ Func Story_AccessFactions()
 		If Not Story_Travel($MAP_KAINENG) Then Return False
 		Story_MoveTo(3444.90, -1728.31, False)
 		If Not Story_HasQuest($QUEST_EARTH_MOVE) Then
-			Story_DialogName("Imperial Guardsman Linro", "0x833501")
+			Story_DialogName("Minister of Maintenance Raiugyon", "0x833501")
 			If Not Story_HasQuest($QUEST_EARTH_MOVE) Then
 				Local $l_i = Story_FindQuestNpc(2500)
 				If $l_i <> 0 Then
@@ -560,33 +350,59 @@ Func Story_EnterHall()
 	Return Map_GetMapID() = $MAP_HOM
 EndFunc
 
-Func Story_StepHub()
-	If Not Story_EnterHall() Then Return False
-	Story_MoveTo(-6572.70, 6588.83, False)
-	If Not Story_HasQuest($QUEST_MISSING_VANGUARD) And Not Story_QuestSettled($QUEST_MISSING_VANGUARD) Then
-		Story_DialogName("Gwen", "0x800001")
-		Story_UseScryingPool()
-		Story_WaitCinematic()
-		If Map_GetMapID() <> $MAP_HOM Then Map_WaitMapLoading($MAP_HOM, -1, 30000)
-	EndIf
-	Story_DialogName("Gwen", "0x89")
-	If Not Story_HasQuest($QUEST_MISSING_VANGUARD) Then Story_DialogName("Gwen", "0x831904")
-	If Item_FindItemByModelID($MODEL_KEIRAN_BOW) = 0 Then Story_DialogName("Gwen", "0x8A")
-	If Not Story_HasQuest($QUEST_NORTHERN_ALLIES) And Not Story_QuestSettled($QUEST_NORTHERN_ALLIES) Then Story_DialogName("Ogden Stonehealer", "0x838904")
-	If Not Story_HasQuest($QUEST_KNOWLEDGEABLE_ASURA) And Not Story_QuestSettled($QUEST_KNOWLEDGEABLE_ASURA) Then Story_DialogName("Vekk", "0x839304")
-	Local $l_i_Bow = Item_FindItemByModelID($MODEL_KEIRAN_BOW)
-	If $l_i_Bow <> 0 Then Item_EquipItem($l_i_Bow)
-	If Story_IsEotn() Or Map_GetMapID() = $MAP_HOM Then
-		If Map_GetMapID() = $MAP_HOM Then Story_Travel($MAP_EOTN)
-	EndIf
-	If Not Story_HasQuest($QUEST_TRACKING) And Not Story_QuestSettled($QUEST_TRACKING) Then
-		If Story_IsEotn() Then Story_Exit(1522, 464, $MAP_ICE_CLIFF)
-		If Map_GetMapID() = $MAP_ICE_CLIFF Then
-			Story_MoveTo(2825, -481, True)
-			Story_DialogName("Jora", "0x832801")
+; Jora, just outside Boreal Station. The pool has no First Vision for a character that has not spoken to her,
+; which happens when someone else led the way to Eye of the North.
+Func Story_MeetJora()
+	If Map_GetMapID() <> $MAP_ICE_CLIFF Then
+		If Story_MapUnlocked($MAP_BOREAL) Or Map_GetMapID() = $MAP_BOREAL Then
+			If Not Story_Travel($MAP_BOREAL) Then Return False
+			Story_PrepareParty()
+			If Not Story_Exit(4684, -27869, $MAP_ICE_CLIFF) Then Return False
+		Else
+			If Not Story_Travel($MAP_EOTN) Then Return False
+			Story_PrepareParty()
+			If Not Story_Exit(1522, 464, $MAP_ICE_CLIFF) Then Return False
+			Story_MoveTo(2557.23, -275.97, True)
+			Story_MoveTo(3607.21, -6937.32, True)
+			Story_MoveTo(3743.31, -15862.36, True)
 		EndIf
 	EndIf
-	Return Story_HubDone()
+	Story_MoveTo(3579.07, -22007.27, True)
+	Story_WaitMs(8000)
+	Return Story_DialogName("Jora", "0x839104")
+EndFunc
+
+Func Story_StepHub()
+	Local $i
+	For $i = 1 To 2
+		If Story_AnyUmbrellaInLog() Or Story_HubState() = 1 Then ExitLoop
+		If Not Story_EnterHall() Then Return False
+		Story_MoveTo(-6572.70, 6588.83, False)
+		Story_DialogName("Gwen", "0x800001")
+		Story_UseScryingPool()
+		Story_WaitHasQuest($QUEST_MISSING_VANGUARD, 5000)
+		; With every arc handed in, this look is the Final Vision instead.
+		If Story_AnyUmbrellaInLog() Or Story_HubState() = 1 Then ExitLoop
+		If $i = 2 Then ExitLoop
+		Out("[Quest] The scrying pool gave no quests. Speaking to Jora outside Boreal Station first.")
+		If Not Story_MeetJora() Then Return False
+	Next
+	If Story_HubState() = 1 Then Return True
+	If Not Story_AnyUmbrellaInLog() Then
+		$g_s_StoryBlocked = "The scrying pool did not give The Missing Vanguard, Northern Allies and The Knowledgeable Asura."
+		Return False
+	EndIf
+	If Not Story_EnterHall() Then Return False
+	Story_MoveTo(-6572.70, 6588.83, False)
+	Story_DialogName("Gwen", "0x89")
+	If Story_HasQuest($QUEST_MISSING_VANGUARD) Then Story_DialogName("Gwen", "0x831904")
+	If Item_FindItemByModelID($MODEL_KEIRAN_BOW) = 0 Then Story_DialogName("Gwen", "0x8A")
+	If Story_HasQuest($QUEST_NORTHERN_ALLIES) Then Story_DialogName("Ogden Stonehealer", "0x838904")
+	If Story_HasQuest($QUEST_KNOWLEDGEABLE_ASURA) Then Story_DialogName("Vekk", "0x839304")
+	Local $l_i_Bow = Item_FindItemByModelID($MODEL_KEIRAN_BOW)
+	If $l_i_Bow <> 0 Then Item_EquipItem($l_i_Bow)
+	Story_Travel($MAP_EOTN)
+	Return True
 EndFunc
 
 Func Story_UnlockByRoute($a_s_Key, $a_i_Map)
@@ -602,38 +418,53 @@ Func Story_UnlockByRoute($a_s_Key, $a_i_Map)
 	Return Story_OutpostOpen($a_i_Map)
 EndFunc
 
-Func Story_RunQuestRecipe($a_s_Key, $a_i_Quest, $a_s_RewardNpc = "")
+; Runs a quest's recorded route to its reward. $a_i_Next is the mission quest that reward leads to.
+; $a_i_Map, $a_f_X, $a_f_Y: where the reward is given, when that is in an outpost.
+Func Story_RunQuestRecipe($a_s_Key, $a_i_Quest, $a_s_RewardNpc, $a_i_Next = 0, $a_i_Map = 0, $a_f_X = 0, $a_f_Y = 0)
 	If Story_QuestSettled($a_i_Quest) Then Return True
-	If Story_HasQuest($a_i_Quest) And Story_QuestReady($a_i_Quest) Then Return Story_FinishQuest($a_i_Quest, $a_s_RewardNpc)
-	If Not Story_RunRecipe($a_s_Key) Then
-		If Story_QuestReady($a_i_Quest) Then
-			; The recorded route can end before the hand-in.
-		Else
-			Return False
+	$g_b_StoryQuestSeen = Story_HasQuest($a_i_Quest)
+	If Story_QuestReady($a_i_Quest) And $a_i_Map <> 0 And Story_OutpostOpen($a_i_Map) Then
+		If Story_Travel($a_i_Map) Then
+			Story_MoveTo($a_f_X, $a_f_Y, False)
+			If Story_FinishQuest($a_i_Quest, $a_s_RewardNpc) Then Return Story_TakeNext($a_i_Next, $a_s_RewardNpc)
 		EndIf
 	EndIf
-	If Story_HasQuest($a_i_Quest) Then Return Story_FinishQuest($a_i_Quest, $a_s_RewardNpc)
-	Return Story_QuestSettled($a_i_Quest)
+	If Not Story_RunRecipe($a_s_Key, 0, $a_i_Quest) And Not Story_QuestReady($a_i_Quest) Then Return False
+	If Story_HasQuest($a_i_Quest) And Not Story_FinishQuest($a_i_Quest, $a_s_RewardNpc) Then Return False
+	; Gone from the log after being in it is the hand-in. Look twice: the log reads empty right after a map load.
+	Sleep(2000)
+	If Story_HasQuest($a_i_Quest) Then Return False
+	If Not $g_b_StoryQuestSeen Then
+		$g_s_StoryBlocked = $g_s_CurrentHeader & " was never in the quest log."
+		Return False
+	EndIf
+	Return Story_TakeNext($a_i_Next, $a_s_RewardNpc)
 EndFunc
 
-Func Story_RunMission($a_s_Key, $a_i_Quest, $a_i_Outpost, $a_s_RewardNpc = "")
+; The reward normally brings the next quest by itself. Ask the same NPC for it when it did not.
+Func Story_TakeNext($a_i_Next, $a_s_Npc)
+	If $a_i_Next = 0 Or Story_WaitHasQuest($a_i_Next, 4000) Then Return True
+	Story_DialogName($a_s_Npc, "0x" & Hex(Story_QuestDialog($a_i_Next, 0x01), 6))
+	If Not Story_WaitHasQuest($a_i_Next, 4000) Then Out("[Quest] The next quest is not in the log yet.")
+	Return True
+EndFunc
+
+Func Story_RunMission($a_s_Key, $a_i_Quest, $a_i_Outpost)
 	If Story_QuestSettled($a_i_Quest) Then Return True
-	If Story_HasQuest($a_i_Quest) And Story_QuestReady($a_i_Quest) Then Return Story_FinishQuest($a_i_Quest, $a_s_RewardNpc)
-	If $a_i_Outpost <> 0 And Map_GetInstanceInfo("IsOutpost") Then
-		If Not Story_MapMatches(Map_GetMapID(), $a_i_Outpost) And Story_MapUnlocked($a_i_Outpost) Then Story_Travel($a_i_Outpost)
-		Story_PrepareParty()
-	EndIf
-	If Not Story_HasQuest($a_i_Quest) And Not Story_QuestSettled($a_i_Quest) Then
-		Local $l_f_X = Quest_GetQuestInfo($a_i_Quest, "MarkerX")
-		Local $l_f_Y = Quest_GetQuestInfo($a_i_Quest, "MarkerY")
-		If $l_f_X <> 0 Or $l_f_Y <> 0 Then Story_MoveTo($l_f_X, $l_f_Y, False)
-	EndIf
 	Local $l_s_Zaishen = Story_ZaishenName($a_s_Key)
 	If $l_s_Zaishen = "" Then
 		Out("[Step] No Zaishen mission script for " & $a_s_Key)
 		Return False
 	EndIf
-	Return Story_ZaishenMission($l_s_Zaishen, $a_i_Quest, $a_s_RewardNpc)
+	If Map_GetInstanceInfo("IsOutpost") Then
+		If Story_MapUnlocked($a_i_Outpost) Then Story_Travel($a_i_Outpost)
+		Story_PrepareParty()
+	EndIf
+	If Story_ZaishenMission($l_s_Zaishen, $a_i_Quest) Then Return True
+	If Not $g_b_StoryPaused And Not Story_HasQuest($a_i_Quest) Then
+		$g_s_StoryBlocked = $l_s_Zaishen & " is not in the quest log and the scrying pool does not offer it, so the quest before it is not finished."
+	EndIf
+	Return False
 EndFunc
 
 Func Story_ZaishenName($a_s_Key)
@@ -660,93 +491,176 @@ Func Story_ZaishenName($a_s_Key)
 	Return ""
 EndFunc
 
-Func Story_StepFinalVision()
-	If Story_HasQuest($QUEST_HEART) Or Story_HasQuest($QUEST_DEPTHS) Or Story_HasQuest($QUEST_HEROES) Or Story_MapUnlocked($MAP_CTC) Then Return True
-	If Not Story_EnterHall() Then Return False
-	Story_UseScryingPool()
-	Story_WaitCinematic(12000, 180000)
-	If Map_GetMapID() <> $MAP_HOM Then Map_WaitMapLoading($MAP_HOM, -1, 30000)
+; Engine settings the mission scripts expect before a walk that Msn_RunMission does not start.
+Func Story_MissionReady($a_s_Name)
+	$g_s_MsnRunning = $a_s_Name
+	Msn_ApplyEngineOptions()
+	_Vanquisher_ResetZoneRouteState()
+	$boolrun = True
+EndFunc
+
+; King Jalis in Battledepths: Eye of the North, out through Ice Cliff Chasms, then west to his camp.
+; He is only there once every Norn quest is finished.
+Func Story_GoToJalis()
+	Story_MissionReady("Northern Allies")
+	If Map_GetMapID() <> $MAP_BATTLEDEPTHS And Not Msn_HsToBattledepths(1) Then Return False
+	Msn_MissionStart()
+	Local $l_i_Last = UBound($g_a_MsnHsToJalis) - 1
+	Local $l_b_There = Msn_MissionWalk($g_a_MsnHsToJalis, Msn_NearestPoint($g_a_MsnHsToJalis, 0, $l_i_Last), $l_i_Last, "To King Jalis")
+	$g_b_Vanquisher_TransitOnly = False
+	If Not $l_b_There Then
+		If Story_IsWiped() Then Story_RecoverWipe()
+		Return False
+	EndIf
+	; His first meeting plays a cinematic.
+	Story_WaitCinematic(4000, 120000)
 	Return True
+EndFunc
+
+; An umbrella quest is ready once its arc is over. If it is not, the objective still open names the step to go back to.
+Func Story_ArcReadyForReward($a_i_Umbrella)
+	If Story_QuestReady($a_i_Umbrella) Then Return True
+	If Not Story_ArcChildInLog($a_i_Umbrella) And Story_WaitQuestReady($a_i_Umbrella, 10000) Then Return True
+	Local $l_b_Back = Story_ArcChildInLog($a_i_Umbrella)
+	Story_ForgetObjectives()
+	Local $i
+	For $i = 0 To UBound($g_a_StoryPlan) - 1
+		If $g_a_StoryPlan[$i][$STORY_PLAN_UMBRELLA] <> $a_i_Umbrella Then ContinueLoop
+		If Story_ObjectiveState($a_i_Umbrella, $g_a_StoryPlan[$i][$STORY_PLAN_OBJECTIVE]) <> 0 Then ContinueLoop
+		$g_ab_StepDone[$g_a_StoryPlan[$i][$STORY_PLAN_STEP]] = False
+		$l_b_Back = True
+	Next
+	If $l_b_Back Then
+		Out("[Quest] " & $g_s_CurrentHeader & " is not ready to hand in. Going back to its open quest.")
+		$g_b_NeedResume = True
+		Return False
+	EndIf
+	; Nothing says what is missing, so ask for the reward anyway.
+	Return True
+EndFunc
+
+Func Story_ArcHandIn($a_i_Umbrella, $a_s_Npc)
+	If Story_FinishQuest($a_i_Umbrella, $a_s_Npc) Then Return True
+	Story_DialogName($a_s_Npc, "0x" & Hex(Story_QuestDialog($a_i_Umbrella, 0x07), 6))
+	Sleep(1500)
+	If Not Story_HasQuest($a_i_Umbrella) Then Return True
+	$g_s_StoryBlocked = $a_s_Npc & " did not take " & $g_s_CurrentHeader & ". One of its quests may still be open."
+	Return False
+EndFunc
+
+Func Story_StepArcReward($a_i_Umbrella)
+	If Not Story_HasQuest($a_i_Umbrella) Then
+		Sleep(3000)
+		If Not Story_HasQuest($a_i_Umbrella) Then Return True
+	EndIf
+	If Not Story_ArcReadyForReward($a_i_Umbrella) Then Return False
+	Switch $a_i_Umbrella
+		Case $QUEST_KNOWLEDGEABLE_ASURA
+			If Not Story_EnsureOutpost($MAP_RATA, "tarnished_to_rata") Then Return False
+			Story_MoveTo(16093, 15293, False)
+			Return Story_ArcHandIn($a_i_Umbrella, "Mamp")
+		Case $QUEST_MISSING_VANGUARD
+			; Captain Langmar stands in Grothmar Wardowns, just outside Longeye's Ledge.
+			If Map_GetMapID() <> $MAP_GROTHMAR Then
+				If Not Story_EnsureOutpost($MAP_LONGEYE, "gunnars_to_longeyes") Then Return False
+				Story_PrepareParty()
+				Story_MoveTo(-22469, 13328, False)
+				If Not Story_Exit(-21791, 12596, $MAP_GROTHMAR) Then Return False
+			EndIf
+			If Not Story_MoveTo(-20949, 12235, True) Then Return False
+			Return Story_ArcHandIn($a_i_Umbrella, "Captain Langmar")
+		Case $QUEST_NORTHERN_ALLIES
+			If Not Story_GoToJalis() Then Return False
+			Return Story_ArcHandIn($a_i_Umbrella, "Jalis Ironhammer")
+	EndSwitch
+	Return False
+EndFunc
+
+; The pool shows a vision for each finished arc and the Final Vision after the last. That one points the story at Jalis.
+Func Story_StepFinalVision()
+	If Story_FinaleReached() Then Return True
+	If Story_AnyUmbrellaInLog() Or Story_ArcChildInLog() Then
+		Out("[Quest] The Final Vision needs all three arcs handed in. Going back to the one still open.")
+		$g_b_NeedResume = True
+		Return False
+	EndIf
+	Local $i
+	For $i = 1 To 4
+		If Not Story_EnterHall() Then Return False
+		Story_UseScryingPool()
+		Sleep(2000)
+		If Story_FinaleReached() Then Return True
+		If $g_b_StoryPaused Then Return False
+	Next
+	$g_s_StoryBlocked = "The scrying pool did not move Against the Destroyers on to King Jalis."
+	Return False
 EndFunc
 
 Func Story_StepHeart()
-	If Story_QuestSettled($QUEST_HEART) Or Story_HasQuest($QUEST_DEPTHS) Or Story_MapUnlocked($MAP_CTC) Then
-		If Story_HasQuest($QUEST_HEART) Then Return Story_FinishQuest($QUEST_HEART, "Jalis Ironhammer")
-		Return True
-	EndIf
-	If Not Story_HasQuest($QUEST_HEART) Then
-		If Not Story_TravelIfUnlocked($MAP_EOTN) Then Story_Travel($MAP_EOTN)
-		Story_PrepareParty()
-		Story_RunRecipe("eotn_to_jalis")
-		Story_DialogName("Jalis Ironhammer", "0x833101")
-	EndIf
-	$g_b_MsnHardMode = False
-	Ui_SetDifficulty(False)
-	Story_PrepareParty()
-	If Not Msn_HsHeart() Then
-		If Story_IsWiped() Then Story_RecoverWipe()
-		If Story_HasQuest($QUEST_HEART) And Not Story_QuestReady($QUEST_HEART) Then Return False
-	EndIf
-	If Story_HasQuest($QUEST_HEART) Then Return Story_FinishQuest($QUEST_HEART, "Jalis Ironhammer")
-	Return True
+	Story_MissionReady("Heart of the Shiverpeaks")
+	If Msn_HsHeart() Then Return True
+	If Story_IsWiped() Then Story_RecoverWipe()
+	Return Story_HasQuest($QUEST_DEPTHS)
 EndFunc
 
 Func Story_StepDepths()
-	If Story_MapUnlocked($MAP_CTC) And Not Story_HasQuest($QUEST_DEPTHS) Then Return True
-	If Not Story_HasQuest($QUEST_DEPTHS) And Not Story_MapUnlocked($MAP_CTC) Then
-		If Map_GetMapID() <> $MAP_HALL_OF_MISTS Then
-			Story_TravelIfUnlocked($MAP_EOTN)
-			Story_RunRecipe("eotn_to_jalis")
-		EndIf
-		Story_DialogName("Jalis Ironhammer", "0x86,0x84")
-		Story_WaitMap($MAP_DEPTHS_1, 30000)
-	EndIf
 	$g_b_MsnHardMode = False
 	If Not Msn_RunMission("Destruction's Depths") Then
 		If Story_IsWiped() Then Story_RecoverWipe()
-		If Not Story_MapUnlocked($MAP_CTC) And Map_GetMapID() <> $MAP_CTC Then Return False
+		Return Not Story_HasQuest($QUEST_DEPTHS) And Story_HasQuest($QUEST_HEROES)
 	EndIf
 	Story_WaitCinematic(4000, 120000)
-	If Story_HasQuest($QUEST_DEPTHS) Then Story_FinishQuest($QUEST_DEPTHS, "")
-	Return Story_MapUnlocked($MAP_CTC) Or Map_GetMapID() = $MAP_CTC Or Not Story_HasQuest($QUEST_DEPTHS)
+	Return Not Story_WaitHasQuest($QUEST_DEPTHS, 3000)
 EndFunc
 
+; Ends in the Epilogue, where the mission script calls Story_DroknarReward before leaving.
 Func Story_StepHeroes()
-	If Not Story_HasQuest($QUEST_HEROES) And Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) And Story_MapUnlocked($MAP_CTC) Then
-		; Already finished if the reward was taken. The next step checks the log.
-	EndIf
-	If Story_HasQuest($QUEST_HEROES) And Story_QuestReady($QUEST_HEROES) Then
-		If Not Story_Travel($MAP_CTC) Then Return False
-		Return Story_FinishQuest($QUEST_HEROES, "High Priest Alkar")
-	EndIf
+	If Map_GetMapID() = $MAP_HEROES_END Then Story_DroknarReward()
+	If Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) And Not Story_HasQuest($QUEST_HEROES) And Story_Finished() Then Return True
 	$g_b_MsnHardMode = False
-	If Not Msn_RunMission("A Time for Heroes") Then
-		If Story_IsWiped() Then Story_RecoverWipe()
-		If Story_HasQuest($QUEST_HEROES) And Not Story_QuestReady($QUEST_HEROES) Then Return False
-	EndIf
-	Story_WaitCinematic(8000, 180000)
-	If Map_GetMapID() <> $MAP_CTC And Story_MapUnlocked($MAP_CTC) Then Story_Travel($MAP_CTC)
-	If Story_HasQuest($QUEST_HEROES) Then Return Story_FinishQuest($QUEST_HEROES, "High Priest Alkar")
-	Return Not Story_HasQuest($QUEST_HEROES)
+	Local $l_b_Done = Msn_RunMission("A Time for Heroes")
+	If Story_IsWiped() Then Story_RecoverWipe()
+	If Not $l_b_Done Then Return False
+	If Not Story_WaitHasQuest($QUEST_AGAINST_DESTROYERS, 4000) Then Return True
+	$g_s_StoryBlocked = "The Epilogue was reached but Droknar did not take Against the Destroyers. He is only there after A Time for Heroes, so that mission runs again."
+	Return False
+EndFunc
+
+; Droknar, by the party's arrival point in the Epilogue: Against the Destroyers handed in, then his key.
+Func Story_DroknarReward()
+	Story_WaitReady(30000)
+	If Map_GetMapID() <> $MAP_HEROES_END Then Return False
+	If Not Story_WaitHasQuest($QUEST_AGAINST_DESTROYERS, 6000) Then Return False
+	Local $l_h = TimerInit()
+	While Story_FindByName("Droknar") = 0 And TimerDiff($l_h) < 20000
+		If $g_b_StoryPaused Then Return False
+		Story_SkipCinematic()
+		Sleep(500)
+	WEnd
+	Local $i
+	For $i = 1 To 3
+		If Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) Then ExitLoop
+		If $g_b_StoryPaused Then Return False
+		Out("[Quest] Droknar: handing in Against the Destroyers.")
+		Story_DialogName("Droknar", "0x839107")
+		Sleep(1500)
+	Next
+	If Story_HasQuest($QUEST_AGAINST_DESTROYERS) Then Return False
+	Story_DialogName("Droknar", "0x84")
+	Return True
 EndFunc
 
 Func Story_StepDestroyersReward()
 	If Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) Then Return True
-	If Not Story_QuestReady($QUEST_AGAINST_DESTROYERS) Then
-		If Story_HasQuest($QUEST_HEROES) Then Return False
-		Story_WaitQuestReady($QUEST_AGAINST_DESTROYERS, 15000)
-	EndIf
-	If Story_EnterHall() Then
-		Story_UseScryingPool()
-		Story_DialogName("Gwen", "0x839107")
-	EndIf
-	If Story_HasQuest($QUEST_AGAINST_DESTROYERS) Then Story_FinishQuest($QUEST_AGAINST_DESTROYERS, "Jora")
-	Return Not Story_HasQuest($QUEST_AGAINST_DESTROYERS)
+	If Map_GetMapID() = $MAP_HEROES_END Then Return Story_DroknarReward()
+	$g_b_NeedResume = True
+	Return False
 EndFunc
 
 Func Story_ExecuteStep($a_i_Step)
 	$g_s_CurrentHeader = $g_as_StepNames[$a_i_Step]
 	Out("=== " & $g_s_CurrentHeader & " ===")
+	$g_s_StoryBlocked = ""
 	Local $l_b_Ok = False
 	Switch $a_i_Step
 		Case $STORY_STEP_ACCESS
@@ -758,8 +672,6 @@ Func Story_ExecuteStep($a_i_Step)
 			$l_b_Ok = Story_UnlockByRoute("eotn_to_gunnars", $MAP_GUNNAR)
 		Case $STORY_STEP_LONGEYE
 			$l_b_Ok = Story_UnlockByRoute("gunnars_to_longeyes", $MAP_LONGEYE)
-		Case $STORY_STEP_DOOMLORE
-			$l_b_Ok = Story_UnlockByRoute("longeyes_to_doomlore", $MAP_DOOMLORE)
 		Case $STORY_STEP_SIFHALLA
 			$l_b_Ok = Story_UnlockByRoute("gunnars_to_sifhala", $MAP_SIFHALLA)
 		Case $STORY_STEP_OLAFSTEAD
@@ -780,95 +692,88 @@ Func Story_ExecuteStep($a_i_Step)
 			ElseIf Not Story_EnsureUnlocked($MAP_GADDS, "vlox_to_gadds") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunQuestRecipe("finding_gadd", $QUEST_FINDING_GADD, "Livia")
+				$l_b_Ok = Story_RunQuestRecipe("finding_gadd", $QUEST_FINDING_GADD, "Inscription Stone", $QUEST_BLOODSTONE)
 			EndIf
 		Case $STORY_STEP_BLOODSTONE
 			If Not Story_EnsureOutpost($MAP_GADDS, "vlox_to_gadds") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunMission("finding_the_bloodstone", $QUEST_BLOODSTONE, $MAP_GADDS, "Livia")
+				$l_b_Ok = Story_RunMission("finding_the_bloodstone", $QUEST_BLOODSTONE, $MAP_GADDS)
 			EndIf
 		Case $STORY_STEP_LAB
 			If Not Story_EnsureUnlocked($MAP_RATA, "tarnished_to_rata") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunQuestRecipe("lab_space", $QUEST_LAB, "Blimm")
+				$l_b_Ok = Story_RunQuestRecipe("lab_space", $QUEST_LAB, "Blimm", $QUEST_GOLEMANCER)
 			EndIf
 		Case $STORY_STEP_GOLEMANCER
 			If Not Story_EnsureOutpost($MAP_RATA, "tarnished_to_rata") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunMission("the_elusive_golemancer", $QUEST_GOLEMANCER, $MAP_RATA, "Blimm")
+				$l_b_Ok = Story_RunMission("the_elusive_golemancer", $QUEST_GOLEMANCER, $MAP_RATA)
 			EndIf
 		Case $STORY_STEP_LITTLE_HELP
 			If Not Story_EnsureUnlocked($MAP_RATA, "tarnished_to_rata") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunQuestRecipe("a_little_help", $QUEST_LITTLE_HELP, "Mamp")
+				$l_b_Ok = Story_RunQuestRecipe("a_little_help", $QUEST_LITTLE_HELP, "Mamp", $QUEST_GOLEM, $MAP_RATA, 16093, 15293)
 			EndIf
-			If $l_b_Ok And Story_HasQuest($QUEST_LITTLE_HELP) Then $l_b_Ok = False
 		Case $STORY_STEP_GOLEM
 			If Not Story_EnsureOutpost($MAP_RATA, "tarnished_to_rata") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunMission("genius_operated_living_enchanted_manifestation", $QUEST_GOLEM, $MAP_RATA, "Mamp")
+				$l_b_Ok = Story_RunMission("genius_operated_living_enchanted_manifestation", $QUEST_GOLEM, $MAP_RATA)
 			EndIf
 		Case $STORY_STEP_ASURA_REWARD
-			If Story_HasQuest($QUEST_KNOWLEDGEABLE_ASURA) Then
-				If Story_EnsureOutpost($MAP_RATA, "tarnished_to_rata") Then $l_b_Ok = Story_FinishQuest($QUEST_KNOWLEDGEABLE_ASURA, "Mamp")
-			Else
-				$l_b_Ok = True
-			EndIf
+			$l_b_Ok = Story_StepArcReward($QUEST_KNOWLEDGEABLE_ASURA)
 		Case $STORY_STEP_SEARCH
 			If Not Story_EnsureOutpost($MAP_LONGEYE, "gunnars_to_longeyes") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunQuestRecipe("search_for_the_ebon_vanguard", $QUEST_SEARCH, "Vanguard Helmet")
+				$l_b_Ok = Story_RunQuestRecipe("search_for_the_ebon_vanguard", $QUEST_SEARCH, "Vanguard Helmet", $QUEST_CHARR)
 			EndIf
 		Case $STORY_STEP_CHARR
 			If Not Story_EnsureOutpost($MAP_LONGEYE, "gunnars_to_longeyes") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunMission("against_the_charr", $QUEST_CHARR, $MAP_LONGEYE, "")
+				$l_b_Ok = Story_RunMission("against_the_charr", $QUEST_CHARR, $MAP_LONGEYE)
 			EndIf
 		Case $STORY_STEP_DAWN
-			$l_b_Ok = Story_RunQuestRecipe("the_dawn_of_rebellion", $QUEST_DAWN, "Gron Fierceclaw")
+			; Pyre waits in Grothmar Wardowns, and this quest is what opens the gate to Doomlore Shrine.
+			If Story_EnsureOutpost($MAP_LONGEYE, "gunnars_to_longeyes") Then
+				$l_b_Ok = Story_RunQuestRecipe("the_dawn_of_rebellion", $QUEST_DAWN, "Gron Fierceclaw", $QUEST_WARBAND, $MAP_DOOMLORE, -19024, 17888)
+			EndIf
 		Case $STORY_STEP_WARBAND
 			If Not Story_EnsureOutpost($MAP_DOOMLORE, "longeyes_to_doomlore") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunMission("warband_of_brothers", $QUEST_WARBAND, $MAP_DOOMLORE, "Gron Fierceclaw")
+				$l_b_Ok = Story_RunMission("warband_of_brothers", $QUEST_WARBAND, $MAP_DOOMLORE)
 			EndIf
 		Case $STORY_STEP_MUST_BE_DONE
 			If Not Story_EnsureOutpost($MAP_DOOMLORE, "longeyes_to_doomlore") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunQuestRecipe("what_must_be_done", $QUEST_MUST_BE_DONE, "Bonwor Fierceblade")
+				$l_b_Ok = Story_RunQuestRecipe("what_must_be_done", $QUEST_MUST_BE_DONE, "Bonwor Fierceblade", $QUEST_ASSAULT, $MAP_DOOMLORE, -14397, 17097)
 			EndIf
 		Case $STORY_STEP_ASSAULT
 			If Not Story_EnsureUnlocked($MAP_DOOMLORE, "longeyes_to_doomlore") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunMission("assault_on_the_stronghold", $QUEST_ASSAULT, $MAP_DOOMLORE, "Captain Langmar")
+				$l_b_Ok = Story_RunMission("assault_on_the_stronghold", $QUEST_ASSAULT, $MAP_DOOMLORE)
 			EndIf
 		Case $STORY_STEP_VANGUARD_REWARD
-			If Story_HasQuest($QUEST_MISSING_VANGUARD) Then
-				If Story_TravelIfUnlocked($MAP_DALADA) Or Story_Travel($MAP_EOTN) Then
-					$l_b_Ok = Story_FinishQuest($QUEST_MISSING_VANGUARD, "Captain Langmar")
-				EndIf
-			Else
-				$l_b_Ok = True
-			EndIf
+			$l_b_Ok = Story_StepArcReward($QUEST_MISSING_VANGUARD)
 		Case $STORY_STEP_TRACKING
 			If Story_QuestSettled($QUEST_TRACKING) Then
 				$l_b_Ok = True
 			Else
 				If Not Story_HasQuest($QUEST_TRACKING) Then
-					If Story_IsEotn() Or Map_GetMapID() = $MAP_HOM Then Story_Travel($MAP_EOTN)
+					If Map_GetMapID() <> $MAP_ICE_CLIFF Then Story_Travel($MAP_EOTN)
 					If Story_IsEotn() Then Story_Exit(1522, 464, $MAP_ICE_CLIFF)
 					If Map_GetMapID() = $MAP_ICE_CLIFF Then
 						Story_MoveTo(2825, -481, True)
 						Story_DialogName("Jora", "0x832801")
+						If Not Story_WaitHasQuest($QUEST_TRACKING, 5000) Then $g_s_StoryBlocked = "Jora did not give Tracking the Nornbear."
 					EndIf
 				EndIf
 				If Not Story_HasQuest($QUEST_TRACKING) Then
@@ -878,53 +783,41 @@ Func Story_ExecuteStep($a_i_Step)
 				ElseIf Not Story_EnsureUnlocked($MAP_SIFHALLA, "gunnars_to_sifhala") Then
 					$l_b_Ok = False
 				Else
-					$l_b_Ok = Story_RunQuestRecipe("tracking_the_nornbear", $QUEST_TRACKING, "Sif Shadowhunter")
+					$l_b_Ok = Story_RunQuestRecipe("tracking_the_nornbear", $QUEST_TRACKING, "Sif Shadowhunter", $QUEST_CURSE, $MAP_SIFHALLA, 14356, 23862)
 				EndIf
 			EndIf
 		Case $STORY_STEP_CURSE
 			If Not Story_EnsureOutpost($MAP_SIFHALLA, "gunnars_to_sifhala") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunMission("curse_of_the_nornbear", $QUEST_CURSE, $MAP_SIFHALLA, "Sif Shadowhunter")
+				$l_b_Ok = Story_RunMission("curse_of_the_nornbear", $QUEST_CURSE, $MAP_SIFHALLA)
 			EndIf
 		Case $STORY_STEP_FLAMES
 			If Not Story_EnsureOutpost($MAP_SIFHALLA, "gunnars_to_sifhala") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunQuestRecipe("flames_of_the_bear_spirit", $QUEST_FLAMES, "Egil Fireteller")
+				$l_b_Ok = Story_RunQuestRecipe("flames_of_the_bear_spirit", $QUEST_FLAMES, "Egil Fireteller", $QUEST_BLOOD)
 			EndIf
 		Case $STORY_STEP_BLOOD
 			If Not Story_EnsureOutpost($MAP_SIFHALLA, "gunnars_to_sifhala") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunMission("blood_washes_blood", $QUEST_BLOOD, $MAP_SIFHALLA, "Egil Fireteller")
+				$l_b_Ok = Story_RunMission("blood_washes_blood", $QUEST_BLOOD, $MAP_SIFHALLA)
 			EndIf
 		Case $STORY_STEP_VISION
 			If Not Story_EnsureOutpost($MAP_OLAFSTEAD, "sifhalla_to_olafstead") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunQuestRecipe("vision_of_the_raven_spirit", $QUEST_VISION, "Olaf Olafson")
+				$l_b_Ok = Story_RunQuestRecipe("vision_of_the_raven_spirit", $QUEST_VISION, "Olaf Olafson", $QUEST_GATE)
 			EndIf
 		Case $STORY_STEP_GATE
 			If Not Story_EnsureOutpost($MAP_OLAFSTEAD, "sifhalla_to_olafstead") Then
 				$l_b_Ok = False
 			Else
-				$l_b_Ok = Story_RunMission("a_gate_too_far", $QUEST_GATE, $MAP_OLAFSTEAD, "Olaf Olafson")
+				$l_b_Ok = Story_RunMission("a_gate_too_far", $QUEST_GATE, $MAP_OLAFSTEAD)
 			EndIf
 		Case $STORY_STEP_ALLIES_REWARD
-			If Story_NornChildInLog() Then
-				$l_b_Ok = False
-			ElseIf Story_HasQuest($QUEST_NORTHERN_ALLIES) Then
-				Story_TravelIfUnlocked($MAP_EOTN)
-				Story_RunRecipe("eotn_to_jalis")
-				$l_b_Ok = Story_FinishQuest($QUEST_NORTHERN_ALLIES, "Jalis Ironhammer")
-				If Not $l_b_Ok Then
-					Story_DialogName("Jalis Ironhammer", "0x838907")
-					$l_b_Ok = Not Story_HasQuest($QUEST_NORTHERN_ALLIES)
-				EndIf
-			Else
-				$l_b_Ok = Story_ArcRewarded($QUEST_NORTHERN_ALLIES)
-			EndIf
+			$l_b_Ok = Story_StepArcReward($QUEST_NORTHERN_ALLIES)
 		Case $STORY_STEP_FINAL_VISION
 			$l_b_Ok = Story_StepFinalVision()
 		Case $STORY_STEP_HEART
@@ -941,11 +834,27 @@ Func Story_ExecuteStep($a_i_Step)
 
 	If $l_b_Ok Then
 		Story_MarkDone($a_i_Step)
+		$g_ai_StepFails[$a_i_Step] = 0
 		$g_i_Step = $a_i_Step + 1
+		; The pool can move the story on past several steps at once.
+		If $a_i_Step = $STORY_STEP_HUB Then $g_b_NeedResume = True
 		Story_SaveProgress()
 		Return True
 	EndIf
-	Out("[Step] " & $g_s_CurrentHeader & " did not finish. It will retry.")
 	Story_SaveProgress()
+	If $g_b_StoryPaused Or $g_b_NeedResume Then Return False
+	$g_ai_StepFails[$a_i_Step] += 1
+	Local $l_i_Limit = $STORY_FAIL_LIMIT
+	If $g_s_StoryBlocked <> "" Then
+		$l_i_Limit = $STORY_FAIL_LIMIT_BLOCKED
+		Out("[Step] " & $g_s_StoryBlocked)
+	EndIf
+	If $g_ai_StepFails[$a_i_Step] < $l_i_Limit Then
+		Out("[Step] " & $g_s_CurrentHeader & " did not finish. It will retry.")
+		Return False
+	EndIf
+	Out("[Step] " & $g_s_CurrentHeader & " did not finish after " & $g_ai_StepFails[$a_i_Step] & " tries.")
+	Out("[Step] If you have already finished it, click the row after it. If something before it is open, click that row. Then press Resume.")
+	TogglePause()
 	Return False
 EndFunc

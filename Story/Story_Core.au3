@@ -444,12 +444,6 @@ Func Story_Travel($a_i_Map)
 	Return Story_WaitMap($a_i_Map)
 EndFunc
 
-Func Story_TravelIfUnlocked($a_i_Map)
-	If Story_MapMatches(Map_GetMapID(), $a_i_Map) Then Return True
-	If Not Story_MapUnlocked($a_i_Map) Then Return False
-	Return Story_Travel($a_i_Map)
-EndFunc
-
 Func Story_Exit($a_f_X, $a_f_Y, $a_i_Map)
 	Local $l_i_Start = Map_GetMapID()
 	If Story_MapMatches($l_i_Start, $a_i_Map) Then Return True
@@ -763,16 +757,6 @@ Func Story_QuestDialog($a_i_Quest, $a_i_Kind)
 	Return Number("0x" & Hex(BitOR(0x00800000, BitShift($a_i_Quest, -8), $a_i_Kind), 8))
 EndFunc
 
-Func Story_AcceptQuest($a_i_Quest, $a_s_Name = "")
-	If Story_HasQuest($a_i_Quest) Then Return True
-	If $a_s_Name <> "" Then Story_TalkName($a_s_Name)
-	Ui_AcceptQuest($a_i_Quest)
-	Sleep(600)
-	Ui_Dialog(Story_QuestDialog($a_i_Quest, 0x01))
-	Sleep(600)
-	Return Story_HasQuest($a_i_Quest)
-EndFunc
-
 Func Story_RewardQuest($a_i_Quest, $a_s_Name = "")
 	If Not Story_HasQuest($a_i_Quest) Then Return True
 	If Not Story_QuestReady($a_i_Quest) Then Return False
@@ -921,6 +905,7 @@ Func Story_SaveProgress()
 	Local $l_s_Path = Story_ProgressPath()
 	Local $l_h = FileOpen($l_s_Path, 2)
 	If $l_h = -1 Then Return
+	FileWriteLine($l_h, "# Format: 2")
 	FileWriteLine($l_h, "# Current step: " & $g_i_Step)
 	Local $i
 	For $i = 0 To $STORY_STEP_COUNT - 1
@@ -934,6 +919,12 @@ Func Story_LoadProgress()
 	If Not FileExists($l_s_Path) Then Return False
 	Local $l_h = FileOpen($l_s_Path, 0)
 	If $l_h = -1 Then Return False
+	; Older files can hold steps that were marked done by mistake.
+	If StringStripWS(FileReadLine($l_h), 3) <> "# Format: 2" Then
+		FileClose($l_h)
+		Out("[Step] The progress file is from an older version. Its marks are not used.")
+		Return False
+	EndIf
 	Local $l_i_Current = -1
 	While 1
 		Local $l_s = FileReadLine($l_h)

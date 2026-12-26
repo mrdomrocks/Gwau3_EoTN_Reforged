@@ -14,6 +14,7 @@ Story_EnsureAdmin()
 #include "Story/Story_Core.au3"
 #include "Story/Story_Recipes.au3"
 #include "Zaishen_Load.au3"
+#include "Story/Story_State.au3"
 #include "Story/Story_Run.au3"
 
 $DLL_PATH = @ScriptDir & "\..\..\API\Plugins\Pathfinder\GWPathfinder.dll"
@@ -82,9 +83,12 @@ While 1
 	If $g_b_BotCoreInitialized And $g_b_StoryRunning And Not $g_b_StoryPaused Then
 		Story_SkipCinematic()
 		If $g_b_NeedResume Then
+			$g_b_NeedResume = False
 			Story_InferStep()
 			Story_RefreshList()
-			$g_b_NeedResume = False
+		ElseIf $g_i_Step >= $STORY_STEP_DONE And Story_AnyStoryQuestInLog() Then
+			Out("[Step] A story quest is still in the log. Going back to it.")
+			$g_b_NeedResume = True
 		ElseIf $g_i_Step >= $STORY_STEP_DONE Then
 			$g_ab_StepDone[$STORY_STEP_DONE] = True
 			Story_SaveProgress()
@@ -201,6 +205,7 @@ Func TogglePause()
 	Else
 		$g_b_StoryRunning = True
 		$g_b_NeedResume = True
+		Story_ResetFails()
 		GUICtrlSetData($g_h_PauseButton, "Pause")
 		GUICtrlSetData($g_h_StartButton, "Running")
 		GUICtrlSetState($g_h_StartButton, $GUI_DISABLE)
@@ -226,7 +231,8 @@ Func Story_ApplyStepPick()
 		$g_ab_StepDone[$i] = ($i < $l_i)
 	Next
 	$g_i_Step = $l_i
-	Story_SaveProgress()
+	If Not $g_b_StoryRunning Or $g_b_StoryPaused Then $g_i_ForcedStep = $l_i
+	If $g_b_BotCoreInitialized Then Story_SaveProgress()
 	Story_RefreshList()
 	Out("Resume point set to " & $g_as_StepNames[$l_i])
 EndFunc
@@ -238,6 +244,7 @@ Func GuiButtonHandler()
 				$g_b_StoryPaused = False
 				$g_b_StoryRunning = True
 				$g_b_NeedResume = True
+				Story_ResetFails()
 				GUICtrlSetData($g_h_StartButton, "Running")
 				GUICtrlSetState($g_h_StartButton, $GUI_DISABLE)
 				GUICtrlSetData($g_h_PauseButton, "Pause")

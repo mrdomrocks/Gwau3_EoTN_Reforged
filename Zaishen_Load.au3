@@ -95,16 +95,16 @@ Func Msn_PrepareParty($a_s_Mission, $a_i_Outpost = 0)
 	Return Story_PartySize() > 0
 EndFunc
 
-Func Story_ZaishenMission($a_s_Name, $a_i_Quest, $a_s_RewardNpc = "")
+Func Story_ZaishenMission($a_s_Name, $a_i_Quest)
 	If Story_QuestSettled($a_i_Quest) Then Return True
-	If Story_HasQuest($a_i_Quest) And Story_QuestReady($a_i_Quest) Then Return Story_FinishQuest($a_i_Quest, $a_s_RewardNpc)
 	$g_b_MsnHardMode = False
 	Ui_SetDifficulty(False)
 	Story_EnsurePathfinder()
 	Story_PrepareParty()
 	Local $l_b_Done = Msn_RunMission($a_s_Name)
 	Story_WaitCinematic(4000, 120000)
-	If Story_HasQuest($a_i_Quest) Then Return Story_FinishQuest($a_i_Quest, $a_s_RewardNpc)
-	If Story_QuestSettled($a_i_Quest) Then Return True
-	Return $l_b_Done
+	; A mission quest ends with the mission. Look twice: the log reads empty right after a map load.
+	Sleep(2000)
+	If Story_HasQuest($a_i_Quest) Then Return False
+	Return $l_b_Done Or Story_QuestSettled($a_i_Quest)
 EndFunc

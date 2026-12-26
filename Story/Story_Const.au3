@@ -6,49 +6,47 @@ Global Const $STORY_STEP_ACCESS = 0
 Global Const $STORY_STEP_HUB = 1
 Global Const $STORY_STEP_GUNNAR = 2
 Global Const $STORY_STEP_LONGEYE = 3
-Global Const $STORY_STEP_DOOMLORE = 4
-Global Const $STORY_STEP_SIFHALLA = 5
-Global Const $STORY_STEP_OLAFSTEAD = 6
-Global Const $STORY_STEP_UMBRAL = 7
-Global Const $STORY_STEP_VLOX = 8
-Global Const $STORY_STEP_GADDS = 9
-Global Const $STORY_STEP_TARNISHED = 10
-Global Const $STORY_STEP_RATA = 11
-Global Const $STORY_STEP_FINDING_GADD = 12
-Global Const $STORY_STEP_BLOODSTONE = 13
-Global Const $STORY_STEP_LAB = 14
-Global Const $STORY_STEP_GOLEMANCER = 15
-Global Const $STORY_STEP_LITTLE_HELP = 16
-Global Const $STORY_STEP_GOLEM = 17
-Global Const $STORY_STEP_ASURA_REWARD = 18
-Global Const $STORY_STEP_SEARCH = 19
-Global Const $STORY_STEP_CHARR = 20
-Global Const $STORY_STEP_DAWN = 21
-Global Const $STORY_STEP_WARBAND = 22
-Global Const $STORY_STEP_MUST_BE_DONE = 23
-Global Const $STORY_STEP_ASSAULT = 24
-Global Const $STORY_STEP_VANGUARD_REWARD = 25
-Global Const $STORY_STEP_TRACKING = 26
-Global Const $STORY_STEP_CURSE = 27
-Global Const $STORY_STEP_FLAMES = 28
-Global Const $STORY_STEP_BLOOD = 29
-Global Const $STORY_STEP_VISION = 30
-Global Const $STORY_STEP_GATE = 31
-Global Const $STORY_STEP_ALLIES_REWARD = 32
-Global Const $STORY_STEP_FINAL_VISION = 33
-Global Const $STORY_STEP_HEART = 34
-Global Const $STORY_STEP_DEPTHS = 35
-Global Const $STORY_STEP_HEROES = 36
-Global Const $STORY_STEP_DESTROYERS_REWARD = 37
-Global Const $STORY_STEP_DONE = 38
-Global Const $STORY_STEP_COUNT = 39
+Global Const $STORY_STEP_SIFHALLA = 4
+Global Const $STORY_STEP_OLAFSTEAD = 5
+Global Const $STORY_STEP_UMBRAL = 6
+Global Const $STORY_STEP_VLOX = 7
+Global Const $STORY_STEP_GADDS = 8
+Global Const $STORY_STEP_TARNISHED = 9
+Global Const $STORY_STEP_RATA = 10
+Global Const $STORY_STEP_FINDING_GADD = 11
+Global Const $STORY_STEP_BLOODSTONE = 12
+Global Const $STORY_STEP_LAB = 13
+Global Const $STORY_STEP_GOLEMANCER = 14
+Global Const $STORY_STEP_LITTLE_HELP = 15
+Global Const $STORY_STEP_GOLEM = 16
+Global Const $STORY_STEP_ASURA_REWARD = 17
+Global Const $STORY_STEP_SEARCH = 18
+Global Const $STORY_STEP_CHARR = 19
+Global Const $STORY_STEP_DAWN = 20
+Global Const $STORY_STEP_WARBAND = 21
+Global Const $STORY_STEP_MUST_BE_DONE = 22
+Global Const $STORY_STEP_ASSAULT = 23
+Global Const $STORY_STEP_VANGUARD_REWARD = 24
+Global Const $STORY_STEP_TRACKING = 25
+Global Const $STORY_STEP_CURSE = 26
+Global Const $STORY_STEP_FLAMES = 27
+Global Const $STORY_STEP_BLOOD = 28
+Global Const $STORY_STEP_VISION = 29
+Global Const $STORY_STEP_GATE = 30
+Global Const $STORY_STEP_ALLIES_REWARD = 31
+Global Const $STORY_STEP_FINAL_VISION = 32
+Global Const $STORY_STEP_HEART = 33
+Global Const $STORY_STEP_DEPTHS = 34
+Global Const $STORY_STEP_HEROES = 35
+Global Const $STORY_STEP_DESTROYERS_REWARD = 36
+Global Const $STORY_STEP_DONE = 37
+Global Const $STORY_STEP_COUNT = 38
 
 Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"Reach Eye of the North", _
 		"Hall of Monuments", _
 		"Unlock Gunnar's Hold", _
 		"Unlock Longeye's Ledge", _
-		"Unlock Doomlore Shrine", _
 		"Unlock Sifhalla", _
 		"Unlock Olafstead", _
 		"Unlock Umbral Grotto", _
@@ -105,7 +103,7 @@ Global Const $MAP_ARBOR = 566
 Global Const $MAP_MAGUS = 569
 Global Const $MAP_SPARKFLY = 572
 Global Const $MAP_VLOX = 624
-Global Const $MAP_HALL_OF_MISTS = 625
+Global Const $MAP_BATTLEDEPTHS = 625
 Global Const $MAP_GADDS = 638
 Global Const $MAP_UMBRAL = 639
 Global Const $MAP_RATA = 640
@@ -116,9 +114,9 @@ Global Const $MAP_SIFHALLA = 643
 Global Const $MAP_GUNNAR = 644
 Global Const $MAP_OLAFSTEAD = 645
 Global Const $MAP_HOM = 646
-Global Const $MAP_GROTHMAR = 647
+Global Const $MAP_DALADA = 647
 Global Const $MAP_DOOMLORE = 648
-Global Const $MAP_DALADA = 649
+Global Const $MAP_GROTHMAR = 649
 Global Const $MAP_LONGEYE = 650
 Global Const $MAP_CTC = 652
 Global Const $MAP_CURSE = 653
@@ -191,6 +189,39 @@ Global Const $DIALOG_HEROES_REWARD = 0x836507
 Global Const $DIALOG_YES = 0x84
 Global Const $DIALOG_ENTER = 0x86
 
+; The eighteen arc quests in wiki order:
+; step, quest, umbrella quest, earlier quests in the chain, later quests in the chain, umbrella objective it ends with.
+; Asura recruits (Gadd, Oola, Renk) are separate chains that G.O.L.E.M. needs. Egil and Olaf are separate chains after Curse.
+Global Const $STORY_PLAN_STEP = 0
+Global Const $STORY_PLAN_QUEST = 1
+Global Const $STORY_PLAN_UMBRELLA = 2
+Global Const $STORY_PLAN_EARLIER = 3
+Global Const $STORY_PLAN_LATER = 4
+Global Const $STORY_PLAN_OBJECTIVE = 5
+Global Const $g_a_StoryPlan[18][6] = [ _
+		[$STORY_STEP_FINDING_GADD, 819, 915, "", "818,815", "Recruit Gadd"], _
+		[$STORY_STEP_BLOODSTONE, 818, 915, "819", "815", "Recruit Gadd"], _
+		[$STORY_STEP_LAB, 812, 915, "", "807,815", "Enlist Oola"], _
+		[$STORY_STEP_GOLEMANCER, 807, 915, "812", "815", "Enlist Oola"], _
+		[$STORY_STEP_LITTLE_HELP, 820, 915, "", "815", "Acquire Renk"], _
+		[$STORY_STEP_GOLEM, 815, 915, "820", "", "golem foundry"], _
+		[$STORY_STEP_SEARCH, 792, 793, "", "790,908,791,909,906", "clues about the Vanguard"], _
+		[$STORY_STEP_CHARR, 790, 793, "792", "908,791,909,906", "clues about the Vanguard"], _
+		[$STORY_STEP_DAWN, 908, 793, "792,790", "791,909,906", "warband"], _
+		[$STORY_STEP_WARBAND, 791, 793, "792,790,908", "909,906", "warband"], _
+		[$STORY_STEP_MUST_BE_DONE, 909, 793, "792,790,908,791", "906", "remaining Ebon Vanguard"], _
+		[$STORY_STEP_ASSAULT, 906, 793, "792,790,908,791,909", "", "remaining Ebon Vanguard"], _
+		[$STORY_STEP_TRACKING, 808, 905, "", "806,800,907,814,813", "track the Nornbear"], _
+		[$STORY_STEP_CURSE, 806, 905, "808", "800,907,814,813", "Assist Jora"], _
+		[$STORY_STEP_FLAMES, 800, 905, "808,806", "907", "Speak with Egil"], _
+		[$STORY_STEP_BLOOD, 907, 905, "808,806,800", "", "Speak with Egil"], _
+		[$STORY_STEP_VISION, 814, 905, "808,806", "813", "Speak with Olaf"], _
+		[$STORY_STEP_GATE, 813, 905, "808,806,814", "", "Speak with Olaf"] _
+		]
+
+Global Const $STORY_FAIL_LIMIT = 8
+Global Const $STORY_FAIL_LIMIT_BLOCKED = 2
+
 Global Const $MODEL_JORA = 6034
 Global Const $MODEL_JORA_ALT = 6374
 Global Const $MODEL_GWEN = 6021
@@ -218,3 +249,10 @@ Global $g_s_CharName = ""
 Global $g_s_CurrentHeader = ""
 Global $g_h_CinematicSkip = 0
 Global $g_b_CinematicLogged = False
+Global $g_i_ForcedStep = -1
+Global $g_ai_StepFails[$STORY_STEP_COUNT]
+Global $g_s_StoryBlocked = ""
+Global $g_b_StoryQuestSeen = False
+Global $g_ai_ObjectiveQuest[4] = [0, 0, 0, 0]
+Global $g_as_ObjectiveText[4] = ["", "", "", ""]
+Global $g_ah_ObjectiveRead[4] = [0, 0, 0, 0]

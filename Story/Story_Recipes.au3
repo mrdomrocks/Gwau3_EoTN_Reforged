@@ -188,7 +188,21 @@ Func Story_Recipe_the_big_unfriendly_yotun()
 EndFunc
 
 Func Story_Recipe_the_dawn_of_rebellion()
-	Local $l_as[14] = [ _
+	Local $l_as[28] = [ _
+		"travel|650", _
+		"party", _
+		"move|-22469|13328|1", _
+		"exit|-21791|12596|649", _
+		"move|-18582|10400|1", _
+		"move|-13987|10079|1", _
+		"move|-10701|9980|1", _
+		"move|-7341|9354|1", _
+		"move|-4437|8519|1", _
+		"move|-446|8262|1", _
+		"move|3324|8156|1", _
+		"move|7149|8495|1", _
+		"move|11180|4001|1", _
+		"move|14319|-3778|1", _
 		"move|19009|589|1", _
 		"dialog|Pyre Fierceshot|0x838C01", _
 		"move|14319|-3778|1", _
@@ -820,19 +834,6 @@ Func Story_Recipe_eotn_to_gunnars()
 	Return $l_as
 EndFunc
 
-Func Story_Recipe_eotn_to_jalis()
-	Local $l_as[7] = [ _
-		"travel|642", _
-		"party", _
-		"move|-8723|-3870|1", _
-		"exit|-10008|-3860|625", _
-		"move|-4884|17746|1", _
-		"move|-4884|17746|1", _
-		"move|-4884|17746|1" _
-		]
-	Return $l_as
-EndFunc
-
 Func Story_Recipe_gunnars_to_longeyes()
 	Local $l_as[28] = [ _
 		"travel|644", _
@@ -1305,8 +1306,6 @@ Func Story_RecipeSteps($a_s_Key)
 			Return Story_Recipe_boreal_to_eotn()
 		Case "eotn_to_gunnars"
 			Return Story_Recipe_eotn_to_gunnars()
-		Case "eotn_to_jalis"
-			Return Story_Recipe_eotn_to_jalis()
 		Case "gunnars_to_longeyes"
 			Return Story_Recipe_gunnars_to_longeyes()
 		Case "gunnars_to_sifhala"
