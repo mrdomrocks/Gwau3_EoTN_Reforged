@@ -110,10 +110,12 @@ Func Msn_AtcEnter()
 EndFunc
 
 ; True when Vanguard Patrol, one of its ranks, or Veteran Vanguard Patrol is on.
+; The effect on the character is 2457, with ranks 2458-2460. 2578 is the other listed id.
 Func Msn_VanguardPatrolOn()
-    Local $l_ai[6] = [2578, 2579, 2580, 2581, 2550, 2582]
+    Local $l_ai[10] = [2457, 2458, 2459, 2460, 2550, 2578, 2579, 2580, 2581, 2582]
     Local $i
-    For $i = 0 To 5
+    For $i = 0 To 9
+        If Agent_GetAgentEffectInfo(-2, $l_ai[$i], "HasEffect") Then Return True
         If Agent_GetAgentEffectInfo(-2, $l_ai[$i]) <> 0 Then Return True
     Next
     Return False
@@ -127,7 +129,7 @@ Func Msn_AtcBlessing()
     EndIf
     Local $l_i_Npc = $MSN_ATC_REFUGEE
     If Msn_FindNpc(2037, $MSN_ATC_REFUGEE_X, $MSN_ATC_REFUGEE_Y) <> 0 And Msn_FindNpc($MSN_ATC_REFUGEE, $MSN_ATC_REFUGEE_X, $MSN_ATC_REFUGEE_Y) = 0 Then $l_i_Npc = 2037
-    Local $l_i_Try
+    Local $l_i_Try, $l_i_Wait
     For $l_i_Try = 1 To 3
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return
         If Msn_VanguardPatrolOn() Then ExitLoop
@@ -135,7 +137,10 @@ Func Msn_AtcBlessing()
         If Msn_TalkToNpc($l_i_Npc, $MSN_ATC_REFUGEE_X, $MSN_ATC_REFUGEE_Y, "Ascalonian Refugee") Then
             Sleep(1000)
             Ui_Dialog(0x84)
-            Sleep(1500)
+            For $l_i_Wait = 1 To 8
+                Sleep(400)
+                If Msn_VanguardPatrolOn() Then ExitLoop
+            Next
         EndIf
     Next
     If Msn_VanguardPatrolOn() Then

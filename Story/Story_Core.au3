@@ -660,10 +660,12 @@ Func Story_Exit($a_f_X, $a_f_Y, $a_i_Map)
 	Return False
 EndFunc
 
+; The blessing on the character is skill 2457, with ranks 2458-2460. 2578 is the other listed id.
 Func Story_VanguardPatrolOn()
-	Local $l_ai[6] = [2578, 2579, 2580, 2581, 2550, 2582]
+	Local $l_ai[10] = [2457, 2458, 2459, 2460, 2550, 2578, 2579, 2580, 2581, 2582]
 	Local $i
-	For $i = 0 To 5
+	For $i = 0 To 9
+		If Agent_GetAgentEffectInfo(-2, $l_ai[$i], "HasEffect") Then Return True
 		If Agent_GetAgentEffectInfo(-2, $l_ai[$i]) <> 0 Then Return True
 	Next
 	Return False
@@ -691,7 +693,7 @@ Func Story_TakeVanguardBlessing()
 		Out("[Blessing] The Ascalonian Refugee was not nearby.")
 		Return
 	EndIf
-	Local $l_i_Try
+	Local $l_i_Try, $l_i_Wait
 	For $l_i_Try = 1 To 3
 		If Story_VanguardPatrolOn() Then ExitLoop
 		Out("[Blessing] Asking the Ascalonian Refugee for Vanguard Patrol.")
@@ -700,7 +702,10 @@ Func Story_TakeVanguardBlessing()
 			Sleep(1000)
 			Out("[Dialog] 0x84")
 			Ui_Dialog(0x84)
-			Sleep(1500)
+			For $l_i_Wait = 1 To 8
+				Sleep(400)
+				If Story_VanguardPatrolOn() Then ExitLoop
+			Next
 		EndIf
 	Next
 	If Story_VanguardPatrolOn() Then
