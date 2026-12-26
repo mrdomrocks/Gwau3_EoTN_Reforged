@@ -389,7 +389,9 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 	Local $l_i_Stuck = 0
 	Local $l_f_FromX = Agent_GetAgentInfo(-2, "X")
 	Local $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
-	Local $l_b_Noted = False
+	Local $l_h_Note = TimerInit()
+	Local $l_i_Nudges = 0
+	Local $l_f_Best = 999999
 	While TimerDiff($l_h) < $a_i_Timeout
 		If $g_b_StoryPaused Then Return False
 		Story_SkipCinematic()
@@ -409,8 +411,8 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 		EndIf
 		Local $l_i_Plane = Agent_GetAgentInfo(-2, "Plane")
 		Story_SendMove($a_f_X, $a_f_Y, $l_i_Plane)
-		If Not $l_b_Noted And TimerDiff($l_h) > 3000 Then
-			$l_b_Noted = True
+		If TimerDiff($l_h_Note) > 5000 Then
+			$l_h_Note = TimerInit()
 			Local $l_f_Drift = Sqrt((Agent_GetAgentInfo(-2, "X") - $l_f_FromX) ^ 2 + (Agent_GetAgentInfo(-2, "Y") - $l_f_FromY) ^ 2)
 			If $l_f_Drift < 20 Then
 				Out("[Move] Still at " & Round($l_f_FromX) & ", " & Round($l_f_FromY) & " after the move to " & Round($a_f_X) & ", " & Round($a_f_Y) & ". Moving " & Agent_GetAgentInfo(-2, "IsMoving") & ", move vector " & Round(Agent_GetAgentInfo(-2, "MoveX")) & ", " & Round(Agent_GetAgentInfo(-2, "MoveY")) & ".")
@@ -424,8 +426,15 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 		Else
 			$l_i_Stuck = 0
 		EndIf
+		If $l_f_Now < $l_f_Best - 30 Then
+			$l_f_Best = $l_f_Now
+			$l_i_Nudges = 0
+		EndIf
 		$l_f_Last = $l_f_Now
 		If $l_i_Stuck >= 12 Then
+			$l_i_Nudges += 1
+			Out("[Move] Walk stalled at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ", still " & Round($l_f_Now) & " from " & Round($a_f_X) & ", " & Round($a_f_Y) & ".")
+			If $l_i_Nudges >= 3 Then Return False
 			Story_SendMove($a_f_X + Random(-180, 180), $a_f_Y + Random(-180, 180), 0)
 			Sleep(300)
 			$l_i_Stuck = 0
