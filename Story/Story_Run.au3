@@ -20,6 +20,11 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0)
 	If $l_i_Accept >= 0 And $l_i_Accept < UBound($l_as) - 1 And Story_HasQuest($a_i_Quest) Then
 		If StringLeft($l_as[$l_i_Accept + 1], 7) = "travel|" Then $l_i_First = $l_i_Accept + 1
 	EndIf
+	; Against the Charr returns the party to the Grothmar camp. Pyre is spoken to before this route runs.
+	If $a_s_Key = "the_dawn_of_rebellion" Then
+		Local $l_i_Here = Story_DawnResume($l_as)
+		If $l_i_Here > $l_i_First Then $l_i_First = $l_i_Here
+	EndIf
 	Local $i
 	For $i = $l_i_First To UBound($l_as) - 1
 		If $g_b_StoryPaused Then Return False
@@ -48,6 +53,47 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0)
 			$g_b_StoryQuestSeen = True
 		EndIf
 	Next
+	Return True
+EndFunc
+
+; First route action still ahead on the current Dawn map. 0 means start from the beginning.
+Func Story_DawnResume(ByRef $a_as_Steps)
+	Local $l_i_Map = Map_GetMapID()
+	Local $i
+	If $l_i_Map = $MAP_GROTHMAR Then
+		For $i = 0 To UBound($a_as_Steps) - 1
+			If StringInStr($a_as_Steps[$i], "dialog|Pyre Fierceshot|") Then Return $i + 1
+		Next
+	ElseIf $l_i_Map = $MAP_DALADA Then
+		For $i = 0 To UBound($a_as_Steps) - 1
+			If $a_as_Steps[$i] = "exit|25058|15327|647" Then Return $i + 1
+		Next
+	ElseIf $l_i_Map = $MAP_DOOMLORE Then
+		For $i = 0 To UBound($a_as_Steps) - 1
+			If $a_as_Steps[$i] = "waitmap|648" Then Return $i
+		Next
+	EndIf
+	Return 0
+EndFunc
+
+; Pyre stands in the Grothmar camp after Against the Charr. Talk before any walk back to Longeye's Ledge.
+Func Story_TalkToPyre()
+	If Map_GetMapID() <> $MAP_GROTHMAR Then Return True
+	Out("[Quest] Speaking to Pyre Fierceshot.")
+	Local $l_i_Pyre = Story_FindByName("Pyre Fierceshot", 5000)
+	If $l_i_Pyre = 0 Then
+		Story_MoveTo(19009, 589, True)
+		$l_i_Pyre = Story_FindByName("Pyre Fierceshot", 5000)
+	EndIf
+	If $l_i_Pyre = 0 Then
+		Out("[Quest] Pyre Fierceshot was not in the Grothmar camp.")
+		Return False
+	EndIf
+	If Not Story_DialogName("Pyre Fierceshot", "0x838C01") Then Return False
+	If Not Story_WaitHasQuest($QUEST_DAWN, 5000) Then
+		Out("[Quest] Pyre Fierceshot did not give The Dawn of Rebellion.")
+		Return False
+	EndIf
 	Return True
 EndFunc
 
@@ -834,7 +880,16 @@ Func Story_ExecuteStep($a_i_Step)
 			EndIf
 		Case $STORY_STEP_DAWN
 			; Pyre waits in Grothmar Wardowns, and this quest is what opens the gate to Doomlore Shrine.
-			If Story_EnsureOutpost($MAP_LONGEYE) Then
+			; After Against the Charr the party is already in that camp, so he is spoken to there.
+			$l_b_Ok = True
+			Local $l_i_DawnMap = Map_GetMapID()
+			If $l_i_DawnMap <> $MAP_GROTHMAR And $l_i_DawnMap <> $MAP_DALADA And $l_i_DawnMap <> $MAP_DOOMLORE Then
+				If Not Story_EnsureOutpost($MAP_LONGEYE) Then $l_b_Ok = False
+			EndIf
+			If $l_b_Ok And Map_GetMapID() = $MAP_GROTHMAR Then
+				If Not Story_TalkToPyre() Then $l_b_Ok = False
+			EndIf
+			If $l_b_Ok Then
 				$l_b_Ok = Story_RunQuestRecipe("the_dawn_of_rebellion", $QUEST_DAWN, "Gron Fierceclaw", $QUEST_WARBAND, $MAP_DOOMLORE, -19024, 17888)
 			EndIf
 		Case $STORY_STEP_WARBAND
