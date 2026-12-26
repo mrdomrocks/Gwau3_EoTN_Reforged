@@ -62,9 +62,12 @@ _GUICtrlListView_SetColumnWidth($g_h_StepList, 1, 228)
 Global $g_ah_StepItem[$STORY_STEP_COUNT]
 Local $i
 For $i = 0 To $STORY_STEP_COUNT - 1
+	$g_ah_StepItem[$i] = 0
+	$g_ab_StepDone[$i] = False
+Next
+For $i = $STORY_STEP_ASURA_FIRST To $STORY_STEP_ASURA_REWARD
 	$g_ah_StepItem[$i] = GUICtrlCreateListViewItem($g_as_StepChain[$i] & "|" & $g_as_StepNames[$i], $g_h_StepList)
 	GUICtrlSetOnEvent($g_ah_StepItem[$i], "Story_OnPickStep")
-	$g_ab_StepDone[$i] = False
 Next
 
 $g_h_LogEdit = GUICtrlCreateEdit("", 16, 112, 356, 156, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
@@ -90,7 +93,7 @@ If Story_IsWine() Then
 ElseIf Not IsAdmin() Then
 	Out("Not running as administrator. If the client cannot be read, start AutoIt as administrator.")
 EndIf
-Out("Normal mode only. The run follows the Eye of the North primary story through A Time for Heroes.")
+Out("Normal mode only. This run is the Asura quest line, from Finding Gadd through The Knowledgeable Asura.")
 Out("Copy this folder into GwAu3\\Scripts before starting.")
 
 Log_SetDebugMode(False)
@@ -105,24 +108,20 @@ While 1
 			$g_b_NeedResume = False
 			Story_InferStep()
 			Story_RefreshList()
-		ElseIf $g_i_Step >= $STORY_STEP_DONE And Story_AnyStoryQuestInLog() Then
-			Out("[Step] A story quest is still in the log. Going back to it.")
-			$g_b_NeedResume = True
-		ElseIf $g_i_Step >= $STORY_STEP_DONE Then
-			$g_ab_StepDone[$STORY_STEP_DONE] = True
+		ElseIf $g_i_Step >= $STORY_STEP_ASURA_END Then
 			Story_SaveProgress()
 			Story_RefreshList()
-			Out("Eye of the North normal mode story is complete.")
+			Out("The Asura quest line is complete.")
 			$g_b_StoryRunning = False
 			GUICtrlSetData($g_h_StartButton, "Start")
 			GUICtrlSetState($g_h_StartButton, $GUI_ENABLE)
 			GUICtrlSetState($g_h_PauseButton, $GUI_DISABLE)
 		Else
-			While $g_i_Step < $STORY_STEP_DONE And $g_ab_StepDone[$g_i_Step]
+			While $g_i_Step < $STORY_STEP_ASURA_END And $g_ab_StepDone[$g_i_Step]
 				$g_i_Step += 1
 			WEnd
 			Story_RefreshList()
-			If $g_i_Step < $STORY_STEP_DONE And Not $g_ab_StepDone[$g_i_Step] And Not Story_ExecuteStep($g_i_Step) Then Sleep(800)
+			If $g_i_Step < $STORY_STEP_ASURA_END And Not $g_ab_StepDone[$g_i_Step] And Not Story_ExecuteStep($g_i_Step) Then Sleep(800)
 			Story_RefreshList()
 		EndIf
 	EndIf
@@ -218,8 +217,7 @@ Func StartBot()
 	$g_b_NeedResume = True
 	Story_ResetFails()
 	Ui_SetDifficulty(False)
-	Story_EnsurePathfinder()
-	Out("Initialized for " & $g_s_CharName & ". Normal mode is selected.")
+	Out("Initialized for " & $g_s_CharName & ". Normal mode is selected. The Asura quest line starts now.")
 EndFunc
 
 Func TogglePause()
@@ -271,19 +269,19 @@ EndFunc
 
 Func Story_RefreshList()
 	Local $i
-	For $i = 0 To $STORY_STEP_COUNT - 1
+	For $i = $STORY_STEP_ASURA_FIRST To $STORY_STEP_ASURA_REWARD
 		Local $l_s = $g_as_StepNames[$i]
 		If $g_ab_StepDone[$i] Then $l_s = "[done] " & $l_s
 		If $i = $g_i_Step Then $l_s = "> " & $l_s
-		_GUICtrlListView_SetItemText($g_h_StepList, $i, $g_as_StepChain[$i], 0)
-		_GUICtrlListView_SetItemText($g_h_StepList, $i, $l_s, 1)
+		_GUICtrlListView_SetItemText($g_h_StepList, $i - $STORY_STEP_ASURA_FIRST, $g_as_StepChain[$i], 0)
+		_GUICtrlListView_SetItemText($g_h_StepList, $i - $STORY_STEP_ASURA_FIRST, $l_s, 1)
 	Next
 EndFunc
 
 Func Story_ApplyStepPick()
 	Local $l_i = $g_i_PendingStepPick
 	$g_i_PendingStepPick = -1
-	If $l_i < 0 Or $l_i >= $STORY_STEP_COUNT Then Return
+	If $l_i < $STORY_STEP_ASURA_FIRST Or $l_i > $STORY_STEP_ASURA_REWARD Then Return
 	Local $i
 	For $i = 0 To $STORY_STEP_COUNT - 1
 		$g_ab_StepDone[$i] = ($i < $l_i)
@@ -302,7 +300,7 @@ Func Story_OnPickStep()
 		Return
 	EndIf
 	Local $i
-	For $i = 0 To $STORY_STEP_COUNT - 1
+	For $i = $STORY_STEP_ASURA_FIRST To $STORY_STEP_ASURA_REWARD
 		If @GUI_CtrlId = $g_ah_StepItem[$i] Then $g_i_PendingStepPick = $i
 	Next
 EndFunc

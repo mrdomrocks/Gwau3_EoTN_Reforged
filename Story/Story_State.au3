@@ -582,31 +582,31 @@ Func Story_InferStep()
 	Out("[Quest] Reading the quest log.")
 	Story_LogOpenQuests()
 	Story_LogObjectives($QUEST_KNOWLEDGEABLE_ASURA, "The Knowledgeable Asura")
-	Story_LogObjectives($QUEST_MISSING_VANGUARD, "The Missing Vanguard")
-	Story_LogObjectives($QUEST_NORTHERN_ALLIES, "Northern Allies")
-	If Story_LooksFinished() And Not Story_Finished() Then
-		$g_i_Step = 0
-		Out("[Step] Central Transfer Chamber is open but the log has no story quest, so the bot cannot tell where this character is.")
-		Out("[Step] If the story is finished, click Done. If not, click the row to start from. Then press Resume.")
-		If Not $g_b_StoryPaused Then TogglePause()
-		Return
-	EndIf
 	Local $l_ab[$STORY_STEP_COUNT]
-	For $i = 0 To $STORY_STEP_DONE - 1
+	For $i = 0 To $STORY_STEP_ASURA_REWARD
 		Local $l_i_State = Story_StepState($i)
 		$l_ab[$i] = $g_ab_StepDone[$i]
 		If $l_i_State >= 0 Then $l_ab[$i] = ($l_i_State = 1)
 	Next
-	$g_i_Step = $STORY_STEP_DONE
-	For $i = $STORY_STEP_DONE - 1 To 0 Step -1
+	; The Asura line is the whole run. Access and the hall are only used when that quest is not in the log yet.
+	If Story_HasQuest($QUEST_KNOWLEDGEABLE_ASURA) Or Story_ArcChildInLog($QUEST_KNOWLEDGEABLE_ASURA) Or Story_ArcState($QUEST_KNOWLEDGEABLE_ASURA) = 1 Then
+		$l_ab[$STORY_STEP_ACCESS] = True
+		$l_ab[$STORY_STEP_HUB] = True
+	EndIf
+	For $i = 0 To $STORY_STEP_ASURA_REWARD
 		$g_ab_StepDone[$i] = $l_ab[$i]
-		If Not $l_ab[$i] Then $g_i_Step = $i
 	Next
-	$g_i_Step = Story_PreferHeldQuest($g_i_Step)
-	$g_ab_StepDone[$STORY_STEP_DONE] = ($g_i_Step = $STORY_STEP_DONE)
+	$g_i_Step = $STORY_STEP_ASURA_END
+	For $i = $STORY_STEP_ASURA_REWARD To 0 Step -1
+		If Not $g_ab_StepDone[$i] Then $g_i_Step = $i
+	Next
+	If $g_i_Step >= $STORY_STEP_ASURA_FIRST And $g_i_Step <= $STORY_STEP_ASURA_REWARD Then
+		$g_i_Step = Story_PreferHeldQuest($g_i_Step)
+		If $g_i_Step > $STORY_STEP_ASURA_REWARD Then $g_i_Step = $STORY_STEP_ASURA_END
+	EndIf
 	Story_SaveProgress()
-	If $g_i_Step = $STORY_STEP_DONE Then
-		Out("[Step] Against the Destroyers is handed in and no story quest is open.")
+	If $g_i_Step >= $STORY_STEP_ASURA_END Then
+		Out("[Step] The Asura quest line is complete.")
 	Else
 		Out("[Step] Next step: " & $g_as_StepNames[$g_i_Step])
 	EndIf
