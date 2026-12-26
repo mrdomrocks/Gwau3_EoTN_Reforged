@@ -17,14 +17,14 @@ EndFunc
 
 Func Msn_PathStep($a_f_X, $a_f_Y)
 	If Not Story_PathfinderMapReady() Then
-		Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
+		Map_Move($a_f_X, $a_f_Y, 0)
 		Return
 	EndIf
 	If $g_i_MsnPathMap <> Map_GetMapID() Or Abs($g_f_MsnPathX - $a_f_X) > 40 Or Abs($g_f_MsnPathY - $a_f_Y) > 40 Or $g_i_MsnPathIdx >= UBound($g_a_MsnPath) Then
 		Local $l_a_Path = Story_FindPath($a_f_X, $a_f_Y)
 		If Not IsArray($l_a_Path) Then
 			Msn_PathClear()
-			Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
+			Map_Move($a_f_X, $a_f_Y, 0)
 			Return
 		EndIf
 		$g_a_MsnPath = $l_a_Path
@@ -44,7 +44,7 @@ Func Msn_PathStep($a_f_X, $a_f_Y)
 		$l_f_GoY = $g_a_MsnPath[$g_i_MsnPathIdx][1]
 		$l_i_Layer = Story_PathLayer($g_a_MsnPath[$g_i_MsnPathIdx][2])
 	EndIf
-	Map_MoveLayer($l_f_GoX, $l_f_GoY, $l_i_Layer)
+	Map_Move($l_f_GoX, $l_f_GoY, 0)
 EndFunc
 
 ; Helpers the Eye of the North scripts call from Grand Court and Dasha Vestibule.

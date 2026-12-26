@@ -287,18 +287,11 @@ Func Story_PathLayer($a_v_Layer)
 	Return Number($a_v_Layer)
 EndFunc
 
-; Sends a move. A Pathfinder layer the client ignores leaves the character standing, so a still character is sent again on the plane it is on.
+; Sends a move with Map_Move. The layer write is left unused: a plane value the client rejects leaves the character standing.
 Func Story_SendMove($a_f_X, $a_f_Y, $a_i_Layer)
-	Local $l_f_X = Agent_GetAgentInfo(-2, "X")
-	Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
-	Map_MoveLayer($a_f_X, $a_f_Y, $a_i_Layer)
-	Sleep(200)
-	If Map_GetInstanceInfo("IsLoading") Then Return
-	Local $l_f_Moved = Sqrt((Agent_GetAgentInfo(-2, "X") - $l_f_X) ^ 2 + (Agent_GetAgentInfo(-2, "Y") - $l_f_Y) ^ 2)
-	If $l_f_Moved >= 20 Then Return
-	Local $l_i_Plane = Agent_GetAgentInfo(-2, "Plane")
-	If $l_i_Plane <> $a_i_Layer Then Map_MoveLayer($a_f_X, $a_f_Y, $l_i_Plane)
+	#forceref $a_i_Layer
 	Map_Move($a_f_X, $a_f_Y, 0)
+	Sleep(200)
 EndFunc
 
 ; Walks the Pathfinder points to (X, Y), on each point's layer. False when there is no path or the walk stalls.
@@ -389,7 +382,7 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 			$l_b_Noted = True
 			Local $l_f_Drift = Sqrt((Agent_GetAgentInfo(-2, "X") - $l_f_FromX) ^ 2 + (Agent_GetAgentInfo(-2, "Y") - $l_f_FromY) ^ 2)
 			If $l_f_Drift < 20 Then
-				Out("[Move] Still at " & Round($l_f_FromX) & ", " & Round($l_f_FromY) & " after the move to " & Round($a_f_X) & ", " & Round($a_f_Y) & ".")
+				Out("[Move] Still at " & Round($l_f_FromX) & ", " & Round($l_f_FromY) & " after the move to " & Round($a_f_X) & ", " & Round($a_f_Y) & ". Moving " & Agent_GetAgentInfo(-2, "IsMoving") & ", move vector " & Round(Agent_GetAgentInfo(-2, "MoveX")) & ", " & Round(Agent_GetAgentInfo(-2, "MoveY")) & ".")
 			Else
 				Out("[Move] Now at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ".")
 			EndIf
@@ -416,6 +409,8 @@ Func Story_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = True)
 	Local $l_i_Start = Map_GetMapID()
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
 	Out("[Move] Walking to " & Round($a_f_X) & ", " & Round($a_f_Y) & " from " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & " on map " & $l_i_Start & ".")
+	Out("[Move] Move scan " & Memory_GetValue("Move") & ", plane " & Agent_GetAgentInfo(-2, "Plane") & ", moving " & Agent_GetAgentInfo(-2, "IsMoving") & ".")
+	Agent_CancelAction()
 	If Story_ShouldFight() Then
 		$a_b_Combat = True
 		Story_EnsureCombat()
@@ -570,7 +565,7 @@ Func Story_Exit($a_f_X, $a_f_Y, $a_i_Map)
 	Local $i
 	For $i = 1 To 8
 		If Map_GetMapID() <> $l_i_Start Then ExitLoop
-		Map_MoveLayer($a_f_X, $a_f_Y, Agent_GetAgentInfo(-2, "Plane"))
+		Map_Move($a_f_X, $a_f_Y, 0)
 		Sleep(400)
 	Next
 	If Map_GetMapID() <> $l_i_Start Then Return Story_WaitMap($a_i_Map, 30000) Or Story_WaitReady()
@@ -705,7 +700,7 @@ Func Story_Approach($a_i_Agent, $a_i_Timeout = 8000)
 		If Agent_GetDistance($a_i_Agent) > 600 Then
 			Story_MoveTo(Agent_GetAgentInfo($a_i_Agent, "X"), Agent_GetAgentInfo($a_i_Agent, "Y"), Story_ShouldFight())
 		Else
-			Map_MoveLayer(Agent_GetAgentInfo($a_i_Agent, "X"), Agent_GetAgentInfo($a_i_Agent, "Y"), Agent_GetAgentInfo(-2, "Plane"))
+			Map_Move(Agent_GetAgentInfo($a_i_Agent, "X"), Agent_GetAgentInfo($a_i_Agent, "Y"), 0)
 		EndIf
 		Sleep(200)
 	WEnd
