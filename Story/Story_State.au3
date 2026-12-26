@@ -284,8 +284,58 @@ Func Story_PlanState($a_i_Row)
 		Return -1
 	EndIf
 	If Story_QuestReady($l_i_Umbrella) Then Return 1
-	If Story_ObjectiveState($l_i_Umbrella, $g_a_StoryPlan[$a_i_Row][$STORY_PLAN_OBJECTIVE]) = 1 Then Return 1
+	Local $l_i_Obj = Story_ObjectiveState($l_i_Umbrella, $g_a_StoryPlan[$a_i_Row][$STORY_PLAN_OBJECTIVE])
+	If $l_i_Obj = 1 Then Return 1
+	; The objective for this quest is still open, so the quest is not finished.
+	If $l_i_Obj = 0 Then Return 0
 	Return -1
+EndFunc
+
+; Where a held quest points. 0 when the quest is not held or the game has not sent its details.
+Func Story_QuestMapTo($a_i_Quest)
+	If Not Story_HasQuest($a_i_Quest) Then Return 0
+	If BitAND(Number(Quest_GetQuestInfo($a_i_Quest, "LogState")), 1) = 0 Then
+		Quest_RequestInfos($a_i_Quest)
+		Local $l_h = TimerInit()
+		While BitAND(Number(Quest_GetQuestInfo($a_i_Quest, "LogState")), 1) = 0 And TimerDiff($l_h) < 8000
+			If Not Story_HasQuest($a_i_Quest) Then Return 0
+			Sleep(250)
+		WEnd
+	EndIf
+	If BitAND(Number(Quest_GetQuestInfo($a_i_Quest, "LogState")), 1) = 0 Then Return 0
+	Return Number(Quest_GetQuestInfo($a_i_Quest, "MapTo"))
+EndFunc
+
+; A Little Help's first meeting. Renk in Riven Earth is done once the quest no longer points there.
+Func Story_RenkState()
+	Local $l_i_End = Story_PlanRow($STORY_PLAN_STEP, $STORY_STEP_LITTLE_HELP)
+	If $l_i_End >= 0 And Story_PlanState($l_i_End) = 1 Then Return 1
+	If Story_HasQuest($QUEST_LITTLE_HELP) Then
+		Local $l_i_To = Story_QuestMapTo($QUEST_LITTLE_HELP)
+		If $l_i_To = $MAP_RIVEN_EARTH Then Return 0
+		If $l_i_To <> 0 Then Return 1
+		Local $l_i_Seek = Story_ObjectiveState($QUEST_LITTLE_HELP, "Riven Earth")
+		If $l_i_Seek = 1 Then Return 1
+		If $l_i_Seek = 0 Then Return 0
+		Return -1
+	EndIf
+	If Story_HasQuest($QUEST_KNOWLEDGEABLE_ASURA) Then
+		Local $l_i_Renk = Story_ObjectiveState($QUEST_KNOWLEDGEABLE_ASURA, "Acquire Renk")
+		If $l_i_Renk = 1 Then Return 1
+		If $l_i_Renk = 0 Then Return 0
+	EndIf
+	If Story_ArcState($QUEST_KNOWLEDGEABLE_ASURA) = 1 Then Return 1
+	Return -1
+EndFunc
+
+; Gadd and Oola still to recruit, so Renk's second meeting cannot start.
+Func Story_KreweMissing()
+	If Story_HasQuest($QUEST_FINDING_GADD) Or Story_HasQuest($QUEST_BLOODSTONE) Then Return True
+	If Story_HasQuest($QUEST_LAB) Or Story_HasQuest($QUEST_GOLEMANCER) Then Return True
+	If Not Story_HasQuest($QUEST_KNOWLEDGEABLE_ASURA) Then Return False
+	If Story_ObjectiveState($QUEST_KNOWLEDGEABLE_ASURA, "Recruit Gadd") = 0 Then Return True
+	If Story_ObjectiveState($QUEST_KNOWLEDGEABLE_ASURA, "Enlist Oola") = 0 Then Return True
+	Return False
 EndFunc
 
 Func Story_HeartState()
@@ -317,6 +367,8 @@ Func Story_StepState($a_i_Step)
 			Return 0
 		Case $STORY_STEP_HUB
 			Return Story_HubState()
+		Case $STORY_STEP_RENK
+			Return Story_RenkState()
 		Case $STORY_STEP_ASURA_REWARD
 			Return Story_ArcState($QUEST_KNOWLEDGEABLE_ASURA)
 		Case $STORY_STEP_VANGUARD_REWARD

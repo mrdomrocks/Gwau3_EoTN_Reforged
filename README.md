@@ -49,13 +49,21 @@ The order follows the [Guild Wars Wiki list of Eye of the North missions and pri
 
 1. **Reach Eye of the North.** I Feel the Earth Move Under Cantha's Feet, What Lies Beneath or Hole of Istan, then Boreal Station, where Against the Destroyers is given.
 2. **Hall of Monuments.** Jora outside Boreal Station, Gwen, then the scrying pool for The First Vision and the three arc quests.
-3. **The three arcs**, in this order:
+3. **The three arcs.** Each step in the list shows the chain it belongs to. A quest on one chain does not finish a quest on another.
 
-| Arc | Quests, in order | Handed in to |
-| --- | --- | --- |
-| The Knowledgeable Asura | Finding Gadd, Finding the Bloodstone, Lab Space, The Elusive Golemancer, A Little Help, G.O.L.E.M. | Mamp, Rata Sum |
-| The Missing Vanguard | Search for the Ebon Vanguard, Against the Charr, The Dawn of Rebellion, Warband of Brothers, What Must Be Done, Assault on the Stronghold | Captain Langmar, Grothmar Wardowns |
-| Northern Allies | Tracking the Nornbear, Curse of the Nornbear, Flames of the Bear Spirit, Blood Washes Blood, Vision of the Raven Spirit, A Gate Too Far | Jalis Ironhammer, Battledepths |
+| Arc | Chain | Quests, in order | Handed in to |
+| --- | --- | --- | --- |
+| The Knowledgeable Asura | Gadd | Finding Gadd, Finding the Bloodstone | |
+| The Knowledgeable Asura | Oola | Lab Space, The Elusive Golemancer | |
+| The Knowledgeable Asura | Renk | A Little Help: Renk in Riven Earth, then A Little Help in Alcazia Tangle once Gadd and Oola are recruited | |
+| The Knowledgeable Asura | | G.O.L.E.M., after all three | Mamp, Rata Sum |
+| The Missing Vanguard | Ebon Vanguard | Search for the Ebon Vanguard, Against the Charr, The Dawn of Rebellion, Warband of Brothers, What Must Be Done, Assault on the Stronghold | Captain Langmar, Grothmar Wardowns |
+| Northern Allies | Jora | Tracking the Nornbear, Curse of the Nornbear | |
+| Northern Allies | Egil | Flames of the Bear Spirit, Blood Washes Blood | |
+| Northern Allies | Olaf | Vision of the Raven Spirit, A Gate Too Far | |
+| Northern Allies | | both Norn chains | Jalis Ironhammer, Battledepths |
+
+The bot finishes Gadd, then Oola, then Renk. A Little Help can already be in the log before that. Its first meeting is done when the quest no longer points at Riven Earth. The second meeting waits until Gadd and Oola are recruited. Egil's chain and Olaf's chain can be done in either order. The bot does Egil's chain and then Olaf's. If Olaf's quest is already in the log, that quest is finished when the bot reaches it, and an earlier open quest is not skipped.
 
 4. **The Final Vision.** The scrying pool again, once all three arcs are handed in.
 5. **Heart of the Shiverpeaks**, then **Destruction's Depths**, both from Jalis in Battledepths. The second opens Central Transfer Chamber.

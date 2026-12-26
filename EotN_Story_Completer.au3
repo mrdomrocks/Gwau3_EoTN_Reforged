@@ -25,9 +25,9 @@ Global $g_i_ProcessID = 0
 Global $g_b_BotCoreInitialized = False
 
 #Region GUI
-$g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 680, 520, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
+$g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 760, 520, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
 GUISetBkColor(0xEAEAEA, $g_h_MainGui)
-GUICtrlCreateTab(8, 8, 664, 504)
+GUICtrlCreateTab(8, 8, 744, 504)
 GUICtrlCreateTabItem("Story")
 
 Global $g_h_NameCombo = GUICtrlCreateCombo("", 24, 40, 200, 25, BitOR($CBS_DROPDOWN, $CBS_AUTOHSCROLL))
@@ -55,13 +55,14 @@ Global $g_h_DummyDefault = GUICtrlCreateButton("", -200, -200, 1, 1)
 GUICtrlSetState($g_h_DummyDefault, BitOR($GUI_HIDE, $GUI_DEFBUTTON))
 
 GUICtrlCreateLabel("Progress:", 316, 80, 56, 20)
-Global $g_h_StepList = GUICtrlCreateListView("Step", 384, 40, 270, 460, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOCOLUMNHEADER, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
+Global $g_h_StepList = GUICtrlCreateListView("Chain|Step", 384, 40, 350, 460, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
 _GUICtrlListView_SetExtendedListViewStyle($g_h_StepList, $LVS_EX_FULLROWSELECT)
-_GUICtrlListView_SetColumnWidth($g_h_StepList, 0, 246)
+_GUICtrlListView_SetColumnWidth($g_h_StepList, 0, 100)
+_GUICtrlListView_SetColumnWidth($g_h_StepList, 1, 228)
 Global $g_ah_StepItem[$STORY_STEP_COUNT]
 Local $i
 For $i = 0 To $STORY_STEP_COUNT - 1
-	$g_ah_StepItem[$i] = GUICtrlCreateListViewItem($g_as_StepNames[$i], $g_h_StepList)
+	$g_ah_StepItem[$i] = GUICtrlCreateListViewItem($g_as_StepChain[$i] & "|" & $g_as_StepNames[$i], $g_h_StepList)
 	GUICtrlSetOnEvent($g_ah_StepItem[$i], "Story_OnPickStep")
 	$g_ab_StepDone[$i] = False
 Next
@@ -237,7 +238,8 @@ Func Story_RefreshList()
 		Local $l_s = $g_as_StepNames[$i]
 		If $g_ab_StepDone[$i] Then $l_s = "[done] " & $l_s
 		If $i = $g_i_Step Then $l_s = "> " & $l_s
-		_GUICtrlListView_SetItemText($g_h_StepList, $i, $l_s)
+		_GUICtrlListView_SetItemText($g_h_StepList, $i, $g_as_StepChain[$i], 0)
+		_GUICtrlListView_SetItemText($g_h_StepList, $i, $l_s, 1)
 	Next
 EndFunc
 

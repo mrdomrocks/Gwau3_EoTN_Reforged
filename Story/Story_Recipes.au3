@@ -3,8 +3,9 @@
 ; Recorded Eye of the North steps from Py4GW Reforged modular JSON.
 ; Each step is a pipe-separated command consumed by Story_RunRecipe.
 
-Func Story_Recipe_a_little_help()
-	Local $l_as[25] = [ _
+; A Little Help, first meeting: Plaxx in Vlox's Falls, then Renk by the falls in Riven Earth.
+Func Story_Recipe_a_little_help_renk()
+	Local $l_as[13] = [ _
 		"travel|624", _
 		"move|16569|15999|1", _
 		"dialog|Plaxx|0x833401", _
@@ -17,7 +18,18 @@ Func Story_Recipe_a_little_help()
 		"move|-10529|-11988|1", _
 		"move|-3596|-10821|1", _
 		"move|17413|-9350|1", _
-		"dialog|Renk|0x833404", _
+		"dialog|Renk|0x833404" _
+		]
+	Return $l_as
+EndFunc
+
+; A Little Help, after Gadd and Oola: from Rata Sum through Riven Earth to Renk in Alcazia Tangle, then Mamp.
+Func Story_Recipe_a_little_help()
+	Local $l_as[16] = [ _
+		"travel|640", _
+		"party", _
+		"move|18915|16758|1", _
+		"exit|20051|16797|501", _
 		"move|-5210|-11643|1", _
 		"move|-7698|-12251|1", _
 		"move|-8439|-13153|1", _
@@ -1254,6 +1266,8 @@ Func Story_RecipeSteps($a_s_Key)
 	Switch $a_s_Key
 		Case "a_little_help"
 			Return Story_Recipe_a_little_help()
+		Case "a_little_help_renk"
+			Return Story_Recipe_a_little_help_renk()
 		Case "against_the_destroyers_start"
 			Return Story_Recipe_against_the_destroyers_start()
 		Case "finding_gadd"

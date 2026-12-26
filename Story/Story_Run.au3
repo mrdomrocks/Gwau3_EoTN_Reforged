@@ -611,9 +611,75 @@ Func Story_StepDestroyersReward()
 	Return False
 EndFunc
 
+; First meeting with Renk, in Riven Earth. The quest stays in the log for the meeting in Alcazia Tangle.
+; True when a step before this one, in the same arc, is still open.
+Func Story_EarlierArcOpen($a_i_Step)
+	Local $l_i_Row = Story_PlanRow($STORY_PLAN_STEP, $a_i_Step)
+	Local $l_i_Umbrella = 0
+	If $a_i_Step = $STORY_STEP_RENK Then $l_i_Umbrella = $QUEST_KNOWLEDGEABLE_ASURA
+	If $l_i_Row >= 0 Then $l_i_Umbrella = $g_a_StoryPlan[$l_i_Row][$STORY_PLAN_UMBRELLA]
+	If $l_i_Umbrella = 0 Then Return False
+	Local $i
+	For $i = 0 To $a_i_Step - 1
+		Local $l_i_Earlier = Story_PlanRow($STORY_PLAN_STEP, $i)
+		Local $l_b_Same = ($i = $STORY_STEP_RENK And $l_i_Umbrella = $QUEST_KNOWLEDGEABLE_ASURA)
+		If $l_i_Earlier >= 0 And $g_a_StoryPlan[$l_i_Earlier][$STORY_PLAN_UMBRELLA] = $l_i_Umbrella Then $l_b_Same = True
+		If Not $l_b_Same Then ContinueLoop
+		If Story_StepState($i) = 0 Then Return True
+	Next
+	Return False
+EndFunc
+
+Func Story_StepRenk()
+	If Story_RenkState() = 1 Then Return True
+	If Not Story_EnsureUnlocked($MAP_VLOX) Or Not Story_EnsureUnlocked($MAP_RATA) Then Return False
+	If Not Story_HasQuest($QUEST_LITTLE_HELP) Then
+		If Not Story_EnsureOutpost($MAP_VLOX) Then Return False
+		Story_MoveTo(16569, 15999, False)
+		Story_DialogName("Plaxx", "0x833401")
+		If Not Story_WaitHasQuest($QUEST_LITTLE_HELP, 5000) Then
+			$g_s_StoryBlocked = "Plaxx did not give A Little Help."
+			Return False
+		EndIf
+	EndIf
+	If Story_RenkState() = 1 Then Return True
+	If Not Story_RunRecipe("a_little_help_renk", 0, $QUEST_LITTLE_HELP) Then Return False
+	Sleep(1500)
+	If Story_RenkState() = 1 Then Return True
+	$g_s_StoryBlocked = "Renk was not met in Riven Earth."
+	Return False
+EndFunc
+
+; Second meeting, only once Gadd and Oola are recruited, then Mamp.
+Func Story_StepLittleHelp()
+	If Story_QuestSettled($QUEST_LITTLE_HELP) Then Return True
+	If Story_KreweMissing() Then
+		Out("[Quest] A Little Help waits until Gadd and Oola are recruited. Going back to that chain.")
+		$g_b_NeedResume = True
+		Return False
+	EndIf
+	If Story_RenkState() <> 1 Then
+		If Not Story_StepRenk() Then Return False
+	EndIf
+	If Not Story_EnsureOutpost($MAP_RATA) Then Return False
+	If Story_QuestReady($QUEST_LITTLE_HELP) Then
+		Story_MoveTo(16093, 15293, False)
+		If Story_FinishQuest($QUEST_LITTLE_HELP, "Mamp") Then Return Story_TakeNext($QUEST_GOLEM, "Mamp")
+	EndIf
+	If Not Story_HasQuest($QUEST_LITTLE_HELP) Then
+		$g_s_StoryBlocked = "A Little Help is not in the quest log."
+		Return False
+	EndIf
+	If Not Story_RunRecipe("a_little_help", 0, 0) And Not Story_QuestReady($QUEST_LITTLE_HELP) Then Return False
+	If Story_HasQuest($QUEST_LITTLE_HELP) And Not Story_FinishQuest($QUEST_LITTLE_HELP, "Mamp") Then Return False
+	Sleep(2000)
+	If Story_HasQuest($QUEST_LITTLE_HELP) Then Return False
+	Return Story_TakeNext($QUEST_GOLEM, "Mamp")
+EndFunc
+
 Func Story_ExecuteStep($a_i_Step)
 	$g_s_CurrentHeader = $g_as_StepNames[$a_i_Step]
-	Out("=== " & $g_s_CurrentHeader & " ===")
+	Out("=== " & $g_as_StepChain[$a_i_Step] & ": " & $g_s_CurrentHeader & " ===")
 	$g_s_StoryBlocked = ""
 	; Nobody gives a finished quest again, so look before walking to its giver. A picked row is run as asked.
 	Local $l_i_Row = Story_PlanRow($STORY_PLAN_STEP, $a_i_Step)
@@ -657,12 +723,10 @@ Func Story_ExecuteStep($a_i_Step)
 			Else
 				$l_b_Ok = Story_RunMission("the_elusive_golemancer", $QUEST_GOLEMANCER, $MAP_RATA)
 			EndIf
+		Case $STORY_STEP_RENK
+			$l_b_Ok = Story_StepRenk()
 		Case $STORY_STEP_LITTLE_HELP
-			If Not Story_EnsureUnlocked($MAP_VLOX) Or Not Story_EnsureUnlocked($MAP_RATA) Then
-				$l_b_Ok = False
-			Else
-				$l_b_Ok = Story_RunQuestRecipe("a_little_help", $QUEST_LITTLE_HELP, "Mamp", $QUEST_GOLEM, $MAP_RATA, 16093, 15293)
-			EndIf
+			$l_b_Ok = Story_StepLittleHelp()
 		Case $STORY_STEP_GOLEM
 			If Not Story_EnsureOutpost($MAP_RATA) Then
 				$l_b_Ok = False
@@ -782,7 +846,8 @@ Func Story_ExecuteStep($a_i_Step)
 		$g_ai_StepFails[$a_i_Step] = 0
 		$g_i_Step = $a_i_Step + 1
 		; The pool can move the story on past several steps at once.
-		If $a_i_Step = $STORY_STEP_HUB Then $g_b_NeedResume = True
+		; A chain finished out of order leaves an earlier quest of the same arc still open.
+		If $a_i_Step = $STORY_STEP_HUB Or Story_EarlierArcOpen($a_i_Step) Then $g_b_NeedResume = True
 		Story_SaveProgress()
 		Return True
 	EndIf

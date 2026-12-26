@@ -8,30 +8,31 @@ Global Const $STORY_STEP_FINDING_GADD = 2
 Global Const $STORY_STEP_BLOODSTONE = 3
 Global Const $STORY_STEP_LAB = 4
 Global Const $STORY_STEP_GOLEMANCER = 5
-Global Const $STORY_STEP_LITTLE_HELP = 6
-Global Const $STORY_STEP_GOLEM = 7
-Global Const $STORY_STEP_ASURA_REWARD = 8
-Global Const $STORY_STEP_SEARCH = 9
-Global Const $STORY_STEP_CHARR = 10
-Global Const $STORY_STEP_DAWN = 11
-Global Const $STORY_STEP_WARBAND = 12
-Global Const $STORY_STEP_MUST_BE_DONE = 13
-Global Const $STORY_STEP_ASSAULT = 14
-Global Const $STORY_STEP_VANGUARD_REWARD = 15
-Global Const $STORY_STEP_TRACKING = 16
-Global Const $STORY_STEP_CURSE = 17
-Global Const $STORY_STEP_FLAMES = 18
-Global Const $STORY_STEP_BLOOD = 19
-Global Const $STORY_STEP_VISION = 20
-Global Const $STORY_STEP_GATE = 21
-Global Const $STORY_STEP_ALLIES_REWARD = 22
-Global Const $STORY_STEP_FINAL_VISION = 23
-Global Const $STORY_STEP_HEART = 24
-Global Const $STORY_STEP_DEPTHS = 25
-Global Const $STORY_STEP_HEROES = 26
-Global Const $STORY_STEP_DESTROYERS_REWARD = 27
-Global Const $STORY_STEP_DONE = 28
-Global Const $STORY_STEP_COUNT = 29
+Global Const $STORY_STEP_RENK = 6
+Global Const $STORY_STEP_LITTLE_HELP = 7
+Global Const $STORY_STEP_GOLEM = 8
+Global Const $STORY_STEP_ASURA_REWARD = 9
+Global Const $STORY_STEP_SEARCH = 10
+Global Const $STORY_STEP_CHARR = 11
+Global Const $STORY_STEP_DAWN = 12
+Global Const $STORY_STEP_WARBAND = 13
+Global Const $STORY_STEP_MUST_BE_DONE = 14
+Global Const $STORY_STEP_ASSAULT = 15
+Global Const $STORY_STEP_VANGUARD_REWARD = 16
+Global Const $STORY_STEP_TRACKING = 17
+Global Const $STORY_STEP_CURSE = 18
+Global Const $STORY_STEP_FLAMES = 19
+Global Const $STORY_STEP_BLOOD = 20
+Global Const $STORY_STEP_VISION = 21
+Global Const $STORY_STEP_GATE = 22
+Global Const $STORY_STEP_ALLIES_REWARD = 23
+Global Const $STORY_STEP_FINAL_VISION = 24
+Global Const $STORY_STEP_HEART = 25
+Global Const $STORY_STEP_DEPTHS = 26
+Global Const $STORY_STEP_HEROES = 27
+Global Const $STORY_STEP_DESTROYERS_REWARD = 28
+Global Const $STORY_STEP_DONE = 29
+Global Const $STORY_STEP_COUNT = 30
 
 Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"Reach Eye of the North", _
@@ -40,6 +41,7 @@ Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"Finding the Bloodstone", _
 		"Lab Space", _
 		"The Elusive Golemancer", _
+		"A Little Help: Renk", _
 		"A Little Help", _
 		"G.O.L.E.M.", _
 		"The Knowledgeable Asura", _
@@ -64,6 +66,39 @@ Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"Against the Destroyers", _
 		"Done" _
 		]
+; The chain each step belongs to, shown beside it. Progress files still store the step name.
+Global $g_as_StepChain[$STORY_STEP_COUNT] = [ _
+		"Story", _
+		"Story", _
+		"Asura, Gadd", _
+		"Asura, Gadd", _
+		"Asura, Oola", _
+		"Asura, Oola", _
+		"Asura, Renk", _
+		"Asura, Renk", _
+		"Asura", _
+		"Asura", _
+		"Ebon Vanguard", _
+		"Ebon Vanguard", _
+		"Ebon Vanguard", _
+		"Ebon Vanguard", _
+		"Ebon Vanguard", _
+		"Ebon Vanguard", _
+		"Ebon Vanguard", _
+		"Norn, Jora", _
+		"Norn, Jora", _
+		"Norn, Egil", _
+		"Norn, Egil", _
+		"Norn, Olaf", _
+		"Norn, Olaf", _
+		"Norn", _
+		"Story", _
+		"Story", _
+		"Story", _
+		"Story", _
+		"Story", _
+		"Story" _
+		]
 Global $g_ab_StepDone[$STORY_STEP_COUNT]
 
 Global Const $MAP_LIONS_ARCH = 55
@@ -76,6 +111,7 @@ Global Const $MAP_KAMADAN_WINTERSDAY = 819
 Global Const $MAP_PLAINS_OF_JARIN = 430
 Global Const $MAP_ICE_CLIFF = 499
 Global Const $MAP_RIVEN_EARTH = 501
+Global Const $MAP_ALCAZIA_TANGLE = 572
 Global Const $MAP_VARAJAR = 513
 Global Const $MAP_NORRHART = 548
 Global Const $MAP_JAGA = 546
@@ -171,9 +207,14 @@ Global Const $DIALOG_HEROES_REWARD = 0x836507
 Global Const $DIALOG_YES = 0x84
 Global Const $DIALOG_ENTER = 0x86
 
-; The eighteen arc quests in wiki order:
-; step, quest, umbrella quest, earlier quests in the chain, later quests in the chain, umbrella objective it ends with.
-; Asura recruits (Gadd, Oola, Renk) are separate chains that G.O.L.E.M. needs. Egil and Olaf are separate chains after Curse.
+; The eighteen arc quests, each on its own chain:
+; step, quest, umbrella quest, earlier quests in the same chain, later quests in the same chain, umbrella objective it ends with.
+; The Knowledgeable Asura is three chains. Gadd is Finding Gadd then Finding the Bloodstone. Oola is Lab Space then The Elusive Golemancer.
+; Renk is A Little Help: meet him in Riven Earth, then again in Alcazia Tangle once Gadd and Oola are recruited. G.O.L.E.M. needs all three.
+; A quest on one of those chains does not finish a quest on another.
+; The Missing Vanguard is one chain, in this order.
+; Northern Allies is Jora's chain, then two chains that do not depend on each other: Egil, and Olaf.
+; A Little Help's first meeting is its own step, so it is not in this table.
 Global Const $STORY_PLAN_STEP = 0
 Global Const $STORY_PLAN_QUEST = 1
 Global Const $STORY_PLAN_UMBRELLA = 2
@@ -185,7 +226,7 @@ Global Const $g_a_StoryPlan[18][6] = [ _
 		[$STORY_STEP_BLOODSTONE, 818, 915, "819", "815", "Recruit Gadd"], _
 		[$STORY_STEP_LAB, 812, 915, "", "807,815", "Enlist Oola"], _
 		[$STORY_STEP_GOLEMANCER, 807, 915, "812", "815", "Enlist Oola"], _
-		[$STORY_STEP_LITTLE_HELP, 820, 915, "", "815", "Acquire Renk"], _
+		[$STORY_STEP_LITTLE_HELP, 820, 915, "818,807", "815", "Acquire Renk"], _
 		[$STORY_STEP_GOLEM, 815, 915, "820", "", "golem foundry"], _
 		[$STORY_STEP_SEARCH, 792, 793, "", "790,908,791,909,906", "clues about the Vanguard"], _
 		[$STORY_STEP_CHARR, 790, 793, "792", "908,791,909,906", "clues about the Vanguard"], _
