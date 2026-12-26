@@ -39,7 +39,7 @@ The order follows the [Guild Wars Wiki list of Eye of the North missions and pri
 
 | Arc | Quests, in order | Handed in to |
 | --- | --- | --- |
-| The Knowledgeable Asura | Finding Gadd, Finding the Bloodstone, Lab Space, The Elusive Golemancer, A Little Help, G.O.L.E.M. | Vekk, Hall of Monuments |
+| The Knowledgeable Asura | Finding Gadd, Finding the Bloodstone, Lab Space, The Elusive Golemancer, A Little Help, G.O.L.E.M. | Mamp, Rata Sum |
 | The Missing Vanguard | Search for the Ebon Vanguard, Against the Charr, The Dawn of Rebellion, Warband of Brothers, What Must Be Done, Assault on the Stronghold | Captain Langmar, Grothmar Wardowns |
 | Northern Allies | Tracking the Nornbear, Curse of the Nornbear, Flames of the Bear Spirit, Blood Washes Blood, Vision of the Raven Spirit, A Gate Too Far | Jalis Ironhammer, Battledepths |
 
