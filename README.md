@@ -65,7 +65,7 @@ Mission travel goes through Embark Beach before entering an outpost, which is ho
 
 This is a normal-mode primary-story completer. It does not run hard mode, dungeons other than Heart of the Shiverpeaks, or secondary quests such as The Big Unfriendly Jotun and Artificer Mullenix's quests.
 
-The character should already be able to leave the starter island and reach Kaineng Center, Lion's Arch, or Kamadan. A Factions character that has finished the Factions Character Leveler through the Eye of the North pool can start from the Hall of Monuments or Gunnar's Hold.
+The character should already be able to leave the starter island and reach Kaineng Center, Lion's Arch, or Kamadan. A Factions character that has finished the Factions Character Leveler through the Eye of the North pool can start from the Hall of Monuments row.
 
 Mission fights depend on the character's own skill bar and the hero bars already on the heroes. The bot loads the Factions leveler bars for Gwen, Vekk, Ogden, Mox, and Olias when those heroes join. A `Teams.ini` beside the script is used only when a mission team has been saved there; otherwise the story party is kept.
 
