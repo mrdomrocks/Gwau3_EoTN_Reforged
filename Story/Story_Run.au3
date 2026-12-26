@@ -138,10 +138,25 @@ Func Story_OutpostOpen($a_i_Map)
 	Return Story_MapUnlocked($a_i_Map)
 EndFunc
 
+; Names each story outpost and whether this character has it unlocked.
+Func Story_LogOutpostChecks()
+	If Not $g_b_BotCoreInitialized Then Return
+	Local $i
+	For $i = 0 To UBound($g_a_StoryOutposts) - 1
+		Local $l_i_Map = $g_a_StoryOutposts[$i][0]
+		Local $l_s_State = "locked"
+		If Story_OutpostOpen($l_i_Map) Then $l_s_State = "unlocked"
+		Out("[Outpost] " & $g_a_StoryOutposts[$i][3] & " (map " & $l_i_Map & ") is " & $l_s_State & ".")
+	Next
+	Local $l_s_Eotn = "locked"
+	If Story_OutpostOpen($MAP_EOTN) Then $l_s_Eotn = "unlocked"
+	Out("[Outpost] Eye of the North (map " & Story_ResolveMap($MAP_EOTN) & ") is " & $l_s_Eotn & ".")
+EndFunc
+
 ; Opens an outpost by walking there, after opening the ones before it on the way.
 Func Story_EnsureUnlocked($a_i_Map)
 	Story_WaitReady(15000)
-	If Story_OutpostOpen($a_i_Map) Then Return True
+	If Story_LogOutpostCheck($a_i_Map) Then Return True
 	Local $l_i_Row = -1
 	Local $i
 	For $i = 0 To UBound($g_a_StoryOutposts) - 1

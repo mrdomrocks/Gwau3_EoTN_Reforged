@@ -504,17 +504,22 @@ Func Story_ArrivedTravel($a_i_Map)
 	Return True
 EndFunc
 
+; Logs whether this character has the outpost open. Travel uses the same check.
+Func Story_LogOutpostCheck($a_i_Map)
+	$a_i_Map = Story_ResolveMap($a_i_Map)
+	If Story_MapMatches(Map_GetMapID(), $a_i_Map) Or Story_MapUnlocked($a_i_Map) Then
+		Out("[Move] Map " & $a_i_Map & " is unlocked.")
+		Return True
+	EndIf
+	Out("[Move] Map " & $a_i_Map & " is locked.")
+	Return False
+EndFunc
+
 Func Story_Travel($a_i_Map, $a_s_What = "")
 	$a_i_Map = Story_ResolveMap($a_i_Map)
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
-	; Travel from Tarnished Haven to Rata Sum has stayed in map 641. Walk that route now.
-	If $a_i_Map = $MAP_RATA And Story_ArrivedTravel($MAP_TARNISHED) And Not $g_b_StoryOutpostWalk Then
-		Out("[Move] Walking from Tarnished Haven to Rata Sum.")
-		Return Story_WalkToStoryOutpost($MAP_RATA)
-	EndIf
-	If Not Story_MapUnlocked($a_i_Map) And Not Story_MapMatches(Map_GetMapID(), $a_i_Map) Then
-		Out("[Move] Map " & $a_i_Map & " is not unlocked yet")
-		; The unlock bit can stay clear after the outpost is open. A story outpost is still walked.
+	; An unlocked outpost is travelled to. The walk is for an outpost that is still locked.
+	If Not Story_LogOutpostCheck($a_i_Map) Then
 		If Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
 		Return False
 	EndIf

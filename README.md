@@ -42,7 +42,7 @@ On Attach or Start the bot reads the quest log the same way the Zaishen runner d
 
 Click a row while the bot is stopped to start from that row. When a step keeps failing, the bot pauses and says which NPC or quest it was stuck on.
 
-Pathfinder is loaded from `GWPathfinder.dll` and the maps already in the API plugin folder. Story walks send a move to each recorded waypoint and log the position a few seconds later. The Pathfinder path search is left unused on these walks, because that call stopped the run on Tarnished Haven before any move was sent. The bot does not download or replace the map archive. If map travel stays in the current outpost, the bot walks the recorded route to the next story outpost. From Tarnished Haven, Lab Space walks to Rata Sum through Alcazia Tangle and Riven Earth. From Vlox's Falls that walk goes through Arbor Bay, Alcazia Tangle, and Magus Stones. Party travel can take about 10 seconds to start. Pause stops that walk; Resume runs the step again.
+Pathfinder is loaded from `GWPathfinder.dll` and the maps already in the API plugin folder. Story walks send a move to each recorded waypoint and log the position a few seconds later. The Pathfinder path search is left unused on these walks, because that call stopped the run on Tarnished Haven before any move was sent. The bot does not download or replace the map archive. If an unlocked outpost does not take the map travel, the bot walks the recorded route to that outpost. From Tarnished Haven, a locked Rata Sum is walked through Alcazia Tangle and Riven Earth. From Vlox's Falls that walk goes through Arbor Bay, Alcazia Tangle, and Magus Stones. Party travel can take about 10 seconds to start. Pause stops that walk; Resume runs the step again.
 
 ## The steps
 
@@ -62,7 +62,7 @@ The bot finishes Gadd, then Oola, then Renk. A Little Help can already be in the
 
 ### Outposts
 
-Outposts have no rows of their own. A quest that needs a locked outpost walks there first, opening the ones before it on the way. Open outposts are travelled to directly.
+Outposts have no rows of their own. After Attach, the log names each story outpost and whether this character has it unlocked. A quest that needs a locked outpost walks there first, opening the ones before it on the way. An unlocked outpost is travelled to directly. The walk starts only when that outpost is still locked, or when travel to an unlocked outpost does not leave.
 
 - Eye of the North, Gunnar's Hold, Umbral Grotto, Vlox's Falls
 - Vlox's Falls, Gadd's Encampment

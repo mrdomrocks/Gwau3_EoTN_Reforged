@@ -212,6 +212,7 @@ Func Story_Attach()
 	$g_i_ProcessID = $l_i_Pid
 	TeamGui_SetChar($g_s_CharName)
 	Story_RefreshQuestLog(True)
+	Story_LogOutpostChecks()
 	Return True
 EndFunc
 
