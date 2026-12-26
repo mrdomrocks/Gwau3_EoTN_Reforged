@@ -462,7 +462,8 @@ EndFunc
 
 Func Story_Recipe_what_must_be_done()
 	; Dalada Uplands uses the recorded roads between Doomlore, the Seer, the scouts, Gron and the saurus.
-	Local $l_as[52] = [ _
+	; After Gron the road south is walked in short hops. The straight line stalls on the ridge above the saurus.
+	Local $l_as[73] = [ _
 		"travel|648", _
 		"party", _
 		"move|-14462|17060|1", _
@@ -503,8 +504,29 @@ Func Story_Recipe_what_must_be_done()
 		"move|-11668|112|1", _
 		"move|-9201|-662|1", _
 		"dialog|Gron Fierceclaw|0x838D04", _
+		"move|-8726|-1309|1", _
+		"move|-8616|-1692|1", _
+		"move|-8626|-2117|1", _
+		"move|-8657|-2713|1", _
+		"move|-8576|-2896|1", _
+		"move|-8626|-3676|1", _
+		"move|-8607|-3816|1", _
+		"move|-8576|-4513|1", _
+		"move|-8726|-5292|1", _
+		"move|-8676|-5379|1", _
 		"move|-8685|-5363|1", _
+		"move|-8226|-4773|1", _
+		"move|-7676|-4167|1", _
+		"move|-7026|-3734|1", _
+		"move|-6776|-3647|1", _
 		"move|-6757|-3638|1", _
+		"move|-6626|-4426|1", _
+		"move|-6576|-5206|1", _
+		"move|-6626|-5985|1", _
+		"move|-6731|-6187|1", _
+		"move|-6576|-6765|1", _
+		"move|-6626|-7544|1", _
+		"move|-6576|-7746|1", _
 		"move|-6579|-7723|1", _
 		"kill|Armored Saurus", _
 		"travel|648", _
