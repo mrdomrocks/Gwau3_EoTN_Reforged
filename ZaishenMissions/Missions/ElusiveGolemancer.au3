@@ -34,7 +34,7 @@ Global $g_b_MsnEgmLab = False ; Lab Space to do this go
 Global Const $MSN_EGM_AGGRO = 800 ; golems everywhere: only those this near are fought
 Global Const $MSN_EGM_WIPES = 3 ; wipes (raised at a shrine, on from there) before a go is given up
 Global Const $MSN_EGM_KREWE = 6826, $MSN_EGM_KREWE_X = 14778, $MSN_EGM_KREWE_Y = 13178
-Global Const $MSN_EGM_BLESSING = 2548 ; the Krewe's offered skill, checked as an effect (unconfirmed id)
+Global Const $MSN_EGM_BLESSING = 2481 ; Asuran Bodyguard
 Global Const $MSN_EGM_BLIMM = 6776, $MSN_EGM_BLIMM_X = -17451, $MSN_EGM_BLIMM_Y = 14953
 Global Const $MSN_EGM_WORKER = 6880
 Global Const $MSN_EGM_INDESTRUCTIBLE = 6878
@@ -78,8 +78,8 @@ Global Const $MSN_EGM_MARK_PLATES_X = 4532, $MSN_EGM_MARK_PLATES_Y = -17099
 Global $g_a_MsnEgmBehav[8] = [-1, -1, -1, -1, -1, -1, -1, -1] ; heroes' behaviour before the fire room
 Global $g_i_MsnEgmWorker = 0 ; level 1's worker, for the fight tick
 
-; Rata Sum's exit, then the game's portal 800 on (a single point gave no heading to push through on)
-Global Const $g_a_MsnEgmToMagus[2][2] = [[16470, 14632], [16407, 13834]]
+; Rata Sum's south exit. 16407, 13739 is the portal Lab Space already walked through.
+Global Const $g_a_MsnEgmToMagus[2][2] = [[16532, 14408], [16407, 13739]]
 Global Const $g_a_MsnEgmToBlimm[77][2] = [ _
     [14806, 13118], [14692, 12616], [14250, 12357], [13862, 12013], [13485, 11647], [13121, 11292], [12849, 10824], _
     [12585, 10392], [12194, 10026], [11747, 9801], [11474, 9378], [10972, 9275], [10455, 9336], [9993, 9129], _
@@ -171,7 +171,8 @@ Func Msn_RunElusiveGolemancer()
                 Msn_EgmLabTalk($MSN_EGM_LAB_RATA_X, $MSN_EGM_LAB_RATA_Y, "Blimm in Rata Sum")
             EndIf
         EndIf
-        Msn_Log("The Elusive Golemancer (go " & $l_i_Attempt & " of " & Msn_Attempts($MSN_EGM_ATTEMPTS) & "): out to Magus Stones.")
+        Msn_Log("The Elusive Golemancer (go " & $l_i_Attempt & " of " & Msn_Attempts($MSN_EGM_ATTEMPTS) & "): out to Magus Stones from " & _
+                Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ".")
         Sleep(3000)
         If Msn_AtcWalkInto($g_a_MsnEgmToMagus, $MSN_EGM_MAGUS) Then
             If Msn_EgmFromHere() Then Return True
@@ -336,14 +337,18 @@ EndFunc
 ; ---- Magus Stones ----
 
 Func Msn_EgmMagus()
-    ; The blessing only from the start (not walked back to after a wipe)
-    If Agent_GetDistanceToXY($MSN_EGM_KREWE_X, $MSN_EGM_KREWE_Y) < 3000 Then Msn_EgmBlessing()
+    ; The blessing only from the start (not walked back to after a wipe). Wait until the position is the Magus Stones one:
+    ; a 0, 0 read is thousands from the Krewe, and the blessing was skipped.
+    Local $l_b_Here = Msn_EgmPositionReady()
+    If $l_b_Here And Agent_GetDistanceToXY($MSN_EGM_KREWE_X, $MSN_EGM_KREWE_Y) < 3000 Then Msn_EgmBlessing()
     $g_h_MsnEgmHeld = 0
     ; Lab Space: Blimm by the start first (he then makes his own way to the bridge). From the start only, as the
     ; blessing: he stands ~4600 from the Krewe, so a range from his own spot missed him.
-    If $g_b_MsnEgmLab And Agent_GetDistanceToXY($MSN_EGM_KREWE_X, $MSN_EGM_KREWE_Y) < 3000 Then _
+    If $g_b_MsnEgmLab And $l_b_Here And Agent_GetDistanceToXY($MSN_EGM_KREWE_X, $MSN_EGM_KREWE_Y) < 3000 Then _
             Msn_EgmLabTalk($MSN_EGM_LAB_START_X, $MSN_EGM_LAB_START_Y, "Blimm by Magus Stones' start")
-    If Not Msn_MissionWalk($g_a_MsnEgmToBlimm, Msn_NearestPoint($g_a_MsnEgmToBlimm, 0, UBound($g_a_MsnEgmToBlimm) - 1), _
+    Local $l_i_From = 0
+    If $l_b_Here Then $l_i_From = Msn_NearestPoint($g_a_MsnEgmToBlimm, 0, UBound($g_a_MsnEgmToBlimm) - 1)
+    If Not Msn_MissionWalk($g_a_MsnEgmToBlimm, $l_i_From, _
             UBound($g_a_MsnEgmToBlimm) - 1, "To Blimm", $MSN_EGM_AGGRO, "Msn_EgmHoldForPack") Then Return False
     If $g_b_MsnEgmLab Then
         If Not Msn_EgmLabFinish() Then Return False
@@ -436,11 +441,29 @@ Func Msn_EgmNearestFoe($a_f_Range)
     Return $l_i_Best
 EndFunc
 
-; Experiment Krewe Member's blessing (0x84), both modes. Optional.
+; True once Magus Stones has loaded and the character position is no longer the 0, 0 read from the load.
+Func Msn_EgmPositionReady()
+    Local $l_h_Wait = TimerInit()
+    While TimerDiff($l_h_Wait) < 15000
+        If Msn_ShouldStop() Then Return False
+        If Map_GetMapID() = $MSN_EGM_MAGUS And Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 Then
+            Local $l_f_X = Agent_GetAgentInfo(-2, "X"), $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+            If Abs($l_f_X) >= 50 Or Abs($l_f_Y) >= 50 Then
+                Msn_Log("Magus Stones at " & Round($l_f_X) & ", " & Round($l_f_Y) & ".")
+                Return True
+            EndIf
+        EndIf
+        Sleep(250)
+    WEnd
+    Msn_Log("Magus Stones position still reads " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ".")
+    Return False
+EndFunc
+
+; Experiment Krewe Member's Asuran Bodyguard (0x84), both modes. Optional.
 Func Msn_EgmBlessing()
     For $l_i_Try = 1 To 2
         If Agent_GetAgentEffectInfo(-2, $MSN_EGM_BLESSING) <> 0 Then
-            Msn_Log("The Experiment Krewe blessing is on.")
+            Msn_Log("Asuran Bodyguard is on.")
             Return
         EndIf
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return
@@ -450,7 +473,11 @@ Func Msn_EgmBlessing()
             Sleep(1500)
         EndIf
     Next
-    If Agent_GetAgentEffectInfo(-2, $MSN_EGM_BLESSING) = 0 Then Msn_Log("Experiment Krewe blessing asked for (its effect isn't confirmed) — on.")
+    If Agent_GetAgentEffectInfo(-2, $MSN_EGM_BLESSING) <> 0 Then
+        Msn_Log("Asuran Bodyguard is on.")
+    Else
+        Msn_Log("Didn't get the Asuran Bodyguard blessing — going on without it.")
+    EndIf
 EndFunc
 
 ; ---- Lab Space ----

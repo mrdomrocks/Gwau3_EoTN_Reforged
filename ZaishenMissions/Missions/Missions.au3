@@ -185,6 +185,9 @@ EndFunc
 
 ; The point of $a_a_Path between $a_i_From and $a_i_To that's nearest us
 Func Msn_NearestPoint(Const ByRef $a_a_Path, $a_i_From, $a_i_To)
+    ; Right after a map load the position can still read 0, 0. The nearest point to that is not where we are.
+    Local $l_f_MyX = Agent_GetAgentInfo(-2, "X"), $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+    If Abs($l_f_MyX) < 50 And Abs($l_f_MyY) < 50 Then Return $a_i_From
     Local $l_i_Step = $a_i_To >= $a_i_From ? 1 : -1, $l_i_Best = $a_i_From, $l_f_Best = -1
     For $l_i_Idx = $a_i_From To $a_i_To Step $l_i_Step
         Local $l_f_Dist = Agent_GetDistanceToXY($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1])

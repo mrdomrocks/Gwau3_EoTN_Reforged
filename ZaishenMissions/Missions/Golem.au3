@@ -44,8 +44,8 @@ Global Const $MSN_GL_DESTROYERS_MS = 3 * 60000
 Global Const $MSN_GL_RIVEN = 501 ; Riven Earth: A Little Help's first part, Renk by the falls
 Global Const $MSN_GL_SKY_KREWE = 6806, $MSN_GL_SKY_KREWE_X = -24272, $MSN_GL_SKY_KREWE_Y = -5719
 Global Const $MSN_GL_RENK_FALLS_X = 17611, $MSN_GL_RENK_FALLS_Y = -9341
-; Rata Sum to Magus Stones
-Global Const $g_a_MsnGlToMagus[2][2] = [[16470, 14632], [16407, 13834]]
+; Rata Sum to Magus Stones. 16407, 13739 is the portal Lab Space already walked through.
+Global Const $g_a_MsnGlToMagus[2][2] = [[16532, 14408], [16407, 13739]]
 ; Magus Stones, the start to the Alcazia Tangle exit (recorded), then into the portal
 Global Const $g_a_MsnGlMagus[37][2] = [ _
         [15277, 12785], [15674, 12478], [16073, 12174], [16486, 11890], [16782, 11453], [16875, 10933], [16954, 10434], [17033, 9936], _
@@ -558,9 +558,12 @@ EndFunc
 ; From wherever we are (Magus Stones or Alcazia Tangle) to Renk talked to. True once the quest's done bit is set.
 Func Msn_GlHelpSteps()
     If Map_GetMapID() = $MSN_GL_MAGUS Then
-        If Agent_GetDistanceToXY($MSN_GL_EXP_KREWE_X, $MSN_GL_EXP_KREWE_Y) < 3000 Then Msn_EgmBlessing() ; Experiment Krewe
+        Local $l_b_Here = Msn_EgmPositionReady()
+        If $l_b_Here And Agent_GetDistanceToXY($MSN_GL_EXP_KREWE_X, $MSN_GL_EXP_KREWE_Y) < 3000 Then Msn_EgmBlessing() ; Experiment Krewe
         $g_s_MsnMAt = "Magus Stones"
-        If Not Msn_MissionWalk($g_a_MsnGlMagus, Msn_NearestPoint($g_a_MsnGlMagus, 0, UBound($g_a_MsnGlMagus) - 1), _
+        Local $l_i_GlFrom = 0
+        If $l_b_Here Then $l_i_GlFrom = Msn_NearestPoint($g_a_MsnGlMagus, 0, UBound($g_a_MsnGlMagus) - 1)
+        If Not Msn_MissionWalk($g_a_MsnGlMagus, $l_i_GlFrom, _
                 UBound($g_a_MsnGlMagus) - 1, "Magus Stones to Alcazia Tangle") Then Return False
         Msn_Log("Into Alcazia Tangle.")
         If Not Msn_AtcWalkInto($g_a_MsnGlMagusExit, $MSN_GL_ALCAZIA) Then
