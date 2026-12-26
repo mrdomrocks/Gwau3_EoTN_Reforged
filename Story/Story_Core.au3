@@ -611,10 +611,19 @@ Func Story_Exit($a_f_X, $a_f_Y, $a_i_Map)
 	Local $l_i_Start = Map_GetMapID()
 	If Story_MapMatches($l_i_Start, $a_i_Map) Then Return True
 	Out("[Move] Exit to map " & $a_i_Map)
+	Local $l_f_FromX = Agent_GetAgentInfo(-2, "X"), $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
 	Story_MoveTo($a_f_X, $a_f_Y, True)
 	If Story_MapMatches(Map_GetMapID(), $a_i_Map) Then Return Story_WaitReady()
+	; Within arrival range is not through the portal. Walk past the coordinate until the map loads.
+	Local $l_f_DX = $a_f_X - $l_f_FromX, $l_f_DY = $a_f_Y - $l_f_FromY
+	Local $l_f_Len = Sqrt($l_f_DX ^ 2 + $l_f_DY ^ 2)
+	Local $l_f_ThroughX = $a_f_X, $l_f_ThroughY = $a_f_Y
+	If $l_f_Len >= 1 Then
+		$l_f_ThroughX = $a_f_X + $l_f_DX / $l_f_Len * 450
+		$l_f_ThroughY = $a_f_Y + $l_f_DY / $l_f_Len * 450
+	EndIf
 	Local $i
-	For $i = 1 To 8
+	For $i = 1 To 12
 		If Map_GetMapID() <> $l_i_Start Then ExitLoop
 		If Map_GetInstanceInfo("IsLoading") Then ExitLoop
 		If Story_ClientGone() Then Return False
@@ -622,11 +631,16 @@ Func Story_Exit($a_f_X, $a_f_Y, $a_i_Map)
 			Sleep(400)
 			ContinueLoop
 		EndIf
-		Story_SendMove($a_f_X, $a_f_Y, 0)
+		If $i <= 4 Then
+			Story_SendMove($a_f_X, $a_f_Y, 0)
+		Else
+			Out("[Move] Walking through the portal at " & Round($a_f_X) & ", " & Round($a_f_Y) & " from " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ".")
+			Story_SendMove($l_f_ThroughX, $l_f_ThroughY, 0)
+		EndIf
 		Sleep(400)
 	Next
 	If Map_GetMapID() <> $l_i_Start Or Map_GetInstanceInfo("IsLoading") Then Return Story_WaitMap($a_i_Map, 30000) Or Story_WaitReady()
-	Out("[Move] Did not leave through " & Round($a_f_X) & ", " & Round($a_f_Y))
+	Out("[Move] Did not leave through " & Round($a_f_X) & ", " & Round($a_f_Y) & ". Now at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ".")
 	Return False
 EndFunc
 

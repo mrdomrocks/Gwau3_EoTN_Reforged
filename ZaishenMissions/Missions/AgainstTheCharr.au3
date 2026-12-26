@@ -288,6 +288,9 @@ Func Msn_AtcWalkInto(Const ByRef $a_a_Path, $a_i_Map)
                     Round($l_a_Portal[0]) & ", " & Round($l_a_Portal[1]) & ") — straight to it (the path's end wants moving there).")
             If Msn_AtcPushTo($l_a_Portal[0], $l_a_Portal[1], $a_i_Map, 10000) Then Return Msn_AtcAwaitMap($a_i_Map, 30000)
             If Msn_ShouldStop() Then Return False
+            ; Standing on the portal coordinate does not zone. Walk through it.
+            If Msn_AtcWalkThrough($l_a_Portal[0], $l_a_Portal[1], $l_f_DX, $l_f_DY, $a_i_Map) Then Return Msn_AtcAwaitMap($a_i_Map, 30000)
+            If Msn_ShouldStop() Then Return False
         EndIf
     EndIf
     If $l_f_Len > 0 Then
@@ -300,8 +303,10 @@ Func Msn_AtcWalkInto(Const ByRef $a_a_Path, $a_i_Map)
     If IsArray($l_a_Portal) And ComputeDistance($a_a_Path[$l_i_Last][0], $a_a_Path[$l_i_Last][1], $l_a_Portal[0], $l_a_Portal[1]) < 2500 Then
         Msn_Log("Not through yet — into the map's portal at (" & Round($l_a_Portal[0]) & ", " & Round($l_a_Portal[1]) & ").")
         If Msn_AtcPushTo($l_a_Portal[0], $l_a_Portal[1], $a_i_Map, 8000) Then Return Msn_AtcAwaitMap($a_i_Map, 30000)
+        If Msn_AtcWalkThrough($l_a_Portal[0], $l_a_Portal[1], $l_f_DX, $l_f_DY, $a_i_Map) Then Return Msn_AtcAwaitMap($a_i_Map, 30000)
         Local $l_a_Through = Map_GetNearestTravelPortal(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), 300)
         If IsArray($l_a_Through) And Msn_AtcPushTo($l_a_Through[0], $l_a_Through[1], $a_i_Map, 6000) Then Return Msn_AtcAwaitMap($a_i_Map, 30000)
+        If IsArray($l_a_Through) And Msn_AtcWalkThrough($l_a_Through[0], $l_a_Through[1], $l_f_DX, $l_f_DY, $a_i_Map) Then Return Msn_AtcAwaitMap($a_i_Map, 30000)
     EndIf
     Return Msn_AtcAwaitMap($a_i_Map, 3000)
 EndFunc
@@ -313,10 +318,28 @@ Func Msn_AtcPushTo($a_f_X, $a_f_Y, $a_i_Map, $a_i_Ms)
     While TimerDiff($l_h_Wait) < $a_i_Ms
         If Msn_ShouldStop() Then Return False
         If Map_GetMapID() = $a_i_Map Or Map_GetInstanceInfo("IsLoading") Then Return True
-        If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 100 And Not Agent_GetAgentInfo(-2, "IsMoving") Then Msn_PathStep($a_f_X, $a_f_Y)
+        ; Keep the move going even inside 100. The client can stop on the portal coordinate without zoning.
+        If Not Agent_GetAgentInfo(-2, "IsMoving") Then Msn_PathStep($a_f_X, $a_f_Y)
         Sleep(250)
     WEnd
     Return Map_GetMapID() = $a_i_Map Or Map_GetInstanceInfo("IsLoading")
+EndFunc
+
+; Past the portal along the approach, so the character crosses the trigger instead of stopping on its coordinate.
+Func Msn_AtcWalkThrough($a_f_PortalX, $a_f_PortalY, $a_f_DX, $a_f_DY, $a_i_Map)
+    Local $l_f_DX = $a_f_DX, $l_f_DY = $a_f_DY
+    Local $l_f_Len = Sqrt($l_f_DX ^ 2 + $l_f_DY ^ 2)
+    If $l_f_Len < 1 Then
+        $l_f_DX = $a_f_PortalX - Agent_GetAgentInfo(-2, "X")
+        $l_f_DY = $a_f_PortalY - Agent_GetAgentInfo(-2, "Y")
+        $l_f_Len = Sqrt($l_f_DX ^ 2 + $l_f_DY ^ 2)
+    EndIf
+    If $l_f_Len < 1 Then Return False
+    Local $l_f_ThroughX = $a_f_PortalX + $l_f_DX / $l_f_Len * 450
+    Local $l_f_ThroughY = $a_f_PortalY + $l_f_DY / $l_f_Len * 450
+    Msn_Log("Walking through the portal at (" & Round($a_f_PortalX) & ", " & Round($a_f_PortalY) & ") from (" & _
+            Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ").")
+    Return Msn_AtcPushTo($l_f_ThroughX, $l_f_ThroughY, $a_i_Map, 8000)
 EndFunc
 
 ; In the map, loaded, within the time
