@@ -14,27 +14,47 @@ The recorded routes, dialog ids, and quest steps come from [Py4GW Reforged](http
 
 The bot sets normal mode, adds unlocked heroes (Gwen, Vekk, Ogden, and any other story heroes already available), and fills with henchmen only when no hero can be added.
 
-Progress is written to `Progress\<Character Name>.txt`. On Start the bot reads the quest log with the same `HasQuest` check the Zaishen missions use. A step stays open while its quest is still in the log. The Missing Vanguard, The Knowledgeable Asura, and Northern Allies stay in the log until that arc is handed in, and a quest from one arc does not mark another arc complete. A progress file that marked those steps done is corrected from the quest log. Click a row in the list to set a different resume point. Unlock steps for outposts that are already open are skipped on resume as well.
+### How it finds its place
+
+On Start the bot reads the quest log and works out the next step from it:
+
+- A quest in the log is open, and so is everything after it in the same arc. The quests before it in that arc are finished.
+- The First Vision gives The Knowledgeable Asura, The Missing Vanguard and Northern Allies together. When one is gone while another is still there, its arc has been handed in.
+- Within an arc, the finished and open objectives of the arc quest are used where the game shows them.
+- An unlocked outpost never counts as story progress. Characters are often run to Central Transfer Chamber before they start.
+- What the game cannot show comes from `Progress\<Character Name>.txt`. Files from older versions are ignored because they can hold wrong marks.
+- If Central Transfer Chamber is open and the log has no story quest at all, the bot stops and asks you to click the right row instead of guessing.
+
+Click a row while the bot is stopped to start from that row. When a step keeps failing, the bot pauses and says which NPC or quest it was stuck on.
 
 Pathfinder is part of the pathing. The bot loads `GWPathfinder.dll` and the maps already in the API plugin folder, then walks each Pathfinder route on the waypoint layers. A map with no Pathfinder file still uses the recorded waypoints. The bot does not download or replace the map archive.
 
-## What it completes
+## The steps
 
-1. Access: I Feel the Earth Move Under Cantha's Feet, What Lies Beneath, or Hole of Istan, then Boreal Station and Ice Cliff Chasms.
-2. Hall of Monuments: the scrying pool, The Missing Vanguard, Northern Allies, and The Knowledgeable Asura.
-3. Outpost unlocks from Gunnar's Hold through Rata Sum. An outpost that is already unlocked is skipped, and the bot travels there directly when a quest needs it.
-4. Asura arc: Finding Gadd, Finding the Bloodstone, Lab Space, The Elusive Golemancer, A Little Help, and G.O.L.E.M.
-5. Ebon Vanguard arc: Search for the Ebon Vanguard, Against the Charr, The Dawn of Rebellion, Warband of Brothers, What Must Be Done, and Assault on the Stronghold.
-6. Norn arc: Tracking the Nornbear, Curse of the Nornbear, Flames of the Bear Spirit, Blood Washes Blood, Vision of the Raven Spirit, and A Gate Too Far, then the Northern Allies reward from Jalis Ironhammer.
-7. Finale: the final scrying-pool vision, Heart of the Shiverpeaks, Destruction's Depths, and A Time for Heroes.
+The order follows the [Guild Wars Wiki list of Eye of the North missions and primary quests](https://wiki.guildwars.com/wiki/List_of_Eye_of_the_North_missions_and_primary_quests).
 
-A Time for Heroes uses the Zaishen normal-mode mission script, then hands the quest in to High Priest Alkar if the reward is still waiting.
+1. **Reach Eye of the North.** I Feel the Earth Move Under Cantha's Feet, What Lies Beneath or Hole of Istan, then Boreal Station, where Against the Destroyers is given.
+2. **Hall of Monuments.** Jora outside Boreal Station, Gwen, then the scrying pool for The First Vision and the three arc quests.
+3. **Outposts.** Gunnar's Hold, Longeye's Ledge, Sifhalla, Olafstead, Umbral Grotto, Vlox's Falls, Gadd's Encampment, Tarnished Haven and Rata Sum. Any that are open are skipped.
+
+| Arc | Quests, in order | Handed in to |
+| --- | --- | --- |
+| The Knowledgeable Asura | Finding Gadd, Finding the Bloodstone, Lab Space, The Elusive Golemancer, A Little Help, G.O.L.E.M. | Vekk, Hall of Monuments |
+| The Missing Vanguard | Search for the Ebon Vanguard, Against the Charr, The Dawn of Rebellion, Warband of Brothers, What Must Be Done, Assault on the Stronghold | Captain Langmar, Grothmar Wardowns |
+| Northern Allies | Tracking the Nornbear, Curse of the Nornbear, Flames of the Bear Spirit, Blood Washes Blood, Vision of the Raven Spirit, A Gate Too Far | Jalis Ironhammer, Battledepths |
+
+4. **The Final Vision.** The scrying pool again, once all three arcs are handed in.
+5. **Heart of the Shiverpeaks**, then **Destruction's Depths**, both from Jalis in Battledepths. The second opens Central Transfer Chamber.
+6. **A Time for Heroes**, from High Priest Alkar in Central Transfer Chamber.
+7. **Against the Destroyers**, handed in to Droknar in the Epilogue that follows. He is only there after A Time for Heroes, so if the reward is missed the bot runs that mission again.
+
+Doomlore Shrine is not in the outpost list because its gate stays shut until The Dawn of Rebellion is handed in. The bot starts that quest from Longeye's Ledge and opens the outpost on the way.
 
 Mission travel goes through Embark Beach before entering an outpost, which is how those scripts avoid a failed mission start. The character needs Embark Beach available.
 
 ## Limits
 
-This is a normal-mode primary-story completer. It does not run hard mode, dungeons other than Heart of the Shiverpeaks, or secondary quests such as The Big Unfriendly Jotun.
+This is a normal-mode primary-story completer. It does not run hard mode, dungeons other than Heart of the Shiverpeaks, or secondary quests such as The Big Unfriendly Jotun and Artificer Mullenix's quests.
 
 The character should already be able to leave the starter island and reach Kaineng Center, Lion's Arch, or Kamadan. A Factions character that has finished the Factions Character Leveler through the Eye of the North pool can start from the Hall of Monuments or Gunnar's Hold.
 
