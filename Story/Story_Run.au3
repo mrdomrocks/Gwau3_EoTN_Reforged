@@ -34,6 +34,7 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0)
 		Story_SkipCinematic()
 		If $a_i_Quest <> 0 And Story_HasQuest($a_i_Quest) Then $g_b_StoryQuestSeen = True
 		If Not Story_DoAction($l_as[$i]) Then
+			If $g_b_StoryPaused Then Return False
 			If $a_i_OpenMap <> 0 And Story_OutpostOpen($a_i_OpenMap) Then Return True
 			Out("[Step] Action failed: " & $l_as[$i])
 			Return False
@@ -183,8 +184,8 @@ EndFunc
 Func Story_WalkStoryOutpostRow($a_i_Row)
 	Local $l_i_Map = $g_a_StoryOutposts[$a_i_Row][0]
 	Local $l_i_From = $g_a_StoryOutposts[$a_i_Row][1]
-	If Story_MapMatches(Map_GetMapID(), $l_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return True
-	If Not Story_MapMatches(Map_GetMapID(), $l_i_From) Or Not Map_GetInstanceInfo("IsOutpost") Then
+	If Story_ArrivedTravel($l_i_Map) Then Return True
+	If Not Story_ArrivedTravel($l_i_From) Then
 		Local $l_i_Prev = -1
 		Local $i
 		For $i = 0 To UBound($g_a_StoryOutposts) - 1
@@ -201,7 +202,8 @@ Func Story_WalkStoryOutpostRow($a_i_Row)
 	Story_PrepareParty()
 	; Open-map 0: the route has to be walked even when the unlock bit already says the outpost is open.
 	Story_RunRecipe($g_a_StoryOutposts[$a_i_Row][2], 0)
-	If Story_MapMatches(Map_GetMapID(), $l_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return Story_WaitReady()
+	If $g_b_StoryPaused Then Return False
+	If Story_ArrivedTravel($l_i_Map) Then Return Story_WaitReady()
 	Out("[Move] " & $g_a_StoryOutposts[$a_i_Row][3] & " was not reached on foot.")
 	Return False
 EndFunc
@@ -209,7 +211,7 @@ EndFunc
 ; Opens an outpost if it is locked, and goes there.
 Func Story_EnsureOutpost($a_i_Map)
 	If Not Story_EnsureUnlocked($a_i_Map) Then Return False
-	If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return True
+	If Story_ArrivedTravel($a_i_Map) Then Return True
 	Return Story_Travel($a_i_Map)
 EndFunc
 

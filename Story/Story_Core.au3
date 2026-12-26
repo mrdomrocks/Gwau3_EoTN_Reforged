@@ -422,19 +422,27 @@ Func Story_RecoverWipe()
 	Return Story_WaitReady(60000)
 EndFunc
 
+; Towns such as Rata Sum are travel destinations. Arrived means this map, loaded, and not an explorable.
+Func Story_ArrivedTravel($a_i_Map)
+	If Not Story_MapMatches(Map_GetMapID(), $a_i_Map) Then Return False
+	If Map_GetInstanceInfo("IsLoading") Then Return False
+	If Map_GetInstanceInfo("IsExplorable") Then Return False
+	Return True
+EndFunc
+
 Func Story_Travel($a_i_Map, $a_s_What = "")
 	$a_i_Map = Story_ResolveMap($a_i_Map)
-	If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return Story_WaitReady()
+	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
 	If Not Story_MapUnlocked($a_i_Map) And Not Story_MapMatches(Map_GetMapID(), $a_i_Map) Then
 		Out("[Move] Map " & $a_i_Map & " is not unlocked yet")
 		Return False
 	EndIf
-	If Not Map_GetInstanceInfo("IsOutpost") Then
+	If Map_GetInstanceInfo("IsExplorable") Then
 		Map_ReturnToOutpost()
 		Story_WaitReady(45000)
-		If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return True
+		If Story_ArrivedTravel($a_i_Map) Then Return True
 	EndIf
-	If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return Story_WaitReady()
+	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
 	Local $l_i_Try
 	For $l_i_Try = 1 To 3
 		If $g_b_StoryPaused Then Return False
@@ -463,8 +471,10 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 			; The party was cut for a smaller outpost, or cleared to get the travel through.
 			Return Story_PrepareParty($a_s_What)
 		EndIf
+		If $g_b_StoryPaused Then Return False
 		Out("[Move] The game did not travel. Still in map " & Map_GetMapID() & ", region " & Map_GetCharacterInfo("Region") & ", language " & Map_GetCharacterInfo("Language") & ", party of " & Story_PartySize() & ", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ".")
 	Next
+	If $g_b_StoryPaused Then Return False
 	; The client travel command, in case the party travel packet was ignored.
 	Out("[Move] Travel to map " & $a_i_Map & " by the client command")
 	Ui_MoveMap($a_i_Map, Map_GetCharacterInfo("Region"), Map_GetCharacterInfo("Language"), 0)
@@ -473,13 +483,14 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 		If Not Story_WaitReady() Then Return False
 		Return Story_PrepareParty($a_s_What)
 	EndIf
+	If $g_b_StoryPaused Then Return False
 	Out("[Move] Travel to map " & $a_i_Map & " failed")
 	; A story outpost can still be reached on foot when the map travel does not leave.
 	If Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
 	Return False
 EndFunc
 
-; Waits for the map itself. 12 seconds for the travel to start, longer once it is loading.
+; Waits for the map itself. Party travel is delayed about 10 seconds, so allow 20 before calling it failed.
 Func Story_WaitTravel($a_i_Map)
 	Local $l_h = TimerInit()
 	While TimerDiff($l_h) < 60000
@@ -488,8 +499,8 @@ Func Story_WaitTravel($a_i_Map)
 			Sleep(250)
 			ContinueLoop
 		EndIf
-		If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return True
-		If TimerDiff($l_h) > 12000 Then Return False
+		If Story_ArrivedTravel($a_i_Map) Then Return True
+		If TimerDiff($l_h) > 20000 Then Return False
 		Sleep(250)
 	WEnd
 	Return False

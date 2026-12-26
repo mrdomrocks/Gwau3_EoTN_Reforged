@@ -42,7 +42,7 @@ On Attach or Start the bot reads the quest log the same way the Zaishen runner d
 
 Click a row while the bot is stopped to start from that row. When a step keeps failing, the bot pauses and says which NPC or quest it was stuck on.
 
-Pathfinder is part of the pathing. The bot loads `GWPathfinder.dll` and the maps already in the API plugin folder, then walks each Pathfinder route on the waypoint layers. A map with no Pathfinder file still uses the recorded waypoints. The bot does not download or replace the map archive. If map travel stays in the current outpost, the bot walks the recorded route to the next story outpost.
+Pathfinder is part of the pathing. The bot loads `GWPathfinder.dll` and the maps already in the API plugin folder, then walks each Pathfinder route on the waypoint layers. A map with no Pathfinder file still uses the recorded waypoints. The bot does not download or replace the map archive. If map travel stays in the current outpost, the bot walks the recorded route to the next story outpost. Party travel can take about 10 seconds to start. Pause stops that walk; Resume runs the step again.
 
 ## The steps
 
