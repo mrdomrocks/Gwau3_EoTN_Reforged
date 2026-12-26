@@ -719,7 +719,13 @@ Func Story_StepRenk()
 		EndIf
 	EndIf
 	If Story_RenkState() = 1 Then Return True
-	If Not Story_RunRecipe("a_little_help_renk", 0, $QUEST_LITTLE_HELP) Then Return False
+	; The recorded Riven Earth route, with the fights on the way. A straight walk from the entrance stalls.
+	Story_MissionReady("A Little Help")
+	Story_PrepareParty("Mission: G.O.L.E.M.")
+	If Not Msn_GlMeetRenk() Then
+		$g_s_StoryBlocked = "Renk was not met in Riven Earth."
+		Return False
+	EndIf
 	Sleep(1500)
 	If Story_RenkState() = 1 Then Return True
 	$g_s_StoryBlocked = "Renk was not met in Riven Earth."
@@ -746,7 +752,10 @@ Func Story_StepLittleHelp()
 		$g_s_StoryBlocked = "A Little Help is not in the quest log."
 		Return False
 	EndIf
-	If Not Story_RunRecipe("a_little_help", 0, 0) And Not Story_QuestReady($QUEST_LITTLE_HELP) Then Return False
+	; Magus Stones and Alcazia Tangle on the recorded route. The short recipe walked straight across Riven Earth and stalled.
+	Story_MissionReady("A Little Help")
+	Story_PrepareParty("Mission: G.O.L.E.M.")
+	If Not Msn_GlLittleHelp() And Not Story_QuestReady($QUEST_LITTLE_HELP) Then Return False
 	If Story_HasQuest($QUEST_LITTLE_HELP) And Not Story_FinishQuest($QUEST_LITTLE_HELP, "Mamp") Then Return False
 	Sleep(2000)
 	If Story_HasQuest($QUEST_LITTLE_HELP) Then Return False

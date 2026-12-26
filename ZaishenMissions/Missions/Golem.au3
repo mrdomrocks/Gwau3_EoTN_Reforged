@@ -514,14 +514,35 @@ Func Msn_GlRenkMet()
             Quest_GetQuestInfo($MSN_GL_HELP, "MapTo") <> $MSN_GL_RIVEN
 EndFunc
 
+; True once Riven Earth has loaded and the character position is no longer the 0, 0 read from the load.
+Func Msn_GlRivenReady()
+    Local $l_h_Wait = TimerInit()
+    While TimerDiff($l_h_Wait) < 15000
+        If Msn_ShouldStop() Then Return False
+        If Map_GetMapID() = $MSN_GL_RIVEN And Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 Then
+            Local $l_f_X = Agent_GetAgentInfo(-2, "X"), $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+            If Abs($l_f_X) >= 50 Or Abs($l_f_Y) >= 50 Then
+                Msn_Log("Riven Earth at " & Round($l_f_X) & ", " & Round($l_f_Y) & ".")
+                Return True
+            EndIf
+        EndIf
+        Sleep(250)
+    WEnd
+    Msn_Log("Riven Earth position still reads " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ".")
+    Return False
+EndFunc
+
 ; In Riven Earth, from wherever we are on the way to Renk talked to. True once he's met.
 Func Msn_GlRenkFallsSteps()
     If Map_GetMapID() <> $MSN_GL_RIVEN Then Return False
     ; The Sky Krewe's blessing, only from the start (not walked back to after a wipe)
-    If Agent_GetDistanceToXY($MSN_GL_SKY_KREWE_X, $MSN_GL_SKY_KREWE_Y) < 3000 Then _
+    Local $l_b_Here = Msn_GlRivenReady()
+    If $l_b_Here And Agent_GetDistanceToXY($MSN_GL_SKY_KREWE_X, $MSN_GL_SKY_KREWE_Y) < 3000 Then _
             Msn_GlKreweBlessing($MSN_GL_SKY_KREWE, $MSN_GL_SKY_KREWE_X, $MSN_GL_SKY_KREWE_Y, "Sky Krewe Member")
     $g_s_MsnMAt = "Renk by the falls"
-    If Not Msn_MissionWalk($g_a_MsnGlRiven, Msn_NearestPoint($g_a_MsnGlRiven, 0, UBound($g_a_MsnGlRiven) - 1), _
+    Local $l_i_From = 0
+    If $l_b_Here Then $l_i_From = Msn_NearestPoint($g_a_MsnGlRiven, 0, UBound($g_a_MsnGlRiven) - 1)
+    If Not Msn_MissionWalk($g_a_MsnGlRiven, $l_i_From, _
             UBound($g_a_MsnGlRiven) - 1, "To Renk by the falls") Then Return False
     $g_s_MsnMAt = "Renk"
     For $l_i_Try = 1 To $MSN_GL_HELP_TRIES

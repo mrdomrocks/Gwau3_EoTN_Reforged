@@ -352,11 +352,13 @@ Func Story_RenkState()
 	If $l_i_End >= 0 And Story_PlanState($l_i_End) = 1 Then Return 1
 	If Story_HasQuest($QUEST_LITTLE_HELP) Then
 		Local $l_i_To = Story_QuestMapTo($QUEST_LITTLE_HELP)
+		Out("[Quest] A Little Help points at map " & $l_i_To & ".")
 		If $l_i_To = $MAP_RIVEN_EARTH Then Return 0
-		If $l_i_To <> 0 Then Return 1
+		; The Riven Earth meeting stays open until that objective is finished, even if the marker already moved.
 		Local $l_i_Seek = Story_ObjectiveState($QUEST_LITTLE_HELP, "Riven Earth")
-		If $l_i_Seek = 1 Then Return 1
 		If $l_i_Seek = 0 Then Return 0
+		If $l_i_To <> 0 Then Return 1
+		If $l_i_Seek = 1 Then Return 1
 		Return -1
 	EndIf
 	If Story_HasQuest($QUEST_KNOWLEDGEABLE_ASURA) Then
