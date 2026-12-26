@@ -284,10 +284,8 @@ Global $g_b_StoryQuestSeen = False
 Global Const $STORY_CODE_NEXT = 0x2
 Global Const $STORY_CODE_ARGUMENT = 0x10A
 Global Const $STORY_CODE_FINISHED = 0x2AF5
-; Set when the game decoder returns nothing, so the rest of that read does not wait on it again.
-Global $g_b_ObjectiveDecodeDead = False
-; Wiki order of the umbrella objectives. Used only when the game does not decode the text.
-; Northern Allies is left out: the optional Sif objective changes the order of the lines after it.
+; Wiki order of the objectives. The game stores each line as a string id and a finished or open mark.
+; The name comes from that order, so the story does not ask the game to decode the sentence.
 Global Const $g_as_AsuraObjectives[9] = [ _
 		"Seek assistance from the Asura.", _
 		"Speak to Vekk in the Hall of Monuments.", _
@@ -307,9 +305,49 @@ Global Const $g_as_VanguardObjectives[6] = [ _
 		"Free the remaining Ebon Vanguard from the stronghold of Hierophant Burntsoul.", _
 		"See Captain Langmar for your reward." _
 		]
-Global $g_ai_ObjectiveQuest[4] = [0, 0, 0, 0]
-Global $g_as_ObjectiveText[4] = ["", "", "", ""]
-Global $g_ah_ObjectiveRead[4] = [0, 0, 0, 0]
+; Northern Allies without the optional talk with Sif, and with it. The optional line sits before the Olaf and Egil lines.
+Global Const $g_as_NornObjectives[8] = [ _
+		"Convince the Norn to ally with you.", _
+		"Speak to Ogden Stonehealer in the Hall of Monuments.", _
+		"Seek out Jora near the Eye of the North.", _
+		"Help Jora track the Nornbear in the Far Shiverpeaks.", _
+		"Assist Jora, despite her reservations, in her hunt.", _
+		"Speak with Olaf Olafson in Olafstead.", _
+		"Speak with Egil Fireteller in Jaga Moraine.", _
+		"See Jalis Ironhammer for your reward." _
+		]
+Global Const $g_as_NornObjectivesSif[9] = [ _
+		"Convince the Norn to ally with you.", _
+		"Speak to Ogden Stonehealer in the Hall of Monuments.", _
+		"Seek out Jora near the Eye of the North.", _
+		"Help Jora track the Nornbear in the Far Shiverpeaks.", _
+		"Assist Jora, despite her reservations, in her hunt.", _
+		"Ask Sif for information on Olaf Olafson and Egil Fireteller.", _
+		"Speak with Olaf Olafson in Olafstead.", _
+		"Speak with Egil Fireteller in Jaga Moraine.", _
+		"See Jalis Ironhammer for your reward." _
+		]
+Global Const $g_as_DestroyerObjectives[9] = [ _
+		"Speak with Jora.", _
+		"Investigate the Eye of the North.", _
+		"Seek assistance from the Asura.", _
+		"Gain the Norn as allies.", _
+		"Search for the Ebon Vanguard in the Charr homelands.", _
+		"Look into the scrying pool at the Eye of the North.", _
+		"Seek out Jalis Ironhammer and help summon the power of the Great Dwarf.", _
+		"Eliminate the Destroyers.", _
+		"See Droknar for your reward." _
+		]
+Global Const $g_as_LittleHelpObjectives[5] = [ _
+		"Seek Renk in Riven Earth and recruit him for the project.", _
+		"Meet Renk at his laboratory in Alcazia Tangle once you've recruited Gadd and Oola.", _
+		"Eliminate the Destroyers.", _
+		"Speak to Renk.", _
+		"Talk to Mamp in Rata Sum regarding the G.O.L.E.M. project." _
+		]
+Global $g_ai_ObjectiveQuest[8] = [0, 0, 0, 0, 0, 0, 0, 0]
+Global $g_as_ObjectiveText[8] = ["", "", "", "", "", "", "", ""]
+Global $g_ah_ObjectiveRead[8] = [0, 0, 0, 0, 0, 0, 0, 0]
 
 ; The walk that opens each outpost and the outpost it starts from. A quest step opens what it needs through this.
 Global Const $g_a_StoryOutposts[10][4] = [ _

@@ -64,7 +64,7 @@ EndFunc
 Func Story_ReadCodes($a_p_Text)
 	Local $l_s = ""
 	Local $i
-	For $i = 0 To 255
+	For $i = 0 To 400
 		Local $l_i_Word = Memory_Read($a_p_Text + $i * 2, "word")
 		If $l_i_Word = 0 Then ExitLoop
 		$l_s &= ChrW($l_i_Word)
@@ -88,55 +88,31 @@ Func Story_LineStringId($a_s_Line)
 	Return $l_i_Val
 EndFunc
 
-Func Story_CleanObjectiveText($a_s_Text)
-	Local $l_s = StringStripWS(StringRegExpReplace($a_s_Text, "<[^>]*>", ""), 7)
-	Return StringStripWS(StringReplace(StringReplace($l_s, "{sc}", ""), "{s}", ""), 3)
-EndFunc
-
-; One objective as text. The string id is tried first, then the sentence stored after the word 10A.
-; A failed first line marks the decoder dead so the other lines are not each waited on.
-Func Story_ObjectiveLineText($a_s_Codes)
-	If $g_b_ObjectiveDecodeDead Then Return ""
-	Local $l_s = ""
-	Local $l_i_Id = Story_LineStringId($a_s_Codes)
-	If $l_i_Id <> 0 Then $l_s = String(Utils_DecodeStringID($l_i_Id, 2000))
-	If StringLen($l_s) <= 4 Then
-		Local $l_i_At = StringInStr($a_s_Codes, ChrW($STORY_CODE_ARGUMENT), 1)
-		If $l_i_At > 0 Then
-			Local $l_s_Ask = StringTrimRight(StringTrimLeft($a_s_Codes, $l_i_At), 1)
-			$l_s = String(Utils_DecodeEncStringDirect($l_s_Ask, 2000))
-		EndIf
-	EndIf
-	If StringLen($l_s) > 4 Then Return $l_s
-	$g_b_ObjectiveDecodeDead = True
-	Return ""
-EndFunc
-
 ; Splits the stored objectives into lines of "+text" for a finished one and "-text" for an open one.
-; The game separates them with the word 2 and starts each finished one with its own word.
-; $a_i_Quest, when given, fills unread Asura or Vanguard lines from the wiki order.
+; The game separates them with the word 2. A finished line starts with 2AF5, an open line with 2AF6.
+; The sentence itself is a string id. The wiki order of that quest names the line.
 Func Story_ParseObjectives($a_s_Codes, $a_i_Quest = 0)
 	Local $l_s_Out = ""
 	If $a_s_Codes = "" Then Return ""
-	$g_b_ObjectiveDecodeDead = False
 	Local $l_as = StringSplit($a_s_Codes, ChrW($STORY_CODE_NEXT), 2)
 	Local $l_as_Text[1]
 	Local $l_ab_Done[1]
 	Local $l_i_Count = 0
-	Local $l_b_AnyText = False
 	Local $i
 	For $i = 0 To UBound($l_as) - 1
 		If Not StringInStr($l_as[$i], ChrW($STORY_CODE_ARGUMENT), 1) Then ContinueLoop
 		$l_i_Count += 1
 		ReDim $l_as_Text[$l_i_Count]
 		ReDim $l_ab_Done[$l_i_Count]
-		Local $l_s_Text = Story_ObjectiveLineText($l_as[$i])
-		$l_ab_Done[$l_i_Count - 1] = (AscW($l_as[$i]) = $STORY_CODE_FINISHED) Or StringInStr($l_s_Text, "{sc}") > 0
-		$l_s_Text = Story_CleanObjectiveText($l_s_Text)
-		If $l_s_Text <> "" Then $l_b_AnyText = True
-		$l_as_Text[$l_i_Count - 1] = $l_s_Text
+		$l_ab_Done[$l_i_Count - 1] = (AscW($l_as[$i]) = $STORY_CODE_FINISHED)
+		Local $l_i_Id = Story_LineStringId($l_as[$i])
+		If $l_i_Id <> 0 Then
+			$l_as_Text[$l_i_Count - 1] = "string " & $l_i_Id
+		Else
+			$l_as_Text[$l_i_Count - 1] = ""
+		EndIf
 	Next
-	If Not $l_b_AnyText Then $l_as_Text = Story_OrderObjectiveText($a_i_Quest, $l_as_Text, $l_i_Count)
+	$l_as_Text = Story_OrderObjectiveText($a_i_Quest, $l_as_Text, $l_i_Count)
 	For $i = 0 To $l_i_Count - 1
 		If $l_ab_Done[$i] Then
 			$l_s_Out &= "+" & $l_as_Text[$i] & @LF
@@ -147,21 +123,31 @@ Func Story_ParseObjectives($a_s_Codes, $a_i_Quest = 0)
 	Return $l_s_Out
 EndFunc
 
-; The Knowledgeable Asura and The Missing Vanguard list their objectives in wiki order, and keep the finished ones.
-; When the game decoded none of the text, the line's place in that list names it.
+; Names each objective from the wiki order of that quest. A line past the end of the list keeps its string id.
 Func Story_OrderObjectiveText($a_i_Quest, $a_as_Text, $a_i_Count)
 	Local $l_as_Wiki = $a_as_Text
-	If $a_i_Quest = $QUEST_KNOWLEDGEABLE_ASURA Then
-		$l_as_Wiki = $g_as_AsuraObjectives
-	ElseIf $a_i_Quest = $QUEST_MISSING_VANGUARD Then
-		$l_as_Wiki = $g_as_VanguardObjectives
-	Else
-		Return $a_as_Text
-	EndIf
-	If $a_i_Count < 1 Or $a_i_Count > UBound($l_as_Wiki) Then Return $a_as_Text
+	Switch $a_i_Quest
+		Case $QUEST_KNOWLEDGEABLE_ASURA
+			$l_as_Wiki = $g_as_AsuraObjectives
+		Case $QUEST_MISSING_VANGUARD
+			$l_as_Wiki = $g_as_VanguardObjectives
+		Case $QUEST_NORTHERN_ALLIES
+			If $a_i_Count = 9 Then
+				$l_as_Wiki = $g_as_NornObjectivesSif
+			Else
+				$l_as_Wiki = $g_as_NornObjectives
+			EndIf
+		Case $QUEST_AGAINST_DESTROYERS
+			$l_as_Wiki = $g_as_DestroyerObjectives
+		Case $QUEST_LITTLE_HELP
+			$l_as_Wiki = $g_as_LittleHelpObjectives
+		Case Else
+			Return $a_as_Text
+	EndSwitch
+	If $a_i_Count < 1 Then Return $a_as_Text
 	Local $i
 	For $i = 0 To $a_i_Count - 1
-		$a_as_Text[$i] = $l_as_Wiki[$i]
+		If $i < UBound($l_as_Wiki) Then $a_as_Text[$i] = $l_as_Wiki[$i]
 	Next
 	Return $a_as_Text
 EndFunc
@@ -220,16 +206,15 @@ Func Story_LogObjectives($a_i_Quest, $a_s_Name)
 	Local $i
 	For $i = 0 To UBound($l_as) - 1
 		Local $l_s_Text = StringTrimLeft($l_as[$i], 1)
-		If $l_s_Text = "" Then $l_s_Text = "(text not readable)"
+		If $l_s_Text = "" Then $l_s_Text = "objective " & ($i + 1)
 		If StringLeft($l_as[$i], 1) = "+" Then
 			Out("    [finished] " & $l_s_Text)
 		Else
 			Out("    [open] " & $l_s_Text)
 		EndIf
 	Next
-	If $g_b_ObjectiveDecodeDead Then Out("    The game did not decode the objective text.")
-	; No finished line at all, or one without text: show the stored words, to tell a quest just begun from a bad read.
-	If StringInStr($l_s, "+") And Not StringInStr(@LF & $l_s, @LF & "+" & @LF) And Not StringInStr(@LF & $l_s, @LF & "-" & @LF) Then Return
+	; A line the wiki order did not name keeps its string id. Show the stored words for that read.
+	If Not StringInStr($l_s, "string ") Then Return
 	Local $l_s_Codes = Story_ObjectiveCodes($a_i_Quest)
 	Local $l_s_Hex = ""
 	For $i = 1 To StringLen($l_s_Codes)
