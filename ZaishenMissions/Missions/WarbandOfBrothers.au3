@@ -508,7 +508,7 @@ Func Msn_WbFinish()
         If Game_GetGameInfo("IsCinematic") Then Cinematic_SkipCinematic()
         Sleep(1000)
     WEnd
-    If Not Map_GetInstanceInfo("IsOutpost") Then Msn_AtcMapOut()
+    If Not Map_GetInstanceInfo("IsOutpost") Then Msn_AtcMapOut($MSN_WB_OUTPOST)
     Return True
 EndFunc
 

@@ -12,9 +12,10 @@ Global Const $STORY_STEP_RENK = 6
 Global Const $STORY_STEP_LITTLE_HELP = 7
 Global Const $STORY_STEP_GOLEM = 8
 Global Const $STORY_STEP_ASURA_REWARD = 9
-; This run stops after the Asura line. Vanguard and Norn stay in the step table and are not started.
+; This run stops after the Ebon Vanguard line. Norn and the finale stay in the step table and are not started.
 Global Const $STORY_STEP_ASURA_FIRST = 2
 Global Const $STORY_STEP_ASURA_END = 10
+Global Const $STORY_STEP_RUN_END = 17
 Global Const $STORY_STEP_SEARCH = 10
 Global Const $STORY_STEP_CHARR = 11
 Global Const $STORY_STEP_DAWN = 12

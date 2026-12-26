@@ -850,7 +850,7 @@ Func Story_ExecuteStep($a_i_Step)
 				$l_b_Ok = Story_RunQuestRecipe("what_must_be_done", $QUEST_MUST_BE_DONE, "Bonwor Fierceblade", $QUEST_ASSAULT, $MAP_DOOMLORE, -14397, 17097)
 			EndIf
 		Case $STORY_STEP_ASSAULT
-			If Not Story_EnsureUnlocked($MAP_DOOMLORE) Then
+			If Not Story_EnsureOutpost($MAP_DOOMLORE) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("assault_on_the_stronghold", $QUEST_ASSAULT, $MAP_DOOMLORE)

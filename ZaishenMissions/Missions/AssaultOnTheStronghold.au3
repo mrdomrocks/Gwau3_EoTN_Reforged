@@ -492,7 +492,7 @@ Func Msn_AsFinish()
         Sleep(1000)
     WEnd
     Sleep(1500)
-    If Not Map_GetInstanceInfo("IsOutpost") Then Msn_AtcMapOut()
+    If Not Map_GetInstanceInfo("IsOutpost") Then Msn_AtcMapOut($MSN_AS_OUTPOST)
     Return True
 EndFunc
 

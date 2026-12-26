@@ -1,8 +1,8 @@
 # Eye of the North Story Completer
 
-GwAu3 bot that runs the Eye of the North Asura quest line in normal mode, from Finding Gadd through The Knowledgeable Asura. The Vanguard and Norn lines are left for later.
+GwAu3 bot that runs the Eye of the North Asura and Ebon Vanguard quest lines in normal mode, from Finding Gadd through The Missing Vanguard. The Norn line is left for later.
 
-The recorded routes, dialog ids, and quest steps come from [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) at commit `251a93f`. Finding the Bloodstone, The Elusive Golemancer, and G.O.L.E.M. are run by the Eye of the North mission scripts from the Zaishen runner. The script uses the same GwAu3 include layout as the Factions Character Leveler: AutoIt3 x86, `API\_GwAu3.au3`, and the Pathfinder plugin folder. Story walks and mission walks move to the recorded points. Mission fights use the Zaishen mission combat runtime. Other story fights use UtilityAI.
+The recorded routes, dialog ids, and quest steps come from [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) at commit `251a93f`. Grothmar Wardowns and Dalada Uplands walks that those quest files leave as a single point follow the recorded roads from the vanquish routes. Finding the Bloodstone, The Elusive Golemancer, G.O.L.E.M., Against the Charr, Warband of Brothers, and Assault on the Stronghold are run by the Eye of the North mission scripts from the Zaishen runner. The script uses the same GwAu3 include layout as the Factions Character Leveler: AutoIt3 x86, `API\_GwAu3.au3`, and the Pathfinder plugin folder. Story walks and mission walks move to the recorded points. Mission fights use the Zaishen mission combat runtime. Other story fights use UtilityAI.
 
 ## Run
 
@@ -29,13 +29,14 @@ Teams are kept in `Teams.ini` beside the script, in the Zaishen runner's format,
 
 ### How it finds its place
 
-On Attach or Start the bot reads the quest log the same way the Zaishen runner does: it walks the log entries and keeps each quest id. The quest log list shows those quests, and Start uses them to work out the next Asura step:
+On Attach or Start the bot reads the quest log the same way the Zaishen runner does: it walks the log entries and keeps each quest id. The quest log list shows those quests, and Start uses them to work out the next Asura or Ebon Vanguard step:
 
 - A quest in the log is open, and so is everything after it in the same chain. The quests before it in that chain are finished.
 - When The Knowledgeable Asura is already in the log, Start begins at the first unfinished Asura quest. Finding Gadd and Finding the Bloodstone count as finished when "Recruit Gadd" is finished.
 - The objectives of The Knowledgeable Asura show which quests of the line are finished. The bot writes every objective it read to its log as `[finished]` or `[open]`.
 - The game stores each objective as a string id, with a finished mark or an open mark. The bot reads those marks and names the line from the wiki order of that quest. It does not ask the game to decode the sentence.
-- If those objectives cannot be read, the bot does a quest from the Asura line that is in the log before one it is unsure about.
+- The objectives of The Missing Vanguard do the same for the Ebon Vanguard line.
+- If those objectives cannot be read, the bot does a quest from the same line that is in the log before one it is unsure about.
 - If The Knowledgeable Asura is not in the log yet, the bot reaches Eye of the North and takes the quests from the Hall of Monuments first, then starts Finding Gadd.
 - An unlocked outpost never counts as story progress.
 - What the game cannot show comes from `Progress\<Character Name>.txt`. Files from older versions are ignored because they can hold wrong marks.
@@ -46,7 +47,7 @@ Pathfinder is loaded from `GWPathfinder.dll` and the maps already in the API plu
 
 ## The steps
 
-This run follows the Asura quest line from the [Guild Wars Wiki list of Eye of the North missions and primary quests](https://wiki.guildwars.com/wiki/List_of_Eye_of_the_North_missions_and_primary_quests), and ends when The Knowledgeable Asura is handed in.
+This run follows the Asura and Ebon Vanguard quest lines from the [Guild Wars Wiki list of Eye of the North missions and primary quests](https://wiki.guildwars.com/wiki/List_of_Eye_of_the_North_missions_and_primary_quests), and ends when The Missing Vanguard is handed in.
 
 Each step in the list shows the chain it belongs to. A quest on one chain does not finish a quest on another.
 
@@ -57,6 +58,8 @@ Each step in the list shows the chain it belongs to. A quest on one chain does n
 | The Knowledgeable Asura | Renk | A Little Help: Renk in Riven Earth, then A Little Help in Alcazia Tangle once Gadd and Oola are recruited | |
 | The Knowledgeable Asura | | G.O.L.E.M., after all three | Mamp, Rata Sum |
 | The Knowledgeable Asura | | Hand in the finished quest | Vekk, Hall of Monuments |
+| The Missing Vanguard | | Search for the Ebon Vanguard, Against the Charr, The Dawn of Rebellion, Warband of Brothers, What Must Be Done, Assault on the Stronghold | |
+| The Missing Vanguard | | Hand in the finished quest | Captain Langmar, Grothmar Wardowns |
 
 The bot finishes Gadd, then Oola, then Renk. A Little Help can already be in the log before that. Its first meeting is done when the quest no longer points at Riven Earth. The second meeting waits until Gadd and Oola are recruited.
 
@@ -68,6 +71,8 @@ Outposts have no rows of their own. After Attach, the log names each story outpo
 - Vlox's Falls, Gadd's Encampment
 - Vlox's Falls, Tarnished Haven
 - Vlox's Falls, Arbor Bay, Alcazia Tangle, Magus Stones, Rata Sum
+- Gunnar's Hold, Longeye's Ledge
+- Longeye's Ledge, Grothmar Wardowns, Dalada Uplands, Doomlore Shrine
 
 On a character with none of these open, Finding Gadd does the walk from Gunnar's Hold to Gadd's Encampment.
 
@@ -75,9 +80,9 @@ A mission starts from its own outpost when the character is already there. If th
 
 ## Limits
 
-This run is the normal-mode Asura quest line, through The Knowledgeable Asura.
+This run is the normal-mode Asura and Ebon Vanguard quest lines, through The Missing Vanguard.
 
-The character should already be able to leave the starter island and reach Kaineng Center, Lion's Arch, or Kamadan. A character that already has The Knowledgeable Asura starts at the first unfinished Asura quest in the log.
+The character should already be able to leave the starter island and reach Kaineng Center, Lion's Arch, or Kamadan. A character that already has The Knowledgeable Asura or The Missing Vanguard starts at the first unfinished quest of those lines in the log.
 
 Mission fights depend on the character's own skill bar and the builds in the saved team. Without a saved team, the bot loads the Factions leveler bars for Gwen, Vekk, Ogden, Mox, and Olias when those heroes join.
 

@@ -128,7 +128,15 @@ Func Story_WaitReady($a_i_Timeout = 45000)
 		Story_SkipCinematic()
 		If Not Map_GetInstanceInfo("IsLoading") And Map_GetMapID() <> 0 And Agent_GetAgentPtr(-2) <> 0 Then
 			Sleep(400)
-			If Not Map_GetInstanceInfo("IsLoading") And Map_GetMapID() <> 0 And Agent_GetAgentPtr(-2) <> 0 Then Return True
+			If Not Map_GetInstanceInfo("IsLoading") And Map_GetMapID() <> 0 And Agent_GetAgentPtr(-2) <> 0 Then
+				; A load can still report 0, 0. Walking from that position joins the wrong part of a route.
+				Local $l_h_Pos = TimerInit()
+				While Abs(Agent_GetAgentInfo(-2, "X")) < 1 And Abs(Agent_GetAgentInfo(-2, "Y")) < 1 And TimerDiff($l_h_Pos) < 8000
+					If $g_b_StoryPaused Or Story_ClientGone() Then Return False
+					Sleep(200)
+				WEnd
+				Return True
+			EndIf
 		EndIf
 		Sleep(200)
 	WEnd

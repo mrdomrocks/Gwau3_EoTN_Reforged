@@ -584,31 +584,36 @@ Func Story_InferStep()
 	Out("[Quest] Reading the quest log.")
 	Story_LogOpenQuests()
 	Story_LogObjectives($QUEST_KNOWLEDGEABLE_ASURA, "The Knowledgeable Asura")
+	Story_LogObjectives($QUEST_MISSING_VANGUARD, "The Missing Vanguard")
 	Local $l_ab[$STORY_STEP_COUNT]
-	For $i = 0 To $STORY_STEP_ASURA_REWARD
+	For $i = 0 To $STORY_STEP_VANGUARD_REWARD
 		Local $l_i_State = Story_StepState($i)
 		$l_ab[$i] = $g_ab_StepDone[$i]
 		If $l_i_State >= 0 Then $l_ab[$i] = ($l_i_State = 1)
 	Next
-	; The Asura line is the whole run. Access and the hall are only used when that quest is not in the log yet.
+	; Access and the hall are only used when neither umbrella quest is in the log yet.
 	If Story_HasQuest($QUEST_KNOWLEDGEABLE_ASURA) Or Story_ArcChildInLog($QUEST_KNOWLEDGEABLE_ASURA) Or Story_ArcState($QUEST_KNOWLEDGEABLE_ASURA) = 1 Then
 		$l_ab[$STORY_STEP_ACCESS] = True
 		$l_ab[$STORY_STEP_HUB] = True
 	EndIf
-	For $i = 0 To $STORY_STEP_ASURA_REWARD
+	If Story_HasQuest($QUEST_MISSING_VANGUARD) Or Story_ArcChildInLog($QUEST_MISSING_VANGUARD) Or Story_ArcState($QUEST_MISSING_VANGUARD) = 1 Then
+		$l_ab[$STORY_STEP_ACCESS] = True
+		$l_ab[$STORY_STEP_HUB] = True
+	EndIf
+	For $i = 0 To $STORY_STEP_VANGUARD_REWARD
 		$g_ab_StepDone[$i] = $l_ab[$i]
 	Next
-	$g_i_Step = $STORY_STEP_ASURA_END
-	For $i = $STORY_STEP_ASURA_REWARD To 0 Step -1
+	$g_i_Step = $STORY_STEP_RUN_END
+	For $i = $STORY_STEP_VANGUARD_REWARD To 0 Step -1
 		If Not $g_ab_StepDone[$i] Then $g_i_Step = $i
 	Next
-	If $g_i_Step >= $STORY_STEP_ASURA_FIRST And $g_i_Step <= $STORY_STEP_ASURA_REWARD Then
+	If $g_i_Step >= $STORY_STEP_ASURA_FIRST And $g_i_Step <= $STORY_STEP_VANGUARD_REWARD Then
 		$g_i_Step = Story_PreferHeldQuest($g_i_Step)
-		If $g_i_Step > $STORY_STEP_ASURA_REWARD Then $g_i_Step = $STORY_STEP_ASURA_END
+		If $g_i_Step > $STORY_STEP_VANGUARD_REWARD Then $g_i_Step = $STORY_STEP_RUN_END
 	EndIf
 	Story_SaveProgress()
-	If $g_i_Step >= $STORY_STEP_ASURA_END Then
-		Out("[Step] The Asura quest line is complete.")
+	If $g_i_Step >= $STORY_STEP_RUN_END Then
+		Out("[Step] The Asura and Ebon Vanguard quest lines are complete.")
 	Else
 		Out("[Step] Next step: " & $g_as_StepNames[$g_i_Step])
 	EndIf

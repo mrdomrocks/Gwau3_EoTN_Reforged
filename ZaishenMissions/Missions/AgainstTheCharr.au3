@@ -50,7 +50,7 @@ Func Msn_RunAgainstTheCharr()
         Local $l_b_In = Map_GetMapID() = $MSN_ATC_MAP
         If Not $l_b_In Then $l_b_In = Msn_AtcEnter()
         If $l_b_In And Msn_AtcMission() Then
-            Msn_AtcMapOut()
+            Msn_AtcMapOut($MSN_ATC_OUTPOST)
             Return True
         EndIf
         If Msn_ShouldStop() Then Return False
@@ -68,7 +68,7 @@ Func Msn_RunAgainstTheCharr()
         Msn_Log("Against the Charr (go " & $l_i_Attempt & " of " & Msn_Attempts($MSN_ATC_ATTEMPTS) & "): out to Grothmar Wardowns.")
         If Msn_AtcEnter() Then
             If Msn_AtcMission() Then
-                Msn_AtcMapOut()
+                Msn_AtcMapOut($MSN_ATC_OUTPOST)
                 Return True
             EndIf
         EndIf
@@ -183,8 +183,9 @@ Func Msn_AtcMission()
     Return True
 EndFunc
 
-; The mission ends in an explorable: past the cinematic, travel to Embark Beach
-Func Msn_AtcMapOut()
+; The mission ends in an explorable: past the cinematic, travel to the given outpost.
+; With no outpost, the older missions still leave through Embark Beach.
+Func Msn_AtcMapOut($a_i_Outpost = 0)
     Local $l_h_Wait = TimerInit()
     While Game_GetGameInfo("IsCinematic") And TimerDiff($l_h_Wait) < 30000
         Cinematic_SkipCinematic()
@@ -192,6 +193,14 @@ Func Msn_AtcMapOut()
     WEnd
     Sleep(1000)
     If Map_GetInstanceInfo("IsOutpost") Then Return
+    If $a_i_Outpost <> 0 Then
+        Msn_Log("The mission leaves us out in the explorable — travelling to the mission outpost.")
+        If Not Travel_To($a_i_Outpost) Then
+            Msn_Log("Couldn't travel out — resigning instead.")
+            Msn_LeaveMission($a_i_Outpost)
+        EndIf
+        Return
+    EndIf
     Msn_Log("The mission leaves us out in the explorable — travelling to Embark Beach.")
     If Not Msn_GoToEmbarkBeach() And Not Msn_AtcAwaitMap($MSN_MAP_EMBARK_BEACH, 30000) Then
         Msn_Log("Couldn't travel out — resigning instead.")
