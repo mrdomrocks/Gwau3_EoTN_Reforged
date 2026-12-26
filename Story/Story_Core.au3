@@ -73,7 +73,12 @@ Func Story_PlayingCinematic()
 	Return True
 EndFunc
 
+Func Story_ClientGone()
+	Return $g_i_ProcessID <> 0 And Not ProcessExists($g_i_ProcessID)
+EndFunc
+
 Func Story_SkipCinematic()
+	If Story_ClientGone() Then Return False
 	If Not Story_PlayingCinematic() Then
 		$g_b_CinematicLogged = False
 		Return False
@@ -93,6 +98,7 @@ Func Story_WaitCinematic($a_i_Start = 8000, $a_i_Play = 180000)
 	Local $l_b_Saw = False
 	While TimerDiff($l_h) < $a_i_Start
 		If $g_b_StoryPaused Then Return False
+		If Story_ClientGone() Then Return False
 		If Story_PlayingCinematic() Or Map_GetInstanceInfo("IsLoading") Then
 			$l_b_Saw = True
 			ExitLoop
@@ -103,6 +109,7 @@ Func Story_WaitCinematic($a_i_Start = 8000, $a_i_Play = 180000)
 	$l_h = TimerInit()
 	While Story_PlayingCinematic() Or Map_GetInstanceInfo("IsLoading")
 		If $g_b_StoryPaused Then Return False
+		If Story_ClientGone() Then Return False
 		If TimerDiff($l_h) > $a_i_Play Then
 			Out("[Move] Cinematic skip timed out")
 			Return False
@@ -117,14 +124,16 @@ Func Story_WaitReady($a_i_Timeout = 45000)
 	Local $l_h = TimerInit()
 	While TimerDiff($l_h) < $a_i_Timeout
 		If $g_b_StoryPaused Then Return False
+		If Story_ClientGone() Then Return False
 		Story_SkipCinematic()
-		If Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 Then
+		If Not Map_GetInstanceInfo("IsLoading") And Map_GetMapID() <> 0 And Agent_GetAgentPtr(-2) <> 0 Then
 			Sleep(400)
-			If Not Map_GetInstanceInfo("IsLoading") Then Return True
+			If Not Map_GetInstanceInfo("IsLoading") And Map_GetMapID() <> 0 And Agent_GetAgentPtr(-2) <> 0 Then Return True
 		EndIf
 		Sleep(200)
 	WEnd
-	Return Not Map_GetInstanceInfo("IsLoading")
+	If Story_ClientGone() Then Return False
+	Return Not Map_GetInstanceInfo("IsLoading") And Map_GetMapID() <> 0
 EndFunc
 
 Func Story_WaitMap($a_i_Map, $a_i_Timeout = 45000)
@@ -132,6 +141,7 @@ Func Story_WaitMap($a_i_Map, $a_i_Timeout = 45000)
 	Local $l_h = TimerInit()
 	While TimerDiff($l_h) < $a_i_Timeout
 		If $g_b_StoryPaused Then Return False
+		If Story_ClientGone() Then Return False
 		Story_SkipCinematic()
 		If Story_MapMatches(Map_GetMapID(), $l_i_Want) And Not Map_GetInstanceInfo("IsLoading") Then Return Story_WaitReady()
 		Sleep(200)
@@ -287,9 +297,19 @@ Func Story_PathLayer($a_v_Layer)
 	Return Number($a_v_Layer)
 EndFunc
 
+; True while the client is in a map and the controlled character can be read.
+Func Story_ClientReady()
+	If Story_ClientGone() Then Return False
+	If Map_GetInstanceInfo("IsLoading") Then Return False
+	If Map_GetMapID() = 0 Then Return False
+	If Agent_GetAgentPtr(-2) = 0 Then Return False
+	Return True
+EndFunc
+
 ; Sends a move with Map_Move. The layer write is left unused: a plane value the client rejects leaves the character standing.
 Func Story_SendMove($a_f_X, $a_f_Y, $a_i_Layer)
 	#forceref $a_i_Layer
+	If Not Story_ClientReady() Then Return
 	Map_Move($a_f_X, $a_f_Y, 0)
 	Sleep(200)
 EndFunc
@@ -309,6 +329,10 @@ Func Story_WalkPath($a_f_X, $a_f_Y, $a_b_Combat)
 	While TimerDiff($l_h) < 180000
 		If $g_b_StoryPaused Then Return False
 		Story_SkipCinematic()
+		If Not Story_ClientReady() Then
+			If Map_GetInstanceInfo("IsLoading") And Story_WaitReady() And Map_GetMapID() <> $l_i_Start Then Return True
+			If Not Story_ClientReady() Then Return False
+		EndIf
 		If Map_GetMapID() <> $l_i_Start Then Return True
 		If Story_IsWiped() Then Return False
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
@@ -369,6 +393,13 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 	While TimerDiff($l_h) < $a_i_Timeout
 		If $g_b_StoryPaused Then Return False
 		Story_SkipCinematic()
+		If Story_ClientGone() Then Return False
+		If Map_GetInstanceInfo("IsLoading") Then
+			If Not Story_WaitReady() Then Return False
+			If Map_GetMapID() <> $l_i_Start Then Return True
+			ContinueLoop
+		EndIf
+		If Map_GetMapID() = 0 Then Return False
 		If Map_GetMapID() <> $l_i_Start Then Return True
 		If Story_IsWiped() Then Return False
 		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
@@ -395,7 +426,7 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 		EndIf
 		$l_f_Last = $l_f_Now
 		If $l_i_Stuck >= 12 Then
-			Map_Move($a_f_X + Random(-180, 180), $a_f_Y + Random(-180, 180), 0)
+			Story_SendMove($a_f_X + Random(-180, 180), $a_f_Y + Random(-180, 180), 0)
 			Sleep(300)
 			$l_i_Stuck = 0
 		EndIf
@@ -405,6 +436,10 @@ EndFunc
 
 Func Story_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = True)
 	If $g_b_StoryPaused Then Return False
+	If Not Story_ClientReady() Then
+		If Not Story_WaitReady() Then Return False
+	EndIf
+	If Not Story_ClientReady() Then Return False
 	If Story_IsWiped() Then Return False
 	Local $l_i_Start = Map_GetMapID()
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
@@ -565,10 +600,16 @@ Func Story_Exit($a_f_X, $a_f_Y, $a_i_Map)
 	Local $i
 	For $i = 1 To 8
 		If Map_GetMapID() <> $l_i_Start Then ExitLoop
-		Map_Move($a_f_X, $a_f_Y, 0)
+		If Map_GetInstanceInfo("IsLoading") Then ExitLoop
+		If Story_ClientGone() Then Return False
+		If Not Story_ClientReady() Then
+			Sleep(400)
+			ContinueLoop
+		EndIf
+		Story_SendMove($a_f_X, $a_f_Y, 0)
 		Sleep(400)
 	Next
-	If Map_GetMapID() <> $l_i_Start Then Return Story_WaitMap($a_i_Map, 30000) Or Story_WaitReady()
+	If Map_GetMapID() <> $l_i_Start Or Map_GetInstanceInfo("IsLoading") Then Return Story_WaitMap($a_i_Map, 30000) Or Story_WaitReady()
 	Out("[Move] Did not leave through " & Round($a_f_X) & ", " & Round($a_f_Y))
 	Return False
 EndFunc
@@ -697,10 +738,11 @@ Func Story_Approach($a_i_Agent, $a_i_Timeout = 8000)
 		If $g_b_StoryPaused Then Return False
 		If Agent_GetAgentPtr($a_i_Agent) = 0 Then Return False
 		If Agent_GetDistance($a_i_Agent) < $STORY_TALK Then Return True
+		If Not Story_ClientReady() Then Return False
 		If Agent_GetDistance($a_i_Agent) > 600 Then
 			Story_MoveTo(Agent_GetAgentInfo($a_i_Agent, "X"), Agent_GetAgentInfo($a_i_Agent, "Y"), Story_ShouldFight())
 		Else
-			Map_Move(Agent_GetAgentInfo($a_i_Agent, "X"), Agent_GetAgentInfo($a_i_Agent, "Y"), 0)
+			Story_SendMove(Agent_GetAgentInfo($a_i_Agent, "X"), Agent_GetAgentInfo($a_i_Agent, "Y"), 0)
 		EndIf
 		Sleep(200)
 	WEnd

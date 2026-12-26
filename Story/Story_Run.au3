@@ -370,7 +370,7 @@ Func Story_EnterHall()
 	Local $i
 	For $i = 1 To 8
 		If Map_GetMapID() = $MAP_HOM Then Return Story_WaitReady()
-		Map_Move(-5198, 5595, 0)
+		Story_SendMove(-5198, 5595, 0)
 		If Map_WaitMapLoading($MAP_HOM, -1, 4000) Then Return True
 	Next
 	Return Map_GetMapID() = $MAP_HOM

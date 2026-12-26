@@ -101,6 +101,15 @@ Log_SetDebugMode(False)
 While 1
 	Sleep(80)
 	If $g_i_PendingStepPick >= 0 Then Story_ApplyStepPick()
+	If $g_b_BotCoreInitialized And Story_ClientGone() Then
+		$g_b_StoryRunning = False
+		$g_b_StoryPaused = True
+		$g_b_BotCoreInitialized = False
+		Out("Guild Wars closed. Attach again after the character is back in game.")
+		GUICtrlSetData($g_h_StartButton, "Start")
+		GUICtrlSetState($g_h_StartButton, $GUI_ENABLE)
+		GUICtrlSetState($g_h_PauseButton, $GUI_DISABLE)
+	EndIf
 	Story_RefreshQuestLog()
 	If $g_b_BotCoreInitialized And $g_b_StoryRunning And Not $g_b_StoryPaused Then
 		Story_SkipCinematic()
