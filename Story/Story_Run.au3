@@ -157,6 +157,9 @@ EndFunc
 Func Story_EnsureUnlocked($a_i_Map)
 	Story_WaitReady(15000)
 	If Story_LogOutpostCheck($a_i_Map) Then Return True
+	; The bit can stay clear after the outpost is open. Travel once before walking the unlock route.
+	If Story_Travel($a_i_Map) And Story_OutpostOpen($a_i_Map) Then Return True
+	If $g_b_StoryPaused Then Return False
 	Local $l_i_Row = -1
 	Local $i
 	For $i = 0 To UBound($g_a_StoryOutposts) - 1

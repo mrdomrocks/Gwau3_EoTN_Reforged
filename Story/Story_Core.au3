@@ -518,15 +518,13 @@ EndFunc
 Func Story_Travel($a_i_Map, $a_s_What = "")
 	$a_i_Map = Story_ResolveMap($a_i_Map)
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
-	; An unlocked outpost is travelled to. The walk is for an outpost that is still locked.
-	If Not Story_LogOutpostCheck($a_i_Map) Then
-		If Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
-		Return False
-	EndIf
+	; The unlock bit can stay clear after the outpost is open, so travel is tried before any walk.
+	Local $l_b_Open = Story_LogOutpostCheck($a_i_Map)
 	If Map_GetInstanceInfo("IsExplorable") Then
 		Map_ReturnToOutpost()
 		Story_WaitReady(45000)
 		If Story_ArrivedTravel($a_i_Map) Then Return True
+		$l_b_Open = Story_LogOutpostCheck($a_i_Map)
 	EndIf
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
 	Local $l_i_Try
@@ -561,7 +559,11 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 	If $g_b_StoryPaused Then Return False
 	; A story outpost that refused the packet is walked now. The client command has already been ignored for Rata Sum.
 	If Story_IsStoryOutpost($a_i_Map) Then
-		Out("[Move] Travel to map " & $a_i_Map & " failed")
+		If $l_b_Open Then
+			Out("[Move] Travel to map " & $a_i_Map & " failed")
+		Else
+			Out("[Move] Map " & $a_i_Map & " is still locked, and travel did not leave.")
+		EndIf
 		If Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
 		Return False
 	EndIf
