@@ -494,6 +494,7 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 			Sleep(1500)
 		EndIf
 		Out("[Move] Travel to map " & $a_i_Map & " (try " & $l_i_Try & " of " & $l_i_Tries & ")")
+		Map_InitMapIsLoaded()
 		If $l_i_Try = 1 Then
 			Map_MoveMap($a_i_Map, Map_GetCharacterInfo("Region"), 0, Map_GetCharacterInfo("Language"))
 		Else
@@ -509,6 +510,12 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 		Out("[Move] The game did not travel. Still in map " & Map_GetMapID() & ", region " & Map_GetCharacterInfo("Region") & ", language " & Map_GetCharacterInfo("Language") & ", party of " & Story_PartySize() & ", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ", unlocked " & Story_MapUnlocked($a_i_Map) & ".")
 	Next
 	If $g_b_StoryPaused Then Return False
+	; A story outpost that refused the packet is walked now. The client command has already been ignored for Rata Sum.
+	If Story_IsStoryOutpost($a_i_Map) Then
+		Out("[Move] Travel to map " & $a_i_Map & " failed")
+		If Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
+		Return False
+	EndIf
 	; The client travel command, in case the party travel packet was ignored.
 	Out("[Move] Travel to map " & $a_i_Map & " by the client command")
 	Ui_MoveMap($a_i_Map, Map_GetCharacterInfo("Region"), Map_GetCharacterInfo("Language"), 0)

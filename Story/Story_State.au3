@@ -172,7 +172,7 @@ Func Story_ObjectiveLines($a_i_Quest)
 	Local $l_h = TimerInit()
 	Local $l_h_Ask = 0
 	Local $l_i_Asked = 0
-	While $l_s_Codes = "" And TimerDiff($l_h) < 12000 And Story_HasQuest($a_i_Quest)
+	While $l_s_Codes = "" And TimerDiff($l_h) < 4000 And Story_HasQuest($a_i_Quest)
 		If $l_i_Asked = 0 Or TimerDiff($l_h_Ask) > 4000 Then
 			; Making the quest the active one also has the game send them.
 			If $l_i_Asked = 1 Then
@@ -579,6 +579,7 @@ Func Story_InferStep()
 	; The log reads empty for a moment after a map load.
 	If Not Story_AnyStoryQuestInLog() Then Sleep(3000)
 	Story_ForgetObjectives()
+	Out("[Quest] Reading the quest log.")
 	Story_LogOpenQuests()
 	Story_LogObjectives($QUEST_KNOWLEDGEABLE_ASURA, "The Knowledgeable Asura")
 	Story_LogObjectives($QUEST_MISSING_VANGUARD, "The Missing Vanguard")
