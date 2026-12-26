@@ -83,7 +83,7 @@ Func Story_TalkToPyre()
 	Out("[Quest] Speaking to Pyre Fierceshot.")
 	Local $l_i_Pyre = Story_FindByName("Pyre Fierceshot", 5000)
 	If $l_i_Pyre = 0 Then
-		Story_MoveTo(19009, 589, True)
+		If Not Story_WalkGrothmarToPyre() Then Return False
 		$l_i_Pyre = Story_FindByName("Pyre Fierceshot", 5000)
 	EndIf
 	If $l_i_Pyre = 0 Then
@@ -96,6 +96,42 @@ Func Story_TalkToPyre()
 		Return False
 	EndIf
 	Return True
+EndFunc
+
+; The camp is east of the Wardowns road. A straight walk across the map stalls, so follow the recorded Dawn points.
+Func Story_WalkGrothmarToPyre()
+	Local $l_as = Story_RecipeSteps("the_dawn_of_rebellion")
+	Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+	Local $l_i_Best = -1
+	Local $l_f_Best = 999999
+	Local $l_b_OnRoad = False
+	Local $i
+	For $i = 0 To UBound($l_as) - 1
+		If $l_as[$i] = "exit|-21791|12596|649" Then
+			$l_b_OnRoad = True
+			ContinueLoop
+		EndIf
+		If $l_as[$i] = "dialog|Pyre Fierceshot|0x838C01" Then ExitLoop
+		If Not $l_b_OnRoad Then ContinueLoop
+		Local $l_as_Part = StringSplit($l_as[$i], "|", 2)
+		If UBound($l_as_Part) < 3 Or $l_as_Part[0] <> "move" Then ContinueLoop
+		Local $l_f_Dist = Sqrt(($l_as_Part[1] - $l_f_X) ^ 2 + ($l_as_Part[2] - $l_f_Y) ^ 2)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	If $l_i_Best < 0 Then Return False
+	Out("[Move] Walking the Grothmar road to Pyre Fierceshot.")
+	For $i = $l_i_Best To UBound($l_as) - 1
+		If $g_b_StoryPaused Then Return False
+		If $l_as[$i] = "dialog|Pyre Fierceshot|0x838C01" Then Return True
+		Local $l_as_Step = StringSplit($l_as[$i], "|", 2)
+		If UBound($l_as_Step) < 3 Or $l_as_Step[0] <> "move" Then ContinueLoop
+		If Not Story_MoveTo($l_as_Step[1], $l_as_Step[2], True) Then Return False
+	Next
+	Return Agent_GetDistanceToXY(19009, 589) < 1200
 EndFunc
 
 ; The action that accepts the quest, or -1.
