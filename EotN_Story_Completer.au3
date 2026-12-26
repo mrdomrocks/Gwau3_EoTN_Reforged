@@ -67,8 +67,15 @@ For $i = 0 To $STORY_STEP_COUNT - 1
 	$g_ab_StepDone[$i] = False
 Next
 
-$g_h_LogEdit = GUICtrlCreateEdit("", 16, 112, 356, 388, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
+$g_h_LogEdit = GUICtrlCreateEdit("", 16, 112, 356, 156, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
 $g_s_Log_Callback = "Story_LogCallback"
+
+GUICtrlCreateLabel("Quest log:", 16, 276, 80, 18)
+$g_h_QuestList = GUICtrlCreateListView("Quest|State", 16, 296, 356, 204, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
+_GUICtrlListView_SetExtendedListViewStyle($g_h_QuestList, $LVS_EX_FULLROWSELECT)
+_GUICtrlListView_SetColumnWidth($g_h_QuestList, 0, 246)
+_GUICtrlListView_SetColumnWidth($g_h_QuestList, 1, 86)
+Story_RefreshQuestLog(True)
 
 GUICtrlCreateTabItem("Team")
 TeamGui_Create(20, 42, 640, Story_TeamWhats(), Story_NormName(GUICtrlRead($g_h_NameCombo)))
@@ -91,6 +98,7 @@ Log_SetDebugMode(False)
 While 1
 	Sleep(80)
 	If $g_i_PendingStepPick >= 0 Then Story_ApplyStepPick()
+	Story_RefreshQuestLog()
 	If $g_b_BotCoreInitialized And $g_b_StoryRunning And Not $g_b_StoryPaused Then
 		Story_SkipCinematic()
 		If $g_b_NeedResume Then
@@ -195,6 +203,7 @@ Func Story_Attach()
 	$g_b_BotCoreInitialized = True
 	$g_i_ProcessID = $l_i_Pid
 	TeamGui_SetChar($g_s_CharName)
+	Story_RefreshQuestLog(True)
 	Return True
 EndFunc
 
@@ -230,6 +239,34 @@ Func TogglePause()
 		GUICtrlSetData($g_h_StartButton, "Running")
 		GUICtrlSetState($g_h_StartButton, $GUI_DISABLE)
 	EndIf
+EndFunc
+
+; The quests in the character's log. Read only while attached, and not on every pass of the loop.
+Func Story_RefreshQuestLog($a_b_Force = False)
+	If $g_h_QuestList = 0 Then Return
+	If Not $a_b_Force And $g_h_QuestListRead <> 0 And TimerDiff($g_h_QuestListRead) < 2000 Then Return
+	$g_h_QuestListRead = TimerInit()
+	Local $l_s_Shown = ""
+	If Not $g_b_BotCoreInitialized Then
+		$l_s_Shown = "Attach to read the quest log|" & @LF
+	Else
+		Local $l_ai = Story_QuestLogIds()
+		Local $i
+		For $i = 1 To $l_ai[0]
+			Local $l_s_State = "open"
+			If Quest_GetQuestInfo($l_ai[$i], "IsCompleted") Then $l_s_State = "ready"
+			$l_s_Shown &= Story_QuestTitle($l_ai[$i]) & "|" & $l_s_State & @LF
+		Next
+		If $l_s_Shown = "" Then $l_s_Shown = "No quests in the log|" & @LF
+	EndIf
+	If $l_s_Shown = $g_s_QuestListShown Then Return
+	$g_s_QuestListShown = $l_s_Shown
+	_GUICtrlListView_DeleteAllItems($g_h_QuestList)
+	Local $l_as = StringSplit(StringTrimRight($l_s_Shown, 1), @LF, 2)
+	Local $l_i
+	For $l_i = 0 To UBound($l_as) - 1
+		GUICtrlCreateListViewItem($l_as[$l_i], $g_h_QuestList)
+	Next
 EndFunc
 
 Func Story_RefreshList()

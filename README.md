@@ -10,7 +10,7 @@ The recorded routes, dialog ids, and quest steps come from [Py4GW Reforged](http
 2. Launch Guild Wars and log the character in.
 3. Run `EotN_Story_Completer.au3` with AutoIt3 x86.
    On Windows the script asks for administrator rights so it can read the client. On Linux under Wine it stays in the current process; launch it inside the same Wine prefix as Guild Wars.
-4. Pick the character and click Start.
+4. Pick the character and click Attach, or Start. The quest log list then shows every quest in that character's log.
 
 The bot sets normal mode and puts the party together from the Team tab.
 
@@ -29,7 +29,7 @@ Teams are kept in `Teams.ini` beside the script, in the Zaishen runner's format,
 
 ### How it finds its place
 
-On Start the bot reads the quest log and works out the next step from it:
+On Attach or Start the bot reads the quest log the same way the Zaishen runner does: it walks the log entries and keeps each quest id. The quest log list shows those quests, and Start uses them to work out the next step:
 
 - A quest in the log is open, and so is everything after it in the same arc. The quests before it in that arc are finished.
 - The First Vision gives The Knowledgeable Asura, The Missing Vanguard and Northern Allies together. When one is gone while another is still there, its arc has been handed in.

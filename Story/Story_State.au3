@@ -451,6 +451,90 @@ Func Story_QuestSettled($a_i_Quest)
 	Return Story_PlanState($l_i_Row) = 1
 EndFunc
 
+; Name of a story quest, or the quest id when the story does not use that quest.
+Func Story_QuestTitle($a_i_Quest)
+	Switch $a_i_Quest
+		Case $QUEST_EARTH_MOVE
+			Return "I Feel the Earth Move Under Cantha's Feet"
+		Case $QUEST_HOLE_OF_ISTAN
+			Return "Hole of Istan"
+		Case $QUEST_WHAT_LIES_BENEATH
+			Return "What Lies Beneath"
+		Case $QUEST_BEGINNING_OF_THE_END
+			Return "The Beginning of the End"
+		Case $QUEST_AGAINST_DESTROYERS
+			Return "Against the Destroyers"
+		Case $QUEST_KNOWLEDGEABLE_ASURA
+			Return "The Knowledgeable Asura"
+		Case $QUEST_MISSING_VANGUARD
+			Return "The Missing Vanguard"
+		Case $QUEST_NORTHERN_ALLIES
+			Return "Northern Allies"
+		Case $QUEST_FINDING_GADD
+			Return "Finding Gadd"
+		Case $QUEST_BLOODSTONE
+			Return "Finding the Bloodstone"
+		Case $QUEST_LAB
+			Return "Lab Space"
+		Case $QUEST_GOLEMANCER
+			Return "The Elusive Golemancer"
+		Case $QUEST_LITTLE_HELP
+			Return "A Little Help"
+		Case $QUEST_GOLEM
+			Return "G.O.L.E.M."
+		Case $QUEST_SEARCH
+			Return "Search for the Ebon Vanguard"
+		Case $QUEST_CHARR
+			Return "Against the Charr"
+		Case $QUEST_DAWN
+			Return "The Dawn of Rebellion"
+		Case $QUEST_WARBAND
+			Return "Warband of Brothers"
+		Case $QUEST_MUST_BE_DONE
+			Return "What Must Be Done"
+		Case $QUEST_ASSAULT
+			Return "Assault on the Stronghold"
+		Case $QUEST_TRACKING
+			Return "Tracking the Nornbear"
+		Case $QUEST_CURSE
+			Return "Curse of the Nornbear"
+		Case $QUEST_FLAMES
+			Return "Flames of the Bear Spirit"
+		Case $QUEST_BLOOD
+			Return "Blood Washes Blood"
+		Case $QUEST_VISION
+			Return "Vision of the Raven Spirit"
+		Case $QUEST_GATE
+			Return "A Gate Too Far"
+		Case $QUEST_HEART
+			Return "Heart of the Shiverpeaks"
+		Case $QUEST_DEPTHS
+			Return "Destruction's Depths"
+		Case $QUEST_HEROES
+			Return "A Time for Heroes"
+	EndSwitch
+	Return "Quest " & $a_i_Quest
+EndFunc
+
+; Every quest id in the log, the same walk the Zaishen runner uses: entries 0x34 apart, quest id first.
+Func Story_QuestLogIds()
+	Local $l_ai[1] = [0]
+	Local $l_p_Log = World_GetWorldInfo("QuestLog")
+	Local $l_i_Size = World_GetWorldInfo("QuestLogSize")
+	If $l_p_Log = 0 Or $l_i_Size <= 0 Then Return $l_ai
+	Local $l_i_Count = 0
+	Local $i
+	For $i = 0 To $l_i_Size - 1
+		Local $l_i_Quest = Memory_Read($l_p_Log + $i * 0x34, "long")
+		If $l_i_Quest <= 0 Then ContinueLoop
+		$l_i_Count += 1
+		ReDim $l_ai[$l_i_Count + 1]
+		$l_ai[$l_i_Count] = $l_i_Quest
+	Next
+	$l_ai[0] = $l_i_Count
+	Return $l_ai
+EndFunc
+
 Func Story_LogOpenQuests()
 	Local $l_s = ""
 	Local $i
