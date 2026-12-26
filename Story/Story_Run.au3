@@ -83,7 +83,6 @@ Func Story_DoAction($a_s_Step)
 				Out("[Move] Map " & $l_i_Map & " is locked. Not walking from here.")
 				Return False
 			EndIf
-			Story_PrepareParty()
 			Return Story_Travel($l_i_Map)
 		Case "move"
 			Return Story_MoveTo(Number($l_as[1]), Number($l_as[2]), True)
@@ -413,8 +412,7 @@ Func Story_RunMission($a_s_Key, $a_i_Quest, $a_i_Outpost)
 		Return False
 	EndIf
 	If Map_GetInstanceInfo("IsOutpost") Then
-		If Story_MapUnlocked($a_i_Outpost) Then Story_Travel($a_i_Outpost)
-		Story_PrepareParty()
+		If Story_MapUnlocked($a_i_Outpost) Then Story_Travel($a_i_Outpost, "Mission: " & $l_s_Zaishen)
 	EndIf
 	If Story_ZaishenMission($l_s_Zaishen, $a_i_Quest) Then Return True
 	If Not $g_b_StoryPaused And Not Story_HasQuest($a_i_Quest) Then

@@ -422,7 +422,7 @@ Func Story_RecoverWipe()
 	Return Story_WaitReady(60000)
 EndFunc
 
-Func Story_Travel($a_i_Map)
+Func Story_Travel($a_i_Map, $a_s_What = "")
 	$a_i_Map = Story_ResolveMap($a_i_Map)
 	If Story_MapMatches(Map_GetMapID(), $a_i_Map) And Map_GetInstanceInfo("IsOutpost") Then Return Story_WaitReady()
 	If Not Story_MapUnlocked($a_i_Map) And Not Story_MapMatches(Map_GetMapID(), $a_i_Map) Then
@@ -443,7 +443,7 @@ Func Story_Travel($a_i_Map)
 			Party_LeaveGroup(True)
 			Sleep(1500)
 		Else
-			Story_PrepareParty()
+			Story_PrepareParty($a_s_What, $a_i_Map)
 			Local $l_i_Max = Number(Map_GetAreaInfo($a_i_Map, "MaxPartySize"))
 			If $l_i_Max > 0 And Story_PartySize() > $l_i_Max Then
 				Out("[Move] The party of " & Story_PartySize() & " is over that outpost's limit of " & $l_i_Max & ". Clearing it.")
@@ -459,7 +459,9 @@ Func Story_Travel($a_i_Map)
 		EndIf
 		If Story_WaitTravel($a_i_Map) Then
 			$g_b_SkillCacheReady = False
-			Return Story_WaitReady()
+			If Not Story_WaitReady() Then Return False
+			; The party was cut for a smaller outpost, or cleared to get the travel through.
+			Return Story_PrepareParty($a_s_What)
 		EndIf
 		Out("[Move] The game did not travel. Still in map " & Map_GetMapID() & ", region " & Map_GetCharacterInfo("Region") & ", language " & Map_GetCharacterInfo("Language") & ", party of " & Story_PartySize() & ", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ".")
 	Next
@@ -881,10 +883,12 @@ Func Story_AddHenchmen()
 	Next
 EndFunc
 
-Func Story_PrepareParty()
+; A team saved on the Team tab comes first. $a_s_What: "Mission: <name>". $a_i_Outpost: where the party is going.
+Func Story_PrepareParty($a_s_What = "", $a_i_Outpost = 0)
 	If Not Map_GetInstanceInfo("IsOutpost") Then Return True
 	Ui_SetDifficulty(False)
 	Sleep(200)
+	If Story_LoadSavedTeam($a_s_What, $a_i_Outpost) Then Return True
 	Story_TryAddHero($GC_I_HERO_ID_GWEN, "OQhkAsC8gFKgGckjHFRUGCA")
 	Story_TryAddHero($GC_I_HERO_ID_VEKK, "OgVDI8gsCawROeUEtZIA")
 	Story_TryAddHero($GC_I_HERO_ID_OGDEN_STONEHEALER, "OwUUMsG/E4GgMnZskzkIZQAA")
@@ -895,6 +899,7 @@ Func Story_PrepareParty()
 	Story_TryAddHero($GC_I_HERO_ID_PYRE_FIERCESHOT, "")
 	Story_TryAddHero($GC_I_HERO_ID_LIVIA, "")
 	If Story_HeroCount() = 0 Then Story_AddHenchmen()
+	Story_RememberTeam()
 	Return True
 EndFunc
 

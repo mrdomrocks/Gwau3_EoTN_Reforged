@@ -12,7 +12,20 @@ The recorded routes, dialog ids, and quest steps come from [Py4GW Reforged](http
    On Windows the script asks for administrator rights so it can read the client. On Linux under Wine it stays in the current process; launch it inside the same Wine prefix as Guild Wars.
 4. Pick the character and click Start.
 
-The bot sets normal mode, adds unlocked heroes (Gwen, Vekk, Ogden, and any other story heroes already available), and fills with henchmen only when no hero can be added.
+The bot sets normal mode and puts the party together from the Team tab.
+
+### Teams
+
+The Team tab is the one from the Zaishen runner. Each character has a default team for 4, 6 and 8 player outposts, and any mission in the story can have its own.
+
+- **Attach** on the Story tab connects to the character without starting the story. **Fill from party** and **Load into party** need it.
+- Pick what the team is for, choose heroes, behaviours and build codes, then **Save team**. **Fill from party** reads the party you have now. A blank build code keeps the hero's own bar.
+- **Use default** deletes what is saved for that entry.
+- A mission with no team of its own, or an empty one, uses the default for the outpost's party size. If that is not saved either, the bot adds the story heroes it can (Gwen, Vekk, Ogden, Mox, Olias, Jora, Xandra, Pyre, Livia), and henchmen only when no hero joins.
+- A saved team is loaded once and then left alone. It loads again when the party, a hero's skills or the saved team changes.
+- **Load into party** is refused while the story runs. Saving is not, and the new team is used at the next outpost.
+
+Teams are kept in `Teams.ini` beside the script, in the Zaishen runner's format, so a `Teams.ini` from the runner can be copied in. Presets are kept in `Presets\Saved\Teams`.
 
 ### How it finds its place
 
@@ -68,7 +81,7 @@ This is a normal-mode primary-story completer. It does not run hard mode, dungeo
 
 The character should already be able to leave the starter island and reach Kaineng Center, Lion's Arch, or Kamadan. A Factions character that has finished the Factions Character Leveler through the Eye of the North pool can start from the Hall of Monuments row.
 
-Mission fights depend on the character's own skill bar and the hero bars already on the heroes. The bot loads the Factions leveler bars for Gwen, Vekk, Ogden, Mox, and Olias when those heroes join. A `Teams.ini` beside the script is used only when a mission team has been saved there; otherwise the story party is kept.
+Mission fights depend on the character's own skill bar and the builds in the saved team. Without a saved team, the bot loads the Factions leveler bars for Gwen, Vekk, Ogden, Mox, and Olias when those heroes join.
 
 Wintersday outposts are used when Lion's Arch, Kamadan, or Eye of the North is the event map.
 

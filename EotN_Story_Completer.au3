@@ -14,6 +14,7 @@ Story_EnsureAdmin()
 #include "Story/Story_Core.au3"
 #include "Story/Story_Recipes.au3"
 #include "Zaishen_Load.au3"
+#include "Story/Story_Team.au3"
 #include "Story/Story_State.au3"
 #include "Story/Story_Run.au3"
 
@@ -26,43 +27,52 @@ Global $g_b_BotCoreInitialized = False
 #Region GUI
 $g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 680, 520, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
 GUISetBkColor(0xEAEAEA, $g_h_MainGui)
-GUICtrlCreateGroup("Normal mode story", 8, 8, 664, 504)
+GUICtrlCreateTab(8, 8, 664, 504)
+GUICtrlCreateTabItem("Story")
 
-Global $g_h_NameCombo = GUICtrlCreateCombo("", 24, 32, 200, 25, BitOR($CBS_DROPDOWN, $CBS_AUTOHSCROLL))
+Global $g_h_NameCombo = GUICtrlCreateCombo("", 24, 40, 200, 25, BitOR($CBS_DROPDOWN, $CBS_AUTOHSCROLL))
 Story_FillNameCombo()
 
-Global $g_h_OnTopCheckbox = GUICtrlCreateCheckbox("On Top", 240, 31, 70, 24)
+Global $g_h_OnTopCheckbox = GUICtrlCreateCheckbox("On Top", 232, 39, 60, 24)
 GUICtrlSetState($g_h_OnTopCheckbox, $GUI_CHECKED)
 GUICtrlSetOnEvent($g_h_OnTopCheckbox, "GuiButtonHandler")
 
-Global $g_h_StartButton = GUICtrlCreateButton("Start", 24, 72, 80, 25)
+Global $g_h_AttachButton = GUICtrlCreateButton("Attach", 296, 39, 76, 25)
+GUICtrlSetOnEvent($g_h_AttachButton, "GuiButtonHandler")
+GUICtrlSetTip($g_h_AttachButton, "Connects to the character without starting, to set up teams on the Team tab.")
+
+Global $g_h_StartButton = GUICtrlCreateButton("Start", 24, 76, 80, 25)
 GUICtrlSetOnEvent($g_h_StartButton, "GuiButtonHandler")
 
-Global $g_h_PauseButton = GUICtrlCreateButton("Pause", 112, 72, 80, 25)
+Global $g_h_PauseButton = GUICtrlCreateButton("Pause", 112, 76, 80, 25)
 GUICtrlSetOnEvent($g_h_PauseButton, "GuiButtonHandler")
 GUICtrlSetState($g_h_PauseButton, $GUI_DISABLE)
 
-Global $g_h_RefreshButton = GUICtrlCreateButton("Refresh", 200, 72, 80, 25)
+Global $g_h_RefreshButton = GUICtrlCreateButton("Refresh", 200, 76, 80, 25)
 GUICtrlSetOnEvent($g_h_RefreshButton, "GuiButtonHandler")
 
 Global $g_h_DummyDefault = GUICtrlCreateButton("", -200, -200, 1, 1)
 GUICtrlSetState($g_h_DummyDefault, BitOR($GUI_HIDE, $GUI_DEFBUTTON))
 
-GUICtrlCreateLabel("Progress:", 300, 76, 80, 20)
-Global $g_h_StepList = GUICtrlCreateListView("Step", 384, 32, 270, 460, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOCOLUMNHEADER, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
+GUICtrlCreateLabel("Progress:", 316, 80, 56, 20)
+Global $g_h_StepList = GUICtrlCreateListView("Step", 384, 40, 270, 460, BitOR($LVS_REPORT, $LVS_SINGLESEL, $LVS_SHOWSELALWAYS, $LVS_NOCOLUMNHEADER, $LVS_NOSORTHEADER), $WS_EX_CLIENTEDGE)
 _GUICtrlListView_SetExtendedListViewStyle($g_h_StepList, $LVS_EX_FULLROWSELECT)
 _GUICtrlListView_SetColumnWidth($g_h_StepList, 0, 246)
+Global $g_ah_StepItem[$STORY_STEP_COUNT]
 Local $i
 For $i = 0 To $STORY_STEP_COUNT - 1
-	GUICtrlCreateListViewItem($g_as_StepNames[$i], $g_h_StepList)
+	$g_ah_StepItem[$i] = GUICtrlCreateListViewItem($g_as_StepNames[$i], $g_h_StepList)
+	GUICtrlSetOnEvent($g_ah_StepItem[$i], "Story_OnPickStep")
 	$g_ab_StepDone[$i] = False
 Next
-GUICtrlSetOnEvent($g_h_StepList, "GuiButtonHandler")
 
-$g_h_LogEdit = GUICtrlCreateEdit("", 16, 112, 356, 380, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
+$g_h_LogEdit = GUICtrlCreateEdit("", 16, 112, 356, 388, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
 $g_s_Log_Callback = "Story_LogCallback"
 
-GUICtrlCreateGroup("", -99, -99, 1, 1)
+GUICtrlCreateTabItem("Team")
+TeamGui_Create(20, 42, 640, Story_TeamWhats(), Story_NormName(GUICtrlRead($g_h_NameCombo)))
+$g_h_TeamStatus = GUICtrlCreateLabel("", 20, 430, 640, 64)
+GUICtrlCreateTabItem("")
 GUISetOnEvent($GUI_EVENT_CLOSE, "_Exit")
 GUISetState(@SW_SHOW)
 #EndRegion GUI
@@ -154,13 +164,15 @@ Func Story_FindGwPid($a_s_Wanted)
 	Return 0
 EndFunc
 
-Func StartBot()
+; Connects to the client. The story does not run until Start.
+Func Story_Attach()
+	If $g_b_BotCoreInitialized Then Return True
 	Local $l_s_Name = Story_NormName(GUICtrlRead($g_h_NameCombo))
 	Local $l_i_Pid = Story_FindGwPid($l_s_Name)
 	If $l_i_Pid = 0 Then
 		Out("Guild Wars is not running, or the named character is not logged in.")
 		MsgBox(16, "Error", "Could not find a Guild Wars client for '" & $l_s_Name & "'.")
-		Return
+		Return False
 	EndIf
 	$g_p_BasePointer = 0
 	$g_h_GWWindow = 0
@@ -168,7 +180,7 @@ Func StartBot()
 	If $g_h_GWProcess = 0 Or $g_p_BasePointer = 0 Then
 		Out("Could not read Guild Wars. Run AutoIt as administrator.")
 		MsgBox(16, "Error", "Pattern scan failed. Guild Wars may have updated, or AutoIt needs administrator rights.")
-		Return
+		Return False
 	EndIf
 	$g_s_CharName = Story_NormName(Player_GetCharName())
 	$g_s_MainCharName = $g_s_CharName
@@ -177,16 +189,24 @@ Func StartBot()
 
 	GUICtrlSetState($g_h_NameCombo, $GUI_DISABLE)
 	GUICtrlSetState($g_h_RefreshButton, $GUI_DISABLE)
+	GUICtrlSetState($g_h_AttachButton, $GUI_DISABLE)
+	WinSetTitle($g_h_MainGui, "", $g_s_CharName & " - " & $GC_S_BOT_TITLE)
+	$g_b_BotCoreInitialized = True
+	$g_i_ProcessID = $l_i_Pid
+	TeamGui_SetChar($g_s_CharName)
+	Return True
+EndFunc
+
+Func StartBot()
+	If Not Story_Attach() Then Return
 	GUICtrlSetState($g_h_PauseButton, $GUI_ENABLE)
+	GUICtrlSetData($g_h_PauseButton, "Pause")
 	GUICtrlSetData($g_h_StartButton, "Running")
 	GUICtrlSetState($g_h_StartButton, $GUI_DISABLE)
-	WinSetTitle($g_h_MainGui, "", $g_s_CharName & " - " & $GC_S_BOT_TITLE)
-
 	$g_b_StoryRunning = True
 	$g_b_StoryPaused = False
-	$g_b_BotCoreInitialized = True
 	$g_b_NeedResume = True
-	$g_i_ProcessID = $l_i_Pid
+	Story_ResetFails()
 	Ui_SetDifficulty(False)
 	Story_EnsurePathfinder()
 	Out("Initialized for " & $g_s_CharName & ". Normal mode is selected.")
@@ -236,21 +256,24 @@ Func Story_ApplyStepPick()
 	Out("Resume point set to " & $g_as_StepNames[$l_i])
 EndFunc
 
+; A list view reports header clicks only, so each row has the event.
+Func Story_OnPickStep()
+	If $g_b_StoryRunning Then
+		Out("Press Pause before picking a step.")
+		Return
+	EndIf
+	Local $i
+	For $i = 0 To $STORY_STEP_COUNT - 1
+		If @GUI_CtrlId = $g_ah_StepItem[$i] Then $g_i_PendingStepPick = $i
+	Next
+EndFunc
+
 Func GuiButtonHandler()
 	Switch @GUI_CtrlId
 		Case $g_h_StartButton
-			If $g_b_BotCoreInitialized Then
-				$g_b_StoryPaused = False
-				$g_b_StoryRunning = True
-				$g_b_NeedResume = True
-				Story_ResetFails()
-				GUICtrlSetData($g_h_StartButton, "Running")
-				GUICtrlSetState($g_h_StartButton, $GUI_DISABLE)
-				GUICtrlSetData($g_h_PauseButton, "Pause")
-				GUICtrlSetState($g_h_PauseButton, $GUI_ENABLE)
-			Else
-				StartBot()
-			EndIf
+			StartBot()
+		Case $g_h_AttachButton
+			If Story_Attach() Then Out("Attached to " & $g_s_CharName & ". Set up teams on the Team tab, or press Start.")
 		Case $g_h_PauseButton
 			TogglePause()
 		Case $g_h_RefreshButton
@@ -265,10 +288,6 @@ Func GuiButtonHandler()
 			Else
 				WinSetOnTop($g_h_MainGui, "", 0)
 			EndIf
-		Case $g_h_StepList
-			$g_i_PendingStepPick = _GUICtrlListView_GetSelectedIndices($g_h_StepList)
-			If StringInStr($g_i_PendingStepPick, "|") Then $g_i_PendingStepPick = StringSplit($g_i_PendingStepPick, "|")[1]
-			$g_i_PendingStepPick = Number($g_i_PendingStepPick)
 	EndSwitch
 EndFunc
 

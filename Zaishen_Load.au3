@@ -38,6 +38,9 @@ Global Const $g_a_MsnAuguryTemplates[11] = ["", "OQITEZKbHSXcXsW05oX76A4K4B", "O
 Global Const $g_a_MsnIsRunnerTemplates[11] = ["", "", "", "", "", "", "", "", "", "", ""]
 Global Const $MSN_IS_CELESTIAL_BUILD = ""
 Global Const $MSN_AG_THRONE = 0
+; The Team tab's Imperial Sanctum team. That mission is not part of this story and is not in its list.
+Global Const $g_a_MsnIsBonders[2][2] = [[0, ""], [0, ""]]
+Global $g_h_TeamStatus = 0
 
 #include "ZaishenMissions\Zaishen\Vanquish\Core\Vanquisher_Globals.au3"
 #include "ZaishenMissions\Zaishen\Vanquish\Core\Vanquisher_Compat.au3"
@@ -53,14 +56,22 @@ Global Const $MSN_AG_THRONE = 0
 #include "ZaishenMissions\Zaishen\Vanquish\Moving\OutpostUnlock.au3"
 #include "ZaishenMissions\Zaishen\Vanquish\Fighting\Fight.au3"
 #include "ZaishenMissions\Missions\Missions.au3"
+#include "ZaishenMissions\Missions\TeamsGUI.au3"
 
 $g_b_MsnHardMode = False
 $g_b_Vanquisher_UnlockOutposts = False
 $g_b_Vanquisher_UsePathfinder = True
 $g_s_TeamIni = @ScriptDir & "\Teams.ini"
+$g_s_PresetDir = @ScriptDir & "\Presets"
 
 Func Msn_Log($a_s_Text)
 	Out($a_s_Text)
+	If $g_h_TeamStatus <> 0 Then GUICtrlSetData($g_h_TeamStatus, $a_s_Text)
+EndFunc
+
+; The Team tab does not load a team into the party while the story runs.
+Func Msn_Busy()
+	Return $g_b_StoryRunning
 EndFunc
 
 Func Msn_ShouldStop()
@@ -89,9 +100,8 @@ Func Msn_SetPaused($a_b_Paused)
 EndFunc
 
 Func Msn_PrepareParty($a_s_Mission, $a_i_Outpost = 0)
-	#forceref $a_s_Mission, $a_i_Outpost
 	If Not Map_GetInstanceInfo("IsOutpost") Then Return False
-	Story_PrepareParty()
+	Story_PrepareParty("Mission: " & $a_s_Mission, $a_i_Outpost)
 	Return Story_PartySize() > 0
 EndFunc
 
@@ -100,7 +110,7 @@ Func Story_ZaishenMission($a_s_Name, $a_i_Quest)
 	$g_b_MsnHardMode = False
 	Ui_SetDifficulty(False)
 	Story_EnsurePathfinder()
-	Story_PrepareParty()
+	Story_PrepareParty("Mission: " & $a_s_Name)
 	Local $l_b_Done = Msn_RunMission($a_s_Name)
 	Story_WaitCinematic(4000, 120000)
 	; A mission quest ends with the mission. Look twice: the log reads empty right after a map load.
