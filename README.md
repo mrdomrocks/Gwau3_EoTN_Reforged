@@ -60,8 +60,9 @@ Each step in the list shows the chain it belongs to. A quest on one chain does n
 | The Knowledgeable Asura | | Hand in the finished quest | Vekk, Hall of Monuments |
 | The Missing Vanguard | | Search for the Ebon Vanguard, Against the Charr, The Dawn of Rebellion, Warband of Brothers, What Must Be Done, Assault on the Stronghold | |
 
-After Against the Charr the party is back in the Grothmar Wardowns camp. The bot speaks to Pyre Fierceshot there before walking on.
 | The Missing Vanguard | | Hand in the finished quest | Captain Langmar, Grothmar Wardowns |
+
+After Against the Charr the party is back in the Grothmar Wardowns camp. The bot speaks to Pyre Fierceshot there, then walks north to Dalada Uplands.
 
 The bot finishes Gadd, then Oola, then Renk. A Little Help can already be in the log before that. Its first meeting is done when the quest no longer points at Riven Earth. The second meeting waits until Gadd and Oola are recruited.
 

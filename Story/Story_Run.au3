@@ -61,9 +61,33 @@ Func Story_DawnResume(ByRef $a_as_Steps)
 	Local $l_i_Map = Map_GetMapID()
 	Local $i
 	If $l_i_Map = $MAP_GROTHMAR Then
+		Local $l_i_After = 0
 		For $i = 0 To UBound($a_as_Steps) - 1
-			If StringInStr($a_as_Steps[$i], "dialog|Pyre Fierceshot|") Then Return $i + 1
+			If StringInStr($a_as_Steps[$i], "dialog|Pyre Fierceshot|") Then
+				$l_i_After = $i + 1
+				ExitLoop
+			EndIf
 		Next
+		If $l_i_After = 0 Then Return 0
+		; Already holding the quest: join the north road at the nearest point still ahead, instead of walking back to the camp.
+		If Story_HasQuest($QUEST_DAWN) Or Story_QuestReady($QUEST_DAWN) Then
+			Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+			Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+			Local $l_i_Best = $l_i_After
+			Local $l_f_Best = 999999
+			For $i = $l_i_After To UBound($a_as_Steps) - 1
+				If StringLeft($a_as_Steps[$i], 5) = "exit|" Then ExitLoop
+				Local $l_as_Part = StringSplit($a_as_Steps[$i], "|", 2)
+				If UBound($l_as_Part) < 3 Or $l_as_Part[0] <> "move" Then ContinueLoop
+				Local $l_f_Dist = Sqrt(($l_as_Part[1] - $l_f_X) ^ 2 + ($l_as_Part[2] - $l_f_Y) ^ 2)
+				If $l_f_Dist < $l_f_Best Then
+					$l_f_Best = $l_f_Dist
+					$l_i_Best = $i
+				EndIf
+			Next
+			If $l_f_Best <= 2800 Then Return $l_i_Best
+		EndIf
+		Return $l_i_After
 	ElseIf $l_i_Map = $MAP_DALADA Then
 		For $i = 0 To UBound($a_as_Steps) - 1
 			If $a_as_Steps[$i] = "exit|25058|15327|647" Then Return $i + 1
@@ -96,6 +120,25 @@ Func Story_TalkToPyre()
 		Return False
 	EndIf
 	Return True
+EndFunc
+
+; True when a recorded point on the road north from Pyre is close enough to walk to directly.
+Func Story_DawnOnNorthRoad()
+	Local $l_as = Story_RecipeSteps("the_dawn_of_rebellion")
+	Local $l_b_After = False
+	Local $i
+	For $i = 0 To UBound($l_as) - 1
+		If StringInStr($l_as[$i], "dialog|Pyre Fierceshot|") Then
+			$l_b_After = True
+			ContinueLoop
+		EndIf
+		If Not $l_b_After Then ContinueLoop
+		If StringLeft($l_as[$i], 5) = "exit|" Then ExitLoop
+		Local $l_as_Part = StringSplit($l_as[$i], "|", 2)
+		If UBound($l_as_Part) < 3 Or $l_as_Part[0] <> "move" Then ContinueLoop
+		If Agent_GetDistanceToXY(Number($l_as_Part[1]), Number($l_as_Part[2])) <= 2800 Then Return True
+	Next
+	Return False
 EndFunc
 
 ; The camp is east of the Wardowns road. A straight walk across the map stalls, so follow the recorded Dawn points.
@@ -925,6 +968,12 @@ Func Story_ExecuteStep($a_i_Step)
 			EndIf
 			If $l_b_Ok And Map_GetMapID() = $MAP_GROTHMAR Then
 				If Not Story_TalkToPyre() Then $l_b_Ok = False
+			EndIf
+			; Quest already taken, but the party is off the north road: walk the recorded road back to the camp, then go north.
+			If $l_b_Ok And Map_GetMapID() = $MAP_GROTHMAR And (Story_HasQuest($QUEST_DAWN) Or Story_QuestReady($QUEST_DAWN)) Then
+				If Not Story_DawnOnNorthRoad() Then
+					If Not Story_WalkGrothmarToPyre() Then $l_b_Ok = False
+				EndIf
 			EndIf
 			If $l_b_Ok Then
 				$l_b_Ok = Story_RunQuestRecipe("the_dawn_of_rebellion", $QUEST_DAWN, "Gron Fierceclaw", $QUEST_WARBAND, $MAP_DOOMLORE, -19024, 17888)
