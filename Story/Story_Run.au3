@@ -89,9 +89,29 @@ Func Story_DawnResume(ByRef $a_as_Steps)
 		EndIf
 		Return $l_i_After
 	ElseIf $l_i_Map = $MAP_DALADA Then
+		Local $l_i_Dalada = 0
 		For $i = 0 To UBound($a_as_Steps) - 1
-			If $a_as_Steps[$i] = "exit|25058|15327|647" Then Return $i + 1
+			If $a_as_Steps[$i] = "exit|25058|15327|647" Then
+				$l_i_Dalada = $i + 1
+				ExitLoop
+			EndIf
 		Next
+		If $l_i_Dalada = 0 Then Return 0
+		Local $l_f_DalX = Agent_GetAgentInfo(-2, "X")
+		Local $l_f_DalY = Agent_GetAgentInfo(-2, "Y")
+		Local $l_i_DalBest = $l_i_Dalada
+		Local $l_f_DalBest = 999999
+		For $i = $l_i_Dalada To UBound($a_as_Steps) - 1
+			If $a_as_Steps[$i] = "waitmap|648" Then ExitLoop
+			Local $l_as_Dal = StringSplit($a_as_Steps[$i], "|", 2)
+			If UBound($l_as_Dal) < 3 Or $l_as_Dal[0] <> "move" Then ContinueLoop
+			Local $l_f_DalDist = Sqrt(($l_as_Dal[1] - $l_f_DalX) ^ 2 + ($l_as_Dal[2] - $l_f_DalY) ^ 2)
+			If $l_f_DalDist < $l_f_DalBest Then
+				$l_f_DalBest = $l_f_DalDist
+				$l_i_DalBest = $i
+			EndIf
+		Next
+		Return $l_i_DalBest
 	ElseIf $l_i_Map = $MAP_DOOMLORE Then
 		For $i = 0 To UBound($a_as_Steps) - 1
 			If $a_as_Steps[$i] = "waitmap|648" Then Return $i
