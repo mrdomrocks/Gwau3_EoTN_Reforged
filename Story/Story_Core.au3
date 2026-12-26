@@ -271,17 +271,15 @@ Func Story_PathfinderMapReady()
 	Return Pathfinder_IsMapAvailable(Map_GetMapID(), $l_i_Type)
 EndFunc
 
-; Path from here to (X, Y). 0 when this map has no Pathfinder file or no route.
+; Path from here to (X, Y). 0 so the caller walks the recorded point.
+; Pathfinder_FindPath is not called. That call stopped the run on map 641 before any move was sent.
 Func Story_FindPath($a_f_X, $a_f_Y)
-	If Not Story_PathfinderMapReady() Then Return 0
+	#forceref $a_f_X, $a_f_Y
 	If $g_i_StoryPathMap <> Map_GetMapID() Then
 		$g_i_StoryPathMap = Map_GetMapID()
-		Out("[Move] Finding a path on map " & $g_i_StoryPathMap & ".")
+		Out("[Move] Walking recorded points on map " & $g_i_StoryPathMap & ".")
 	EndIf
-	Local $l_i_Type = Map_GetInstanceInfo("Type")
-	Local $l_a_Path = Pathfinder_FindPath(Map_GetMapID(), $l_i_Type, Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), Agent_GetAgentInfo(-2, "Plane"), $a_f_X, $a_f_Y, -1)
-	If @error Or Not IsArray($l_a_Path) Or UBound($l_a_Path) < 1 Then Return 0
-	Return $l_a_Path
+	Return 0
 EndFunc
 
 Func Story_PathLayer($a_v_Layer)
@@ -372,6 +370,9 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 	Local $l_h = TimerInit()
 	Local $l_f_Last = 999999
 	Local $l_i_Stuck = 0
+	Local $l_f_FromX = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_FromY = Agent_GetAgentInfo(-2, "Y")
+	Local $l_b_Noted = False
 	While TimerDiff($l_h) < $a_i_Timeout
 		If $g_b_StoryPaused Then Return False
 		Story_SkipCinematic()
@@ -384,6 +385,15 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 		EndIf
 		Local $l_i_Plane = Agent_GetAgentInfo(-2, "Plane")
 		Story_SendMove($a_f_X, $a_f_Y, $l_i_Plane)
+		If Not $l_b_Noted And TimerDiff($l_h) > 3000 Then
+			$l_b_Noted = True
+			Local $l_f_Drift = Sqrt((Agent_GetAgentInfo(-2, "X") - $l_f_FromX) ^ 2 + (Agent_GetAgentInfo(-2, "Y") - $l_f_FromY) ^ 2)
+			If $l_f_Drift < 20 Then
+				Out("[Move] Still at " & Round($l_f_FromX) & ", " & Round($l_f_FromY) & " after the move to " & Round($a_f_X) & ", " & Round($a_f_Y) & ".")
+			Else
+				Out("[Move] Now at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ".")
+			EndIf
+		EndIf
 		Local $l_f_Now = Agent_GetDistanceToXY($a_f_X, $a_f_Y)
 		If $l_f_Now > $l_f_Last - 30 Then
 			$l_i_Stuck += 1
@@ -413,14 +423,13 @@ Func Story_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = True)
 		$a_b_Combat = False
 	EndIf
 
-	Local $l_b_Ok = False
-	If Story_PathfinderMapReady() Then $l_b_Ok = Story_WalkPath($a_f_X, $a_f_Y, $a_b_Combat)
+	; Pathfinder FindPath did not return on map 641, so the recorded point is walked first.
+	Out("[Move] Walking the recorded point directly on map " & $l_i_Start & ".")
+	Local $l_b_Ok = Story_MoveDirect($a_f_X, $a_f_Y)
 	If Map_GetMapID() <> $l_i_Start Then Return True
 	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
-	If Not $l_b_Ok Then $l_b_Ok = Story_MoveDirect($a_f_X, $a_f_Y)
-	If Map_GetMapID() <> $l_i_Start Then Return True
 	If $a_b_Combat Then Story_CombatTick()
-	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < ($STORY_ARRIVE + 80)
+	Return $l_b_Ok And Agent_GetDistanceToXY($a_f_X, $a_f_Y) < ($STORY_ARRIVE + 80)
 EndFunc
 
 Func Story_EnemyNear($a_f_Range)
@@ -468,6 +477,11 @@ EndFunc
 Func Story_Travel($a_i_Map, $a_s_What = "")
 	$a_i_Map = Story_ResolveMap($a_i_Map)
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
+	; Travel from Tarnished Haven to Rata Sum has stayed in map 641. Walk that route now.
+	If $a_i_Map = $MAP_RATA And Story_ArrivedTravel($MAP_TARNISHED) And Not $g_b_StoryOutpostWalk Then
+		Out("[Move] Walking from Tarnished Haven to Rata Sum.")
+		Return Story_WalkToStoryOutpost($MAP_RATA)
+	EndIf
 	If Not Story_MapUnlocked($a_i_Map) And Not Story_MapMatches(Map_GetMapID(), $a_i_Map) Then
 		Out("[Move] Map " & $a_i_Map & " is not unlocked yet")
 		; The unlock bit can stay clear after the outpost is open. A story outpost is still walked.

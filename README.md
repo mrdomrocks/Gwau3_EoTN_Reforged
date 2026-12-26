@@ -2,7 +2,7 @@
 
 GwAu3 bot that completes the Eye of the North primary story in normal mode, from the campaign access quest through A Time for Heroes and the Against the Destroyers reward.
 
-The recorded routes, dialog ids, and quest steps come from [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) at commit `251a93f`. The primary missions, Heart of the Shiverpeaks, Destruction's Depths, and A Time for Heroes are run by the Eye of the North mission scripts from the Zaishen runner. The script uses the same GwAu3 include layout as the Factions Character Leveler: AutoIt3 x86, `API\_GwAu3.au3`, and Pathfinder for story walks and mission walks when that map has a mesh. Mission fights use the Zaishen mission combat runtime. Other story fights use UtilityAI.
+The recorded routes, dialog ids, and quest steps come from [Py4GW Reforged](https://github.com/apoguita/Py4GW_Reforged) at commit `251a93f`. The primary missions, Heart of the Shiverpeaks, Destruction's Depths, and A Time for Heroes are run by the Eye of the North mission scripts from the Zaishen runner. The script uses the same GwAu3 include layout as the Factions Character Leveler: AutoIt3 x86, `API\_GwAu3.au3`, and the Pathfinder plugin folder. Story walks and mission walks move to the recorded points. Mission fights use the Zaishen mission combat runtime. Other story fights use UtilityAI.
 
 ## Run
 
@@ -42,7 +42,7 @@ On Attach or Start the bot reads the quest log the same way the Zaishen runner d
 
 Click a row while the bot is stopped to start from that row. When a step keeps failing, the bot pauses and says which NPC or quest it was stuck on.
 
-Pathfinder is part of the pathing. The bot loads `GWPathfinder.dll` and the maps already in the API plugin folder, then walks each Pathfinder route on the waypoint layers. A map with no Pathfinder file still uses the recorded waypoints. The bot does not download or replace the map archive. If map travel stays in the current outpost, the bot walks the recorded route to the next story outpost. From Vlox's Falls that walk to Rata Sum goes through Arbor Bay, Alcazia Tangle, and Magus Stones, which is the way Lab Space and A Little Help reach the Asura quests. Party travel can take about 10 seconds to start. Pause stops that walk; Resume runs the step again.
+Pathfinder is loaded from `GWPathfinder.dll` and the maps already in the API plugin folder. Story walks send a move to each recorded waypoint and log the position a few seconds later. The Pathfinder path search is left unused on these walks, because that call stopped the run on Tarnished Haven before any move was sent. The bot does not download or replace the map archive. If map travel stays in the current outpost, the bot walks the recorded route to the next story outpost. From Tarnished Haven, Lab Space walks to Rata Sum through Alcazia Tangle and Riven Earth. From Vlox's Falls that walk goes through Arbor Bay, Alcazia Tangle, and Magus Stones. Party travel can take about 10 seconds to start. Pause stops that walk; Resume runs the step again.
 
 ## The steps
 
