@@ -617,6 +617,15 @@ Func Story_ExecuteStep($a_i_Step)
 	$g_s_CurrentHeader = $g_as_StepNames[$a_i_Step]
 	Out("=== " & $g_s_CurrentHeader & " ===")
 	$g_s_StoryBlocked = ""
+	; Nobody gives a finished quest again, so look before walking to its giver. A picked row is run as asked.
+	Local $l_i_Row = Story_PlanRow($STORY_PLAN_STEP, $a_i_Step)
+	If $l_i_Row >= 0 And $a_i_Step <> $g_i_PickedStep And Story_PlanState($l_i_Row) = 1 Then
+		Out("[Step] The quest log shows " & $g_s_CurrentHeader & " as finished.")
+		Story_MarkDone($a_i_Step)
+		$g_i_Step = $a_i_Step + 1
+		Story_SaveProgress()
+		Return True
+	EndIf
 	Local $l_b_Ok = False
 	Switch $a_i_Step
 		Case $STORY_STEP_ACCESS

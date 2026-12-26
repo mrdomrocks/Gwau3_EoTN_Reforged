@@ -43,8 +43,77 @@ Func Story_AnyStoryQuestInLog()
 	Return Story_HasQuest($QUEST_AGAINST_DESTROYERS) Or Story_AnyUmbrellaInLog() Or Story_ArcChildInLog() Or Story_FinaleQuestInLog()
 EndFunc
 
-; The quest's objectives as text, without colour tags. Asks the game for them when it has not sent them yet.
-Func Story_ObjectiveText($a_i_Quest)
+; The quest's objectives as the game stores them, one character per code word. Empty until the game has sent them.
+Func Story_ObjectiveCodes($a_i_Quest)
+	Local $l_i_Size = World_GetWorldInfo("QuestLogSize")
+	Local $i
+	For $i = 0 To $l_i_Size - 1
+		Local $l_ai_Offset[5] = [0, 0x18, 0x2C, 0x52C, 0x34 * $i]
+		Local $l_ap_Quest = Memory_ReadPtr($g_p_BasePointer, $l_ai_Offset, "long")
+		If $l_ap_Quest[1] <> $a_i_Quest Then ContinueLoop
+		Local $l_p_Entry = Ptr($l_ap_Quest[0])
+		; Without this bit the entry is only a name, and the pointer can be left over from another quest.
+		If BitAND(Memory_Read($l_p_Entry + 0x4, "long"), 0x1) = 0 Then Return ""
+		Local $l_p_Text = Memory_Read($l_p_Entry + 0x30, "ptr")
+		If $l_p_Text = 0 Then Return ""
+		Return Story_ReadCodes($l_p_Text)
+	Next
+	Return ""
+EndFunc
+
+Func Story_ReadCodes($a_p_Text)
+	Local $l_s = ""
+	Local $i
+	For $i = 0 To 255
+		Local $l_i_Word = Memory_Read($a_p_Text + $i * 2, "word")
+		If $l_i_Word = 0 Then ExitLoop
+		$l_s &= ChrW($l_i_Word)
+	Next
+	Return $l_s
+EndFunc
+
+; One objective as text. The whole line is tried first, then only the sentence inside it.
+Func Story_ObjectiveLineText($a_s_Codes)
+	Local $l_s = ""
+	Local $i
+	For $i = 1 To 4
+		Local $l_s_Ask = $a_s_Codes
+		If $i > 2 Then
+			Local $l_i_At = StringInStr($a_s_Codes, ChrW($STORY_CODE_ARGUMENT), 1)
+			If $l_i_At = 0 Then ExitLoop
+			$l_s_Ask = StringTrimRight(StringTrimLeft($a_s_Codes, $l_i_At), 1)
+		EndIf
+		$l_s = String(Utils_DecodeEncStringDirect($l_s_Ask))
+		If StringLen($l_s) > 4 Then Return StringStripWS(StringRegExpReplace($l_s, "<[^>]*>", ""), 7)
+		; A late answer must not be taken for the next line's.
+		Sleep(400)
+	Next
+	Return ""
+EndFunc
+
+; Splits the stored objectives into lines of "+text" for a finished one and "-text" for an open one.
+; The game separates them with the word 2 and starts each finished one with its own word.
+Func Story_ParseObjectives($a_s_Codes)
+	Local $l_s_Out = ""
+	If $a_s_Codes = "" Then Return ""
+	Local $l_as = StringSplit($a_s_Codes, ChrW($STORY_CODE_NEXT), 2)
+	Local $i
+	For $i = 0 To UBound($l_as) - 1
+		If Not StringInStr($l_as[$i], ChrW($STORY_CODE_ARGUMENT), 1) Then ContinueLoop
+		Local $l_s_Text = Story_ObjectiveLineText($l_as[$i])
+		Local $l_b_Done = (AscW($l_as[$i]) = $STORY_CODE_FINISHED) Or StringInStr($l_s_Text, "{sc}") > 0
+		$l_s_Text = StringStripWS(StringReplace(StringReplace($l_s_Text, "{sc}", ""), "{s}", ""), 3)
+		If $l_b_Done Then
+			$l_s_Out &= "+" & $l_s_Text & @LF
+		Else
+			$l_s_Out &= "-" & $l_s_Text & @LF
+		EndIf
+	Next
+	Return $l_s_Out
+EndFunc
+
+; The quest's objectives, from Story_ParseObjectives. Asks the game for them when it has not sent them yet.
+Func Story_ObjectiveLines($a_i_Quest)
 	If Not Story_HasQuest($a_i_Quest) Then Return ""
 	Local $l_i_Slot = 0
 	Local $i
@@ -59,20 +128,59 @@ Func Story_ObjectiveText($a_i_Quest)
 			ExitLoop
 		EndIf
 	Next
-	If Not Quest_GetQuestInfo($a_i_Quest, "HasInfo") Then
-		Quest_RequestInfos($a_i_Quest)
-		Local $l_h = TimerInit()
-		While Not Quest_GetQuestInfo($a_i_Quest, "HasInfo") And TimerDiff($l_h) < 3000
-			Sleep(150)
-		WEnd
-	EndIf
-	Local $l_s = String(Quest_GetQuestInfo($a_i_Quest, "Objectives"))
-	If StringLen($l_s) < 4 Then $l_s = String(Quest_GetQuestInfo($a_i_Quest, "Objectives"))
-	$l_s = StringRegExpReplace($l_s, "<[^>]*>", "")
+	Local $l_s_Codes = Story_ObjectiveCodes($a_i_Quest)
+	Local $l_h = TimerInit()
+	Local $l_h_Ask = 0
+	Local $l_i_Asked = 0
+	While $l_s_Codes = "" And TimerDiff($l_h) < 12000 And Story_HasQuest($a_i_Quest)
+		If $l_i_Asked = 0 Or TimerDiff($l_h_Ask) > 4000 Then
+			; Making the quest the active one also has the game send them.
+			If $l_i_Asked = 1 Then
+				Ui_ActiveQuest($a_i_Quest)
+			Else
+				Quest_RequestInfos($a_i_Quest)
+			EndIf
+			$l_i_Asked += 1
+			$l_h_Ask = TimerInit()
+		EndIf
+		Sleep(250)
+		$l_s_Codes = Story_ObjectiveCodes($a_i_Quest)
+	WEnd
+	Local $l_s = Story_ParseObjectives($l_s_Codes)
 	$g_ai_ObjectiveQuest[$l_i_Slot] = $a_i_Quest
 	$g_as_ObjectiveText[$l_i_Slot] = $l_s
 	$g_ah_ObjectiveRead[$l_i_Slot] = TimerInit()
 	Return $l_s
+EndFunc
+
+; Writes a quest's objectives to the log as the bot read them.
+Func Story_LogObjectives($a_i_Quest, $a_s_Name)
+	If Not Story_HasQuest($a_i_Quest) Then Return
+	Local $l_s = Story_ObjectiveLines($a_i_Quest)
+	If $l_s = "" Then
+		Out("[Quest] " & $a_s_Name & ": the game did not send its objectives.")
+		Return
+	EndIf
+	Out("[Quest] " & $a_s_Name & ":")
+	Local $l_as = StringSplit(StringTrimRight($l_s, 1), @LF, 2)
+	Local $i
+	For $i = 0 To UBound($l_as) - 1
+		Local $l_s_Text = StringTrimLeft($l_as[$i], 1)
+		If $l_s_Text = "" Then $l_s_Text = "(text not readable)"
+		If StringLeft($l_as[$i], 1) = "+" Then
+			Out("    [finished] " & $l_s_Text)
+		Else
+			Out("    [open] " & $l_s_Text)
+		EndIf
+	Next
+	; No finished line at all, or one without text: show the stored words, to tell a quest just begun from a bad read.
+	If StringInStr($l_s, "+") And Not StringInStr(@LF & $l_s, @LF & "+" & @LF) And Not StringInStr(@LF & $l_s, @LF & "-" & @LF) Then Return
+	Local $l_s_Codes = Story_ObjectiveCodes($a_i_Quest)
+	Local $l_s_Hex = ""
+	For $i = 1 To StringLen($l_s_Codes)
+		$l_s_Hex &= " " & Hex(AscW(StringMid($l_s_Codes, $i, 1)), 4)
+	Next
+	Out("    Stored as:" & $l_s_Hex)
 EndFunc
 
 Func Story_ForgetObjectives()
@@ -82,18 +190,19 @@ Func Story_ForgetObjectives()
 	Next
 EndFunc
 
-; The log writes {sc} before a finished objective and {s} before an open one.
-; An unfinished quest always has an open one, so text without any is not trusted.
+; 1 when the objective holding this text is finished, 0 when it is open, -1 when the quest does not show it.
 Func Story_ObjectiveState($a_i_Quest, $a_s_Line)
-	Local $l_s = Story_ObjectiveText($a_i_Quest)
-	If $l_s = "" Or Not StringInStr($l_s, "{s}") Then Return -1
-	Local $l_i_At = StringInStr($l_s, $a_s_Line)
-	If $l_i_At = 0 Then Return -1
-	Local $l_i_Tag = StringInStr(StringLeft($l_s, $l_i_At), "{s", 0, -1)
-	If $l_i_Tag = 0 Then Return -1
-	If StringMid($l_s, $l_i_Tag, 4) = "{sc}" Then Return 1
-	If StringMid($l_s, $l_i_Tag, 3) = "{s}" Then Return 0
-	Return -1
+	Local $l_s = Story_ObjectiveLines($a_i_Quest)
+	If $l_s = "" Then Return -1
+	Local $l_as = StringSplit($l_s, @LF, 2)
+	Local $l_i_State = -1
+	Local $i
+	For $i = 0 To UBound($l_as) - 1
+		If Not StringInStr($l_as[$i], $a_s_Line) Then ContinueLoop
+		If StringLeft($l_as[$i], 1) = "-" Then Return 0
+		$l_i_State = 1
+	Next
+	Return $l_i_State
 EndFunc
 
 ; All three arcs are handed in and the Final Vision has been seen. Central Transfer Chamber being open is not proof:
@@ -255,17 +364,38 @@ Func Story_LogOpenQuests()
 	EndIf
 EndFunc
 
+; When the arc quest's objectives cannot be read, nothing says whether an earlier quest was done long ago.
+; A quest that is in the log is certain, so work on that one and leave the doubtful one open for later.
+Func Story_PreferHeldQuest($a_i_Step)
+	Local $l_i_Row = Story_PlanRow($STORY_PLAN_STEP, $a_i_Step)
+	If $l_i_Row < 0 Then Return $a_i_Step
+	If Story_PlanState($l_i_Row) >= 0 Then Return $a_i_Step
+	Local $l_i_Umbrella = $g_a_StoryPlan[$l_i_Row][$STORY_PLAN_UMBRELLA]
+	If Not Story_HasQuest($l_i_Umbrella) Then Return $a_i_Step
+	If Story_ObjectiveState($l_i_Umbrella, $g_a_StoryPlan[$l_i_Row][$STORY_PLAN_OBJECTIVE]) >= 0 Then Return $a_i_Step
+	Local $i
+	For $i = $l_i_Row + 1 To UBound($g_a_StoryPlan) - 1
+		If $g_a_StoryPlan[$i][$STORY_PLAN_UMBRELLA] <> $l_i_Umbrella Then ExitLoop
+		If Not Story_HasQuest($g_a_StoryPlan[$i][$STORY_PLAN_QUEST]) Then ContinueLoop
+		Out("[Step] The log does not show whether " & $g_as_StepNames[$a_i_Step] & " is finished. Doing the open quest from the same arc first.")
+		Return $g_a_StoryPlan[$i][$STORY_PLAN_STEP]
+	Next
+	Return $a_i_Step
+EndFunc
+
 Func Story_InferStep()
 	Story_WaitReady(15000)
 	Local $i
 	; A row clicked while stopped is where this start begins.
 	If $g_i_ForcedStep >= 0 Then
 		$g_i_Step = $g_i_ForcedStep
+		$g_i_PickedStep = $g_i_ForcedStep
 		$g_i_ForcedStep = -1
 		Story_SaveProgress()
 		Out("[Step] Starting at the row you picked: " & $g_as_StepNames[$g_i_Step])
 		Return
 	EndIf
+	$g_i_PickedStep = -1
 	For $i = 0 To $STORY_STEP_COUNT - 1
 		$g_ab_StepDone[$i] = False
 	Next
@@ -274,6 +404,9 @@ Func Story_InferStep()
 	If Not Story_AnyStoryQuestInLog() Then Sleep(3000)
 	Story_ForgetObjectives()
 	Story_LogOpenQuests()
+	Story_LogObjectives($QUEST_KNOWLEDGEABLE_ASURA, "The Knowledgeable Asura")
+	Story_LogObjectives($QUEST_MISSING_VANGUARD, "The Missing Vanguard")
+	Story_LogObjectives($QUEST_NORTHERN_ALLIES, "Northern Allies")
 	If Story_LooksFinished() And Not Story_Finished() Then
 		$g_i_Step = 0
 		Out("[Step] Central Transfer Chamber is open but the log has no story quest, so the bot cannot tell where this character is.")
@@ -292,6 +425,7 @@ Func Story_InferStep()
 		$g_ab_StepDone[$i] = $l_ab[$i]
 		If Not $l_ab[$i] Then $g_i_Step = $i
 	Next
+	$g_i_Step = Story_PreferHeldQuest($g_i_Step)
 	$g_ab_StepDone[$STORY_STEP_DONE] = ($g_i_Step = $STORY_STEP_DONE)
 	Story_SaveProgress()
 	If $g_i_Step = $STORY_STEP_DONE Then

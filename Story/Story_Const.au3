@@ -232,9 +232,14 @@ Global $g_s_CurrentHeader = ""
 Global $g_h_CinematicSkip = 0
 Global $g_b_CinematicLogged = False
 Global $g_i_ForcedStep = -1
+Global $g_i_PickedStep = -1
 Global $g_ai_StepFails[$STORY_STEP_COUNT]
 Global $g_s_StoryBlocked = ""
 Global $g_b_StoryQuestSeen = False
+; Words in a quest's stored objectives: between two of them, before the sentence, and at the start of a finished one.
+Global Const $STORY_CODE_NEXT = 0x2
+Global Const $STORY_CODE_ARGUMENT = 0x10A
+Global Const $STORY_CODE_FINISHED = 0x2AF5
 Global $g_ai_ObjectiveQuest[4] = [0, 0, 0, 0]
 Global $g_as_ObjectiveText[4] = ["", "", "", ""]
 Global $g_ah_ObjectiveRead[4] = [0, 0, 0, 0]

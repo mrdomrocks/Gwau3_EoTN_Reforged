@@ -20,7 +20,8 @@ On Start the bot reads the quest log and works out the next step from it:
 
 - A quest in the log is open, and so is everything after it in the same arc. The quests before it in that arc are finished.
 - The First Vision gives The Knowledgeable Asura, The Missing Vanguard and Northern Allies together. When one is gone while another is still there, its arc has been handed in.
-- Within an arc, the finished and open objectives of the arc quest are used where the game shows them.
+- The objectives of The Knowledgeable Asura, The Missing Vanguard and Northern Allies show which quests of the arc are finished. "Recruit Gadd" being finished covers both Finding Gadd and Finding the Bloodstone. The bot writes every objective it read to its log as `[finished]` or `[open]`.
+- If those objectives cannot be read, the bot does a quest from the same arc that is in the log before one it is unsure about.
 - An unlocked outpost never counts as story progress. Characters are often run to Central Transfer Chamber before they start.
 - What the game cannot show comes from `Progress\<Character Name>.txt`. Files from older versions are ignored because they can hold wrong marks.
 - If Central Transfer Chamber is open and the log has no story quest at all, the bot stops and asks you to click the right row instead of guessing.
