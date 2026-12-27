@@ -84,6 +84,16 @@ Global Const $MSN_DDP_CREEP_STEP = 300 ; a creep moves the base this far toward 
 Global Const $MSN_DDP_BASE_GAP = 1300 ; a base moved up stays this far from any foe still standing
 Global Const $MSN_DDP_BASE_FIGHT = 800 ; foes this near the base are fought there (the room group stands ~1140 from the stairs)
 Global Const $MSN_DDP_PULL_CLOSER = 200 ; each pull that brought nothing walks this much nearer (down to 500)
+Global Const $MSN_DDP_LIVES = 6198 ; Destroyer of Lives: never moves, so fought where it stands
+Global Const $MSN_DDP_STATIC_GROUP = 1200 ; mobile foes this near a static one are pulled first
+Global Const $MSN_DDP_STATIC_NEAR = 800 ; the party walks this near a static foe before fighting it
+Global Const $MSN_DDP_STATIC_MS = 3 * 60000
+Global Const $MSN_DDP_STILL = 50 ; a foe moved less than this through a pull never moved
+Global $g_s_MsnDdpStatic = "|" ; foes found not to move on a pull (agent ids, "|" between)
+Global $g_s_MsnDdpStaticLeft = "|" ; static foes not killed in $MSN_DDP_STATIC_MS
+Global $g_b_MsnDdpMoved = False ; the pulled foe moved during the pull or the wait after it
+Global $g_f_MsnDdpFoeX = 0, $g_f_MsnDdpFoeY = 0
+Global $g_b_MsnDdpReached = False ; the pull got within its range of the foe
 
 ; ---- Run ----
 
@@ -394,6 +404,7 @@ EndFunc
 ; The room below the stairs, one group at a time: on the way to the Disc first, then the Disc, then the rest. Each is
 ; pulled to the heroes flagged at the base; one that won't come ($MSN_DDP_PULL_TRIES) is crept at, the base moving
 ; $MSN_DDP_CREEP_STEP toward it each time. A group down moves the base up onto where it stood (short of the next).
+; A foe that never moves (a Destroyer of Lives, or one that stayed put through a pull) is fought where it stands.
 Func Msn_DdpRoom()
     Local $l_f_BX = $MSN_DDP_STAIRS_X, $l_f_BY = $MSN_DDP_STAIRS_Y
     ; already down in the room (back from a wipe): the base is where we are
@@ -402,8 +413,10 @@ Func Msn_DdpRoom()
         $l_f_BY = Agent_GetAgentInfo(-2, "Y")
     EndIf
     Msn_Log("The room: pulling it from (" & Round($l_f_BX) & ", " & Round($l_f_BY) & ").")
-    Local $l_i_Target = 0, $l_f_TX = 0, $l_f_TY = 0, $l_i_Fails = 0
+    Local $l_i_Target = 0, $l_f_TX = 0, $l_f_TY = 0, $l_i_Fails = 0, $l_b_Still = True
     Local $l_h_Clear = TimerInit()
+    $g_s_MsnDdpStatic = "|"
+    $g_s_MsnDdpStaticLeft = "|"
     While TimerDiff($l_h_Clear) < $MSN_DDP_CLEAR_MS
         If Msn_DdpOver() Then Return Msn_DdpRoomEnd(True)
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return Msn_DdpRoomEnd(Msn_DdpOver())
@@ -451,8 +464,19 @@ Func Msn_DdpRoom()
             $l_f_TX = Agent_GetAgentInfo($l_i_Target, "X")
             $l_f_TY = Agent_GetAgentInfo($l_i_Target, "Y")
             $l_i_Fails = 0
+            $l_b_Still = True
             Msn_Log("Next: " & (Agent_GetAgentInfo($l_i_Target, "PlayerNumber") = $MSN_DDP_DISC ? "the Disc of Chaos" : "the group") & _
                     " at (" & Round($l_f_TX) & ", " & Round($l_f_TY) & "), " & Round(Agent_GetDistanceToXY($l_f_TX, $l_f_TY)) & " away.")
+        EndIf
+        If Msn_DdpStatic($l_i_Target) Then
+            If Not Msn_DdpFightStatic($l_i_Target) Then Return Msn_DdpRoomEnd(Msn_DdpOver())
+            If Map_GetMapID() = $MSN_DDP_L3 And Not Msn_DdpOver() Then
+                $l_f_BX = Agent_GetAgentInfo(-2, "X")
+                $l_f_BY = Agent_GetAgentInfo(-2, "Y")
+            EndIf
+            $l_i_Target = 0
+            $l_i_Fails = 0
+            ContinueLoop
         EndIf
         ; heroes flagged at the base, facing it
         If Not ($g_b_MsnFormed And $g_b_MsnFormHeld And ComputeDistance($g_f_MsnFormX, $g_f_MsnFormY, $l_f_BX, $l_f_BY) <= 150) Then
@@ -473,14 +497,25 @@ Func Msn_DdpRoom()
             Msn_Log("It won't come — creeping " & Round($l_f_Step) & " nearer, to (" & Round($l_f_BX) & ", " & Round($l_f_BY) & ").")
             Msn_FormHold(False)
             $l_i_Fails = 0
+            $l_b_Still = True
             ContinueLoop
         EndIf
         ; the pull: alone at it till it comes, then back to the heroes and wait for it there
         Msn_Log("Pulling it to the base.")
+        $g_b_MsnDdpMoved = False
+        $g_f_MsnDdpFoeX = Agent_GetAgentInfo($l_i_Target, "X")
+        $g_f_MsnDdpFoeY = Agent_GetAgentInfo($l_i_Target, "Y")
         If Not Msn_DdpPull($l_i_Target, $l_f_BX, $l_f_BY, $l_i_Fails) Then Return Msn_DdpRoomEnd(Msn_DdpOver())
-        If Not Msn_DdpArrive($l_f_BX, $l_f_BY) Then
+        If Msn_DdpArrive($l_f_BX, $l_f_BY, $l_i_Target) Then
+            $l_b_Still = False
+        Else
             $l_i_Fails += 1
             Msn_Log("Nothing followed (" & $l_i_Fails & " of " & $MSN_DDP_PULL_TRIES & ").")
+            If $g_b_MsnDdpMoved Or Not $g_b_MsnDdpReached Then $l_b_Still = False
+            If $l_b_Still And $l_i_Fails >= $MSN_DDP_PULL_TRIES And Agent_GetAgentInfo($l_i_Target, "PlayerNumber") <> $MSN_DDP_DISC Then
+                $g_s_MsnDdpStatic &= $l_i_Target & "|"
+                Msn_Log("It never moved (model " & Agent_GetAgentInfo($l_i_Target, "PlayerNumber") & ") — fighting it where it stands.")
+            EndIf
         EndIf
     WEnd
     Msn_Log("The chamber isn't cleared after " & Round($MSN_DDP_CLEAR_MS / 60000) & " min.")
@@ -502,6 +537,7 @@ Func Msn_DdpRoomNext($a_f_BX, $a_f_BY)
     For $l_i_Idx = 1 To $l_a_Agents[0]
         If Not EnemyFilter($l_a_Agents[$l_i_Idx]) Then ContinueLoop
         Local $l_i_ID = Agent_GetAgentInfo($l_a_Agents[$l_i_Idx], "ID")
+        If $g_s_MsnDdpStaticLeft <> "|" And StringInStr($g_s_MsnDdpStaticLeft, "|" & $l_i_ID & "|") Then ContinueLoop
         Local $l_f_D = ComputeDistance($a_f_BX, $a_f_BY, Agent_GetAgentInfo($l_i_ID, "X"), Agent_GetAgentInfo($l_i_ID, "Y"))
         If Agent_GetAgentInfo($l_i_ID, "PlayerNumber") = $MSN_DDP_DISC Then
             $l_i_Disc = $l_i_ID
@@ -511,9 +547,119 @@ Func Msn_DdpRoomNext($a_f_BX, $a_f_BY)
             $l_f_Near = $l_f_D
         EndIf
     Next
-    If $l_i_Near <> 0 And ($l_i_Disc = 0 Or $l_f_Near < $l_f_Disc) Then Return $l_i_Near
-    If $l_i_Disc <> 0 Then Return $l_i_Disc
-    Return 0
+    ; Only skipped static foes left: tried again, as every foe must die
+    If $l_i_Near = 0 And $l_i_Disc = 0 And $g_s_MsnDdpStaticLeft <> "|" Then
+        $g_s_MsnDdpStaticLeft = "|"
+        Local $l_i_Again = Msn_DdpRoomNext($a_f_BX, $a_f_BY)
+        If $l_i_Again <> 0 Then Msn_Log("Only the foes we couldn't kill are left — trying them again.")
+        Return $l_i_Again
+    EndIf
+    Local $l_i_Next = $l_i_Disc
+    If $l_i_Near <> 0 And ($l_i_Disc = 0 Or $l_f_Near < $l_f_Disc) Then $l_i_Next = $l_i_Near
+    If $l_i_Next = 0 Or Not Msn_DdpStatic($l_i_Next) Then Return $l_i_Next
+    ; A static foe: the mobile ones by it first
+    Local $l_f_SX = Agent_GetAgentInfo($l_i_Next, "X"), $l_f_SY = Agent_GetAgentInfo($l_i_Next, "Y")
+    Local $l_i_Mobile = 0, $l_f_Mobile = 999999
+    For $l_i_Idx = 1 To $l_a_Agents[0]
+        If Not EnemyFilter($l_a_Agents[$l_i_Idx]) Then ContinueLoop
+        Local $l_i_Other = Agent_GetAgentInfo($l_a_Agents[$l_i_Idx], "ID")
+        If Msn_DdpStatic($l_i_Other) Then ContinueLoop
+        Local $l_f_OX = Agent_GetAgentInfo($l_i_Other, "X"), $l_f_OY = Agent_GetAgentInfo($l_i_Other, "Y")
+        If ComputeDistance($l_f_SX, $l_f_SY, $l_f_OX, $l_f_OY) > $MSN_DDP_STATIC_GROUP Then ContinueLoop
+        Local $l_f_OD = ComputeDistance($a_f_BX, $a_f_BY, $l_f_OX, $l_f_OY)
+        If $l_f_OD < $l_f_Mobile Then
+            $l_i_Mobile = $l_i_Other
+            $l_f_Mobile = $l_f_OD
+        EndIf
+    Next
+    Return $l_i_Mobile <> 0 ? $l_i_Mobile : $l_i_Next
+EndFunc
+
+Func Msn_DdpStatic($a_i_Foe)
+    Local $l_i_Model = Agent_GetAgentInfo($a_i_Foe, "PlayerNumber")
+    If $l_i_Model = $MSN_DDP_DISC Then Return False
+    If $l_i_Model = $MSN_DDP_LIVES Then Return True
+    Return $g_s_MsnDdpStatic <> "|" And StringInStr($g_s_MsnDdpStatic, "|" & $a_i_Foe & "|") > 0
+EndFunc
+
+Func Msn_DdpWatchMove($a_i_Foe)
+    If $g_b_MsnDdpMoved Or Agent_GetAgentPtr($a_i_Foe) = 0 Then Return
+    If ComputeDistance($g_f_MsnDdpFoeX, $g_f_MsnDdpFoeY, Agent_GetAgentInfo($a_i_Foe, "X"), Agent_GetAgentInfo($a_i_Foe, "Y")) > $MSN_DDP_STILL Then $g_b_MsnDdpMoved = True
+EndFunc
+
+; The whole party up to a foe that doesn't move, fought there till it's dead ($MSN_DDP_STATIC_MS at most).
+; False if we died or were stopped.
+Func Msn_DdpFightStatic($a_i_Foe)
+    Local $l_s_Who = Agent_GetAgentInfo($a_i_Foe, "PlayerNumber") = $MSN_DDP_LIVES ? "the Destroyer of Lives" : "the foe that won't move"
+    Msn_Log("Taking the party to " & $l_s_Who & " and fighting it where it stands.")
+    Local $l_i_Leash = $g_i_MsnLeashR, $l_f_LX = $g_f_MsnLeashX, $l_f_LY = $g_f_MsnLeashY
+    Local $l_b_Follow = $g_b_MsnFormFollow, $l_b_Fixed = $g_b_MsnFormFixed, $l_s_Hook = $g_s_MsnFightHook
+    $g_i_MsnLeashR = 0
+    $g_b_MsnFormFollow = True
+    $g_b_MsnFormFixed = False
+    $g_s_MsnFightHook = ""
+    $g_b_MsnFormHeld = False
+    $g_b_MsnFormed = False
+    Msn_GcUnflagHeroes()
+    $g_s_MsnMAt = $l_s_Who
+    Local $l_h_Fight = TimerInit(), $l_b_Ok = True, $l_i_Near = $MSN_DDP_STATIC_NEAR
+    While TimerDiff($l_h_Fight) < $MSN_DDP_STATIC_MS
+        If Msn_ShouldStop() Or Msn_MissionDown() Then
+            $l_b_Ok = False
+            ExitLoop
+        EndIf
+        If Msn_DdpOver() Or Map_GetMapID() <> $MSN_DDP_L3 Then ExitLoop
+        If Game_GetGameInfo("IsCinematic") Then
+            Msn_MissionSkipCinematic()
+            ContinueLoop
+        EndIf
+        If Agent_GetAgentPtr($a_i_Foe) = 0 Or Agent_GetAgentInfo($a_i_Foe, "IsDead") Then ExitLoop
+        If Agent_GetDistance($a_i_Foe) > $l_i_Near Then
+            Local $l_h_Walk = TimerInit()
+            While Agent_GetDistance($a_i_Foe) > $l_i_Near And TimerDiff($l_h_Walk) < 15000
+                If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $MSN_DDP_L3 Then ExitLoop
+                If Agent_GetAgentPtr($a_i_Foe) = 0 Or Agent_GetAgentInfo($a_i_Foe, "IsDead") Then ExitLoop
+                ; Something else on us on the way: fought first
+                If Msn_FoesToFight(500) > 0 And Agent_GetDistance($a_i_Foe) > $MSN_M_FIGHT_RANGE Then ExitLoop
+                Move(Agent_GetAgentInfo($a_i_Foe, "X"), Agent_GetAgentInfo($a_i_Foe, "Y"), 0)
+                Sleep(250)
+            WEnd
+            If Msn_ShouldStop() Or Msn_MissionDown() Then
+                $l_b_Ok = False
+                ExitLoop
+            EndIf
+            If Map_GetMapID() <> $MSN_DDP_L3 Or Agent_GetAgentPtr($a_i_Foe) = 0 Or Agent_GetAgentInfo($a_i_Foe, "IsDead") Then ExitLoop
+        EndIf
+        Local $l_h_Round = TimerInit()
+        Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $MSN_M_FIGHT_RANGE)
+        If $g_b_MsnFightGaveUp Then
+            ; Given up on for now: let back into fights for a later try
+            $g_s_MsnGaveUpFoes = StringReplace($g_s_MsnGaveUpFoes, "|" & $a_i_Foe & "|", "|")
+            ExitLoop
+        EndIf
+        ; A fight that ended at once: closer in next time
+        If TimerDiff($l_h_Round) < 2000 Then
+            If $l_i_Near > 300 Then $l_i_Near -= 250
+            Sleep(500)
+        EndIf
+    WEnd
+    $g_i_MsnLeashR = $l_i_Leash
+    $g_f_MsnLeashX = $l_f_LX
+    $g_f_MsnLeashY = $l_f_LY
+    $g_b_MsnFormFollow = $l_b_Follow
+    $g_b_MsnFormFixed = $l_b_Fixed
+    $g_s_MsnFightHook = $l_s_Hook
+    Msn_FormHold(False) ; the room flags them again at its next base
+    If Not $l_b_Ok Then Return False
+    If Map_GetMapID() = $MSN_DDP_L3 And Not Msn_DdpOver() Then
+        If Agent_GetAgentPtr($a_i_Foe) <> 0 And Not Agent_GetAgentInfo($a_i_Foe, "IsDead") Then
+            $g_s_MsnDdpStaticLeft &= $a_i_Foe & "|"
+            Msn_Log("Couldn't kill " & $l_s_Who & " in " & Round(TimerDiff($l_h_Fight) / 1000) & " s — leaving it.")
+        Else
+            Msn_Log("Killed " & $l_s_Who & ".")
+        EndIf
+    EndIf
+    Return True
 EndFunc
 
 ; The base moved up toward (ToX, ToY), where the group just killed stood, in 100 steps while every foe still
@@ -539,36 +685,69 @@ Func Msn_DdpPull($a_i_Foe, $a_f_BX, $a_f_BY, $a_i_Fails)
     If $l_f_Near < 500 Then $l_f_Near = 500
     Local $l_f_Start = ComputeDistance(Agent_GetAgentInfo($a_i_Foe, "X"), Agent_GetAgentInfo($a_i_Foe, "Y"), $a_f_BX, $a_f_BY)
     Local $l_h_Walk = TimerInit()
+    $g_b_MsnDdpReached = False
     While TimerDiff($l_h_Walk) < 20000
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
         If Agent_GetAgentInfo($a_i_Foe, "IsDead") Then ExitLoop
+        Msn_DdpWatchMove($a_i_Foe)
         Local $l_f_FX = Agent_GetAgentInfo($a_i_Foe, "X"), $l_f_FY = Agent_GetAgentInfo($a_i_Foe, "Y")
         If $l_f_Start - ComputeDistance($l_f_FX, $l_f_FY, $a_f_BX, $a_f_BY) >= $MSN_DDP_PULL_COMING Then
             Msn_Log("It's coming — back to the heroes.")
             ExitLoop
         EndIf
-        If Agent_GetDistance($a_i_Foe) <= $l_f_Near Then ExitLoop
+        If Agent_GetDistance($a_i_Foe) <= $l_f_Near Then
+            $g_b_MsnDdpReached = True
+            ExitLoop
+        EndIf
         Move($l_f_FX, $l_f_FY, 0)
         Sleep(250)
     WEnd
     Local $l_h_Back = TimerInit()
     While Agent_GetDistanceToXY($a_f_BX, $a_f_BY) > 150 And TimerDiff($l_h_Back) < 15000
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+        Msn_DdpWatchMove($a_i_Foe)
         Move($a_f_BX, $a_f_BY, 0)
         Sleep(250)
     WEnd
     Return True
 EndFunc
 
-; At the base after a pull: True once something's within $MSN_DDP_BASE_FIGHT of it ($MSN_DDP_PULL_ARRIVE_MS at most)
-Func Msn_DdpArrive($a_f_BX, $a_f_BY)
-    Local $l_h_Wait = TimerInit()
+; At the base after a pull: True once something's within $MSN_DDP_BASE_FIGHT of it, or once $a_i_Foe is dead and
+; nothing else is coming ($MSN_DDP_PULL_ARRIVE_MS at most)
+Func Msn_DdpArrive($a_f_BX, $a_f_BY, $a_i_Foe = 0)
+    Local $l_h_Wait = TimerInit(), $l_h_Quiet = 0
     While TimerDiff($l_h_Wait) < $MSN_DDP_PULL_ARRIVE_MS
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return True ; handled by the caller
         If Msn_FoesNear($a_f_BX, $a_f_BY, $MSN_DDP_BASE_FIGHT) > 0 Then Return True
+        If $a_i_Foe <> 0 Then
+            If Agent_GetAgentPtr($a_i_Foe) = 0 Or Agent_GetAgentInfo($a_i_Foe, "IsDead") Then
+                If Msn_DdpComing($a_f_BX, $a_f_BY) Then
+                    $l_h_Quiet = 0
+                ElseIf $l_h_Quiet = 0 Then
+                    $l_h_Quiet = TimerInit()
+                ElseIf TimerDiff($l_h_Quiet) >= 1500 Then
+                    Return True
+                EndIf
+            Else
+                Msn_DdpWatchMove($a_i_Foe)
+            EndIf
+        EndIf
         If Agent_GetDistanceToXY($a_f_BX, $a_f_BY) > 150 Then Move($a_f_BX, $a_f_BY, 0)
         Sleep(250)
     WEnd
+    Return False
+EndFunc
+
+; A mobile foe moving within 2500 of the base
+Func Msn_DdpComing($a_f_BX, $a_f_BY)
+    Local $l_a_Agents = Agent_GetAgentArray($GC_I_AGENT_TYPE_LIVING)
+    If Not IsArray($l_a_Agents) Then Return False
+    For $l_i_Idx = 1 To $l_a_Agents[0]
+        If Not EnemyFilter($l_a_Agents[$l_i_Idx]) Then ContinueLoop
+        Local $l_i_ID = Agent_GetAgentInfo($l_a_Agents[$l_i_Idx], "ID")
+        If Msn_DdpStatic($l_i_ID) Or Not Agent_GetAgentInfo($l_i_ID, "IsMoving") Then ContinueLoop
+        If ComputeDistance($a_f_BX, $a_f_BY, Agent_GetAgentInfo($l_i_ID, "X"), Agent_GetAgentInfo($l_i_ID, "Y")) <= 2500 Then Return True
+    Next
     Return False
 EndFunc
 
