@@ -9,6 +9,7 @@ Func Story_LogCallback($a_s_Message, $a_i_MsgType = 0, $a_s_Author = "")
 	Local $l_s_Now = GUICtrlRead($g_h_LogEdit)
 	GUICtrlSetData($g_h_LogEdit, $l_s_Now & $a_s_Message & @CRLF)
 	_GUICtrlEdit_Scroll($g_h_LogEdit, $SB_SCROLLCARET)
+	If $g_b_RepeatMode And $g_h_RepeatLast <> 0 Then GUICtrlSetData($g_h_RepeatLast, $a_s_Message)
 EndFunc
 
 Func Story_NormName($a_s_Name)
@@ -1010,6 +1011,7 @@ EndFunc
 
 ; Norn quests: in any explorable, the shrine Norn gives Norn Hunting Party after a duel.
 Func Story_NornQuestNow()
+	If $g_b_RepeatMode Then Return $g_b_RepeatNorn
 	Return $g_i_Step >= $STORY_STEP_TRACKING And $g_i_Step <= $STORY_STEP_ALLIES_REWARD
 EndFunc
 

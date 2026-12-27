@@ -17,6 +17,7 @@ Story_EnsureAdmin()
 #include "Story/Story_Team.au3"
 #include "Story/Story_State.au3"
 #include "Story/Story_Run.au3"
+#include "Story/Story_Repeat.au3"
 
 $DLL_PATH = @ScriptDir & "\..\..\API\Plugins\Pathfinder\GWPathfinder.dll"
 
@@ -83,6 +84,8 @@ Story_RefreshQuestLog(True)
 GUICtrlCreateTabItem("Team")
 TeamGui_Create(20, 42, 640, Story_TeamWhats(), Story_NormName(GUICtrlRead($g_h_NameCombo)))
 $g_h_TeamStatus = GUICtrlCreateLabel("", 20, 395, 640, 64)
+GUICtrlCreateTabItem("Repeat")
+Repeat_CreateGui()
 GUICtrlCreateTabItem("")
 GUISetOnEvent($GUI_EVENT_CLOSE, "_Exit")
 GUISetState(@SW_SHOW)
@@ -102,6 +105,7 @@ While 1
 	Sleep(80)
 	If $g_i_PendingStepPick >= 0 Then Story_ApplyStepPick()
 	If $g_b_BotCoreInitialized And Story_ClientGone() Then
+		If $g_b_RepeatMode Then Repeat_End("Guild Wars closed during the repeats.")
 		$g_b_StoryRunning = False
 		$g_b_StoryPaused = True
 		$g_b_BotCoreInitialized = False
@@ -113,7 +117,9 @@ While 1
 	Story_RefreshQuestLog()
 	If $g_b_BotCoreInitialized And $g_b_StoryRunning And Not $g_b_StoryPaused Then
 		Story_SkipCinematic()
-		If $g_b_NeedResume Then
+		If $g_b_RepeatMode Then
+			Repeat_Tick()
+		ElseIf $g_b_NeedResume Then
 			$g_b_NeedResume = False
 			Story_InferStep()
 			Story_RefreshList()
@@ -218,6 +224,11 @@ Func Story_Attach()
 EndFunc
 
 Func StartBot()
+	If $g_b_RepeatBusy Then
+		Out("The repeat is still stopping. Press Start again in a moment.")
+		Return
+	EndIf
+	If $g_b_RepeatMode Then Repeat_End("Repeats stopped for the story run.")
 	If Not Story_Attach() Then Return
 	GUICtrlSetState($g_h_PauseButton, $GUI_ENABLE)
 	GUICtrlSetData($g_h_PauseButton, "Pause")
@@ -231,9 +242,32 @@ Func StartBot()
 	Out("Initialized for " & $g_s_CharName & ". Normal mode is selected. The Eye of the North story starts now.")
 EndFunc
 
+Func Story_ShowRepeatButtons($a_b_On)
+	GUICtrlSetData($g_h_PauseButton, "Pause")
+	GUICtrlSetState($g_h_PauseButton, $a_b_On ? $GUI_ENABLE : $GUI_DISABLE)
+	GUICtrlSetData($g_h_StartButton, $a_b_On ? "Repeating" : "Start")
+	GUICtrlSetState($g_h_StartButton, $a_b_On ? $GUI_DISABLE : $GUI_ENABLE)
+EndFunc
+
 Func TogglePause()
 	If Not $g_b_BotCoreInitialized Then Return
 	$g_b_StoryPaused = Not $g_b_StoryPaused
+	If $g_b_RepeatMode Then
+		$g_b_StoryRunning = Not $g_b_StoryPaused
+		If $g_b_StoryPaused Then
+			$g_i_RepeatBreaks += 1
+			GUICtrlSetData($g_h_PauseButton, "Resume")
+			GUICtrlSetData($g_h_StartButton, "Start")
+			GUICtrlSetState($g_h_StartButton, $GUI_ENABLE)
+			Out("[Repeat] Paused. Resume carries on with the same quest.")
+		Else
+			GUICtrlSetData($g_h_PauseButton, "Pause")
+			GUICtrlSetData($g_h_StartButton, "Repeating")
+			GUICtrlSetState($g_h_StartButton, $GUI_DISABLE)
+		EndIf
+		Repeat_ShowButtons()
+		Return
+	EndIf
 	If $g_b_StoryPaused Then
 		$g_b_StoryRunning = False
 		GUICtrlSetData($g_h_PauseButton, "Resume")

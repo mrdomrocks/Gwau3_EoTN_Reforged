@@ -27,6 +27,17 @@ The Team tab is the one from the Zaishen runner. Each character has a default te
 
 Teams are kept in `Teams.ini` beside the script, in the Zaishen runner's format, so a `Teams.ini` from the runner can be copied in.
 
+### Repeats
+
+The Repeat tab runs the [repeatable Eye of the North primary quests](https://wiki.guildwars.com/wiki/List_of_repeatable_quests) again: Finding the Bloodstone, The Elusive Golemancer, G.O.L.E.M., Against the Charr, Warband of Brothers, Assault on the Stronghold, Curse of the Nornbear, Blood Washes Blood, A Gate Too Far, Destruction's Depths, and A Time for Heroes. The connecting quests between them, such as Finding Gadd, Flames of the Bear Spirit, and Heart of the Shiverpeaks, can only be done once.
+
+- Tick the quests, choose how many rounds to run or **Keep repeating until stopped**, and click **Start repeats**. It uses the character picked on the Story tab and the teams on the Team tab.
+- Each quest is taken from the Scrying Pool in the Hall of Monuments and then run by its mission script. A quest already in the log is used as it is. The Scrying Pool only offers quests this character has finished, so one it does not give is skipped for the rest of the run.
+- Each round runs the ticked quests once, in the order listed. A quest that fails is passed over for that round. If no quest finishes in a round, the repeats stop.
+- **Pause** and **Resume** work from either tab. **Stop** ends the repeats. Starting the story while repeats are paused ends them too.
+- After A Time for Heroes the party leaves the Epilogue for Eye of the North. Repeats do not change the saved story progress.
+- The ticked quests and rounds are kept in `Repeats.ini` beside the script.
+
 ### How it finds its place
 
 On Attach or Start the bot reads the quest log the same way the Zaishen runner does: it walks the log entries and keeps each quest id. The quest log list shows only the story quests among them, and Start uses them to work out the next story step:
