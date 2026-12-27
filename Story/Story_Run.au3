@@ -3,7 +3,7 @@
 ; Quest-gated story steps. Recorded routes come from Story_Recipes.au3.
 
 ; $a_i_Quest is the quest the route takes and finishes. The route stops when its giver does not hand it over.
-Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0)
+Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0, $a_i_Next = 0)
 	If $a_i_OpenMap <> 0 And Story_OutpostOpen($a_i_OpenMap) Then
 		Out("[Step] Map " & $a_i_OpenMap & " is already unlocked. Skipping " & $a_s_Key & ".")
 		Return True
@@ -30,6 +30,8 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0)
 		Local $l_i_Bonwor = Story_MustBeDoneResume($l_as)
 		If $l_i_Bonwor > $l_i_First Then $l_i_First = $l_i_Bonwor
 	EndIf
+	$g_b_StoryEscort = False
+	$g_b_StoryPassed = False
 	Local $i
 	For $i = $l_i_First To UBound($l_as) - 1
 		If $g_b_StoryPaused Then Return False
@@ -43,7 +45,26 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0)
 		EndIf
 		Story_SkipCinematic()
 		If $a_i_Quest <> 0 And Story_HasQuest($a_i_Quest) Then $g_b_StoryQuestSeen = True
-		If Not Story_DoAction($l_as[$i]) Then
+		Local $l_b_Done
+		Local $l_i_Skip = 0
+		If StringLeft($l_as[$i], 5) = "move|" Then
+			Story_RouteAhead($l_as, $i)
+			$l_b_Done = Story_MoveTo($g_a_StoryAhead[0][0], $g_a_StoryAhead[0][1], True, True)
+			$l_i_Skip = $g_i_StoryAheadSkip
+			$g_i_StoryAheadCount = 0
+			$g_i_StoryAheadSkip = 0
+		ElseIf $a_i_Next <> 0 And $i = UBound($l_as) - 1 And StringLeft($l_as[$i], 7) = "dialog|" Then
+			Local $l_as_Last = StringSplit($l_as[$i], "|", 2)
+			$l_b_Done = Story_DialogName($l_as_Last[1], $l_as_Last[2], $a_i_Next)
+		Else
+			$g_b_StoryPassed = False
+			$l_b_Done = Story_DoAction($l_as[$i])
+			If $l_b_Done And $l_as[$i] = "egil" Then
+				$g_b_StoryEscort = True
+				$g_h_StoryEscortWaited = 0
+			EndIf
+		EndIf
+		If Not $l_b_Done Then
 			If $g_b_StoryPaused Then Return False
 			If $a_i_OpenMap <> 0 And Story_OutpostOpen($a_i_OpenMap) Then Return True
 			Out("[Step] Action failed: " & $l_as[$i])
@@ -57,8 +78,45 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0)
 			EndIf
 			$g_b_StoryQuestSeen = True
 		EndIf
+		If $l_i_Skip > 0 Then
+			$i += $l_i_Skip - 1
+			ContinueLoop
+		EndIf
+		; A walk after a talk leaves that NPC behind: no later dialog needs it targeted.
+		If $i < UBound($l_as) - 1 And StringLeft($l_as[$i + 1], 5) = "move|" Then
+			Local $l_as_Was = StringSplit($l_as[$i], "|", 2)
+			Switch $l_as_Was[0]
+				Case "talk", "dialog", "egil", "gadget", "blessing", "wait"
+					Story_ClearTalkTarget()
+			EndSwitch
+		EndIf
 	Next
+	$g_b_StoryEscort = False
 	Return True
+EndFunc
+
+; Fills $g_a_StoryAhead with the move at $a_i_From and the moves straight after it.
+Func Story_RouteAhead(ByRef $a_as_Steps, $a_i_From)
+	$g_i_StoryAheadCount = 0
+	$g_i_StoryAheadSkip = 0
+	Local $i
+	For $i = $a_i_From To UBound($a_as_Steps) - 1
+		If $g_i_StoryAheadCount > $STORY_AHEAD_STEPS Then ExitLoop
+		Local $l_as = StringSplit($a_as_Steps[$i], "|", 2)
+		If UBound($l_as) < 3 Or $l_as[0] <> "move" Then ExitLoop
+		$g_a_StoryAhead[$g_i_StoryAheadCount][0] = Number($l_as[1])
+		$g_a_StoryAhead[$g_i_StoryAheadCount][1] = Number($l_as[2])
+		$g_i_StoryAheadCount += 1
+	Next
+EndFunc
+
+; Drops a targeted NPC, ally or gadget. A targeted foe is left alone.
+Func Story_ClearTalkTarget()
+	If Not Story_ClientReady() Then Return
+	Local $l_i_Target = Agent_GetCurrentTarget()
+	If $l_i_Target = 0 Or Agent_GetAgentPtr($l_i_Target) = 0 Then Return
+	If Agent_GetAgentInfo($l_i_Target, "Allegiance") = $GC_I_ALLEGIANCE_ENEMY Then Return
+	Agent_ClearTarget()
 EndFunc
 
 ; Report to Bonwor skips the uplands route and starts at the training talk.
@@ -263,6 +321,8 @@ Func Story_DoAction($a_s_Step)
 			Return Story_DialogName($l_as[1], $l_as[2])
 		Case "egil"
 			Return Story_FetchEgil()
+		Case "altar"
+			Return Story_HoldAltar(Number($l_as[1]))
 		Case "blessing"
 			Return Story_TakeKreweBlessing($l_as[1], Number($l_as[2]), Number($l_as[3]))
 		Case "talk"
@@ -669,10 +729,11 @@ Func Story_RunQuestRecipe($a_s_Key, $a_i_Quest, $a_s_RewardNpc, $a_i_Next = 0, $
 			If Story_FinishQuest($a_i_Quest, $a_s_RewardNpc) Then Return Story_TakeNext($a_i_Next, $a_s_RewardNpc)
 		EndIf
 	EndIf
-	If Not Story_RunRecipe($a_s_Key, 0, $a_i_Quest) And Not Story_QuestReady($a_i_Quest) Then Return False
+	If Not Story_RunRecipe($a_s_Key, 0, $a_i_Quest, $a_i_Next) And Not Story_QuestReady($a_i_Quest) Then Return False
 	If Story_HasQuest($a_i_Quest) And Not Story_FinishQuest($a_i_Quest, $a_s_RewardNpc) Then Return False
 	; Gone from the log after being in it is the hand-in. Look twice: the log reads empty right after a map load.
-	Sleep(2000)
+	; The next quest in the log already shows the log is read.
+	If Not Story_HasQuest($a_i_Next) Then Sleep(2000)
 	If Story_HasQuest($a_i_Quest) Then Return False
 	If Not $g_b_StoryQuestSeen Then
 		$g_s_StoryBlocked = $g_s_CurrentHeader & " was never in the quest log."
@@ -683,23 +744,73 @@ EndFunc
 
 ; The reward normally brings the next quest by itself. Ask the same NPC for it when it did not.
 Func Story_TakeNext($a_i_Next, $a_s_Npc)
-	If $a_i_Next = 0 Or Story_WaitHasQuest($a_i_Next, 4000) Then Return True
+	If $a_i_Next = 0 Or Story_WaitHasQuest($a_i_Next, 4000) Then
+		Story_ClearTalkTarget()
+		Return True
+	EndIf
 	Story_DialogName($a_s_Npc, "0x" & Hex(Story_QuestDialog($a_i_Next, 0x01), 6))
 	If Not Story_WaitHasQuest($a_i_Next, 4000) Then Out("[Quest] The next quest is not in the log yet.")
+	Story_ClearTalkTarget()
 	Return True
 EndFunc
 
 ; True when Egil Fireteller is in the party's list of NPCs.
 Func Story_EgilInParty()
+	Return Story_EgilId() <> 0
+EndFunc
+
+; Egil Fireteller's agent id while he is in the party's list of NPCs, else 0.
+Func Story_EgilId()
 	Local $l_p_Others = Party_GetMyPartyInfo("ArrayOthersPartyMember")
 	Local $l_i_Count = Party_GetMyPartyInfo("ArrayOthersPartyMemberSize")
-	If $l_p_Others = 0 Or $l_i_Count <= 0 Then Return False
+	If $l_p_Others = 0 Or $l_i_Count <= 0 Then Return 0
 	Local $i
 	For $i = 0 To $l_i_Count - 1
 		Local $l_i_Id = Memory_Read($l_p_Others + $i * 4, "long")
-		If $l_i_Id > 0 And Agent_GetAgentPtr($l_i_Id) <> 0 And Number(Agent_GetAgentInfo($l_i_Id, "PlayerNumber")) = $MSN_BW_EGIL Then Return True
+		If $l_i_Id > 0 And Agent_GetAgentPtr($l_i_Id) <> 0 And Number(Agent_GetAgentInfo($l_i_Id, "PlayerNumber")) = $MSN_BW_EGIL Then Return $l_i_Id
 	Next
-	Return False
+	Return 0
+EndFunc
+
+; Holds the Sacred Altar until Flames of the Bear Spirit is ready, then sees its cinematic through and frees the heroes.
+Func Story_HoldAltar($a_i_Timeout)
+	$g_b_StoryEscort = False
+	Out("[Quest] Holding the Sacred Altar.")
+	Local $l_f_X = Agent_GetAgentInfo(-2, "X"), $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+	Local $l_h = TimerInit()
+	Local $l_b_Saw = False
+	While TimerDiff($l_h) < $a_i_Timeout
+		If $g_b_StoryPaused Or Story_ClientGone() Then Return False
+		If Story_IsWiped() Then Return False
+		If Story_SkipCinematic() Or Map_GetInstanceInfo("IsLoading") Then
+			$l_b_Saw = True
+			Sleep(200)
+			ContinueLoop
+		EndIf
+		If Story_QuestReady($QUEST_FLAMES) Then ExitLoop
+		If Not Story_HasQuest($QUEST_FLAMES) Then
+			; The log can read empty for a moment: looked at again
+			Sleep(1000)
+			If Story_PlayingCinematic() Or Map_GetInstanceInfo("IsLoading") Then ContinueLoop
+			If Not Story_HasQuest($QUEST_FLAMES) Then ExitLoop
+		EndIf
+		If Story_ShouldFight() Then Story_CombatTick()
+		If Story_PlayingCinematic() Or Map_GetInstanceInfo("IsLoading") Then ContinueLoop
+		If Story_QuestReady($QUEST_FLAMES) Then ExitLoop
+		If Map_GetMapID() = $MAP_JAGA And Agent_GetDistanceToXY($l_f_X, $l_f_Y) > 600 And Not Story_EnemyNear(1250) Then
+			Story_SendMove($l_f_X, $l_f_Y, 0)
+		EndIf
+		Sleep(100)
+	WEnd
+	If Story_QuestReady($QUEST_FLAMES) Then
+		Out("[Quest] The Sacred Altar is held after " & Round(TimerDiff($l_h) / 1000) & " s.")
+	ElseIf Story_HasQuest($QUEST_FLAMES) Then
+		Out("[Quest] Flames of the Bear Spirit is not ready after " & Round($a_i_Timeout / 1000) & " s.")
+	EndIf
+	Local $l_b_Ok = Story_WaitCinematic($l_b_Saw ? 1500 : 8000, 180000)
+	If $g_b_StoryPaused Or Story_ClientGone() Then Return False
+	Story_UnflagHeroes()
+	Return $l_b_Ok
 EndFunc
 
 ; Egil Fireteller comes along to the Sacred Altar. Without Flames of the Bear Spirit he gives it (0x832003, 0x832001).
@@ -1209,7 +1320,7 @@ Func Story_StepLittleHelp()
 	Story_PrepareParty("Mission: G.O.L.E.M.")
 	If Not Msn_GlLittleHelp() And Not Story_QuestReady($QUEST_LITTLE_HELP) Then Return False
 	If Story_HasQuest($QUEST_LITTLE_HELP) And Not Story_FinishQuest($QUEST_LITTLE_HELP, "Mamp") Then Return False
-	Sleep(2000)
+	If Not Story_HasQuest($QUEST_GOLEM) Then Sleep(2000)
 	If Story_HasQuest($QUEST_LITTLE_HELP) Then Return False
 	Return Story_TakeNext($QUEST_GOLEM, "Mamp")
 EndFunc

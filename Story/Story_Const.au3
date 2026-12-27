@@ -293,9 +293,30 @@ Global Const $MODEL_SIEGE_DEVOURER = 6582
 Global Const $MODEL_KEIRAN_BOW = 35829
 
 Global Const $STORY_ARRIVE = 180
+Global Const $STORY_PASS = 350 ; an intermediate waypoint is handed on from here
+Global Const $STORY_RESEND_MS = 1500 ; a move still under way is sent again this often
+Global Const $STORY_AHEAD_STEPS = 6
+Global Const $STORY_AHEAD_DIST = 2500
+Global Const $STORY_EGIL_BEHIND = 1500
+Global Const $STORY_EGIL_NEAR = 1000
+Global Const $STORY_EGIL_WAIT_MS = 6000
+Global Const $STORY_EGIL_AGAIN_MS = 20000
 Global Const $STORY_TALK = 250
 Global Const $STORY_GOLD_MODEL = 2511
 Global Const $STORY_GOLD_RANGE = 1000
+Global Const $STORY_GOLD_MS = 5000
+Global $g_ai_StoryGoldFailed[0]
+Global $g_i_StoryGoldMap = 0
+Global $g_i_StoryGoldUp = 0
+; The recipe moves from the one being walked on, for handing on and skipping ahead
+Global $g_a_StoryAhead[$STORY_AHEAD_STEPS + 1][2]
+Global $g_i_StoryAheadCount = 0
+Global $g_i_StoryAheadSkip = 0
+Global $g_b_StoryPassed = False
+Global $g_i_StoryArrive = 180
+Global $g_h_StoryFightQuiet = 0
+Global $g_b_StoryEscort = False
+Global $g_h_StoryEscortWaited = 0
 
 Global $g_b_StoryPaused = False
 Global $g_b_StoryRunning = False

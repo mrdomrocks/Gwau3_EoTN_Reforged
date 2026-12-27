@@ -38,12 +38,21 @@ Global $g_b_MsnFormOnUs = False, $g_h_MsnFormFollow = 0
 Global $g_b_MsnFormFollow = True
 ; Fight leash (Msn_MissionFightExit): beyond $g_i_MsnLeashR from the spot breaks off (0: none); Msn_MissionStart clears it
 Global $g_f_MsnLeashX = 0, $g_f_MsnLeashY = 0, $g_i_MsnLeashR = 0
+Global $g_b_MsnFormFixed = False ; a leashed fight's formation stays where it was first set
+Global $g_s_MsnBarHook = "" ; a mission's own check of the cached skill bar before each fight
+; Msn_MissionWalk: $g_i_MsnAheadTo lets a fight skip on past the walk's end, up to that point; $g_i_MsnAheadSkip is
+; the point skipped to (-1: none). $g_b_MsnPointReached: the last point was reached, before any looting there.
+Global $g_i_MsnAheadTo = -1, $g_i_MsnAheadSkip = -1, $g_b_MsnPointReached = False
 Global $g_s_MsnPartyBarrier = "" ; Party_LeadBarrier when leading a Multibox party
 Global $g_s_MsnPartyResign = ""  ; Party_LeadResign when leading a Multibox party
 Global $g_s_MsnPartyQuestLack = ""  ; Party_LeadQuestLacking when leading a Multibox party
 Global $g_s_MsnPartyQuestFetch = "" ; Party_LeadQuestFetch when leading a Multibox party
 Global $g_s_MsnPartyHold = ""    ; Party_LeadHoldTick when leading a Multibox party: holds for a dropped follower
 Global $g_a_MsnFormSpots[1][2] ; hero n's flag in row n - 1 (Msn_FormSet)
+; Per mission: "" Wide where it fits else Narrow; "Wide"/"Narrow" forces one
+Global $g_s_MsnFormShape = ""
+; Per mission: skip the Pathfinder check (maps where the outpost shares the map id and the check always fails)
+Global $g_b_MsnFormNoCheck = False
 ; Declared before the mission includes that use them
 Global Const $g_a_MsnFormWide[7][2] = [[200.1, 368.03], [270, 472.1], [243.43, 282.86], [180, 126.5], [116.57, 282.86], [159.9, 368.03], [90, 472.1]]
 Global Const $g_a_MsnFormNarrow[7][2] = [[200.69, 445.83], [270, 253], [223.86, 227.55], [180, 219.1], [136.14, 227.55], [159.31, 445.83], [90, 253]]
@@ -849,6 +858,7 @@ Func Msn_MissionWalk(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_s_Name, $a_i_
         $g_s_MsnMAt = $a_s_Name & " waypoint " & ($l_i_Idx + 1)
         Msn_Log($g_s_MsnMAt & " (" & $l_f_X & ", " & $l_f_Y & ")")
         Local $l_h_Point = TimerInit(), $l_h_Stuck = TimerInit(), $l_b_Skipped = False, $l_i_Tries = 0, $l_i_MovingStill = 0
+        $g_b_MsnPointReached = False
         Local $l_f_LastX = Agent_GetAgentInfo(-2, "X"), $l_f_LastY = Agent_GetAgentInfo(-2, "Y")
         ; Skip an unreachable point after 60 s, longer for a far one
         Local $l_i_Limit = 60000
@@ -874,9 +884,15 @@ Func Msn_MissionWalk(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_s_Name, $a_i_
             EndIf
             If Msn_FoesToFight($a_i_Aggro) > 0 Then
                 Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $a_i_Aggro)
-                Local $l_i_Ahead = Msn_MissionAhead($a_a_Path, $l_i_Idx, $a_i_To, $l_i_Step)
+                Local $l_i_Upto = $a_i_To
+                If $l_i_Step = 1 And $g_i_MsnAheadTo > $a_i_To Then $l_i_Upto = $g_i_MsnAheadTo
+                Local $l_i_Ahead = Msn_MissionAhead($a_a_Path, $l_i_Idx, $l_i_Upto, $l_i_Step)
                 If $l_i_Ahead <> $l_i_Idx Then
                     Msn_Log("The fight took us past " & $g_s_MsnMAt & " — on from waypoint " & ($l_i_Ahead + 1) & ".")
+                    If $l_i_Step = 1 And $l_i_Ahead > $a_i_To Then
+                        $g_i_MsnAheadSkip = $l_i_Ahead
+                        Return True
+                    EndIf
                     $l_i_Next = $l_i_Ahead
                     $l_b_Skipped = True
                     ExitLoop
@@ -892,6 +908,7 @@ Func Msn_MissionWalk(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_s_Name, $a_i_
             If IsDeclared("g_i_Step") Then Story_TakeNearbyNornBlessing()
             If Agent_GetDistanceToXY($l_f_X, $l_f_Y) < 150 Then
                 $l_h_Progress = TimerInit()
+                $g_b_MsnPointReached = True
                 ExitLoop
             EndIf
             If $g_b_MsnFormed Or $g_b_MsnFormHeld Then Msn_FormHold(False) ; heroes follow again
@@ -1049,6 +1066,7 @@ Func Msn_MissionFight($a_f_X, $a_f_Y, $a_i_Range = $MSN_M_FIGHT_RANGE)
     If UBound($l_a_Targets) > 0 Then $l_v_Targets = $l_a_Targets
     If $g_b_MsnFormations Then Msn_FormFight($a_i_Range)
     $g_b_MsnFightGaveUp = False
+    If $g_s_MsnBarHook <> "" Then Call($g_s_MsnBarHook)
     UAI_Fight($a_f_X, $a_f_Y, $a_i_Range, $a_i_Range + 300, $g_i_FinisherMode, False, $l_v_Targets, False, "Msn_MissionFightExit")
     If $g_b_MsnFightGaveUp Then Msn_GiveUpFoes($a_i_Range)
     Msn_BackToParty($a_i_Range, $a_f_X, $a_f_Y)
@@ -1154,6 +1172,7 @@ Func Msn_MissionFightExit()
     If $g_b_MsnFormations Then Msn_FormFollow()
     ; Leash: too far from the spot breaks off and walks back (stops melee chasing foes away from escorts)
     If $g_i_MsnLeashR > 0 And Agent_GetDistanceToXY($g_f_MsnLeashX, $g_f_MsnLeashY) > $g_i_MsnLeashR Then
+        If $g_b_MsnFormFixed And Msn_FoesToFight($g_i_Vanquisher_FightRange) = 0 Then Return True
         Move($g_f_MsnLeashX, $g_f_MsnLeashY, 0)
         Return True
     EndIf
@@ -1250,10 +1269,6 @@ EndFunc
 ; held (Msn_FormHold).
 Global Const $MSN_FORM_FOES = 1 ; foes in range to form up
 Global $g_i_MsnFormFoes = $MSN_FORM_FOES ; per mission
-; Per mission: "" Wide where it fits else Narrow; "Wide"/"Narrow" forces one
-Global $g_s_MsnFormShape = ""
-; Per mission: skip the Pathfinder check (maps where the outpost shares the map id and the check always fails)
-Global $g_b_MsnFormNoCheck = False
 ; Per mission: foe range for the first flagging (0: $MSN_FORM_ENGAGE); too far leaves the heroes behind the group
 Global $g_i_MsnFormRange = 0
 ; Default first flagging: only once a foe is this near, i.e. we're fighting it, not on first sight (flagging at
@@ -1265,7 +1280,7 @@ Global Const $g_a_MsnFormOrder[7] = [3, 2, 4, 0, 5, 1, 6]
 
 ; Each fight turn: fan the heroes out facing the foes in range, unless already formed near here
 Func Msn_FormFight($a_i_Range, $a_b_Log = True)
-    If $g_b_MsnFormed And ($g_b_MsnFormHeld Or Agent_GetDistanceToXY($g_f_MsnFormX, $g_f_MsnFormY) <= $MSN_FORM_REAIM) Then Return
+    If $g_b_MsnFormed And ($g_b_MsnFormHeld Or $g_b_MsnFormFixed Or Agent_GetDistanceToXY($g_f_MsnFormX, $g_f_MsnFormY) <= $MSN_FORM_REAIM) Then Return
     Local $l_i_First = ($g_i_MsnFormRange > 0) ? $g_i_MsnFormRange : $MSN_FORM_ENGAGE
     If $l_i_First > $a_i_Range Then $l_i_First = $a_i_Range
     If Not $g_b_MsnFormed And GetNumberOfFoesInRangeOfAgent(-2, $l_i_First) < $g_i_MsnFormFoes Then Return
@@ -1320,6 +1335,18 @@ Func Msn_FormSet($a_f_ToX, $a_f_ToY, $a_i_Foes, $a_f_AtX = Default, $a_f_AtY = D
             $l_s_Shape = "Narrow"
             $l_a_Spots = Msn_FormSpots($g_a_MsnFormNarrow, $l_i_Heroes, $l_f_X, $l_f_Y, $l_f_Ref)
             $l_i_Pulled = Msn_FormMisfits($l_a_Spots, $l_f_X, $l_f_Y, True)
+        EndIf
+    EndIf
+    ; Every spot pulled onto the middle: the check can't place them here, so Narrow as it stands
+    If $l_i_Pulled = $l_i_Heroes And $l_i_Heroes > 1 Then
+        Local $l_b_Stacked = True
+        For $l_i_Spot = 0 To $l_i_Heroes - 1
+            If ComputeDistance($l_a_Spots[$l_i_Spot][0], $l_a_Spots[$l_i_Spot][1], $l_f_X, $l_f_Y) > 1 Then $l_b_Stacked = False
+        Next
+        If $l_b_Stacked Then
+            $l_s_Shape = "Narrow"
+            $l_a_Spots = Msn_FormSpots($g_a_MsnFormNarrow, $l_i_Heroes, $l_f_X, $l_f_Y, $l_f_Ref)
+            $l_i_Pulled = 0
         EndIf
     EndIf
     For $l_i_Hero = 1 To $l_i_Heroes
@@ -1508,6 +1535,10 @@ Func Msn_MissionStart()
     $g_b_MsnNoLoot = False
     $g_s_UAI_HeldSkills = "|"
     $g_i_MsnLeashR = 0
+    $g_b_MsnFormFixed = False
+    $g_s_MsnBarHook = ""
+    $g_i_MsnAheadTo = -1
+    $g_i_MsnAheadSkip = -1
     $g_b_Vanquisher_SkipCoins = False
     Local $l_a_None[0]
     $g_a_Vanquisher_IgnoreModels = $l_a_None

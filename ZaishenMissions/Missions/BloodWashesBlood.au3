@@ -31,18 +31,25 @@ Global Const $MSN_BW_SHRINE = 15, $MSN_BW_SHRINE_X = 942, $MSN_BW_SHRINE_Y = 141
 Global Const $MSN_BW_SHRINE_HOLD_X = 1200, $MSN_BW_SHRINE_HOLD_Y = 13300, $MSN_BW_SHRINE_RANGE = 900, $MSN_BW_SHRINE_MS = 10 * 60000
 Global Const $MSN_BW_SHRINE_AREA = 3000 ; foes this near the shrine's hold are the shrine's Charr
 Global Const $MSN_BW_APPROACH_RANGE = 900 ; fight range on the way up to the shrine
-Global Const $MSN_BW_LEASH = 600 ; how far a careful fight may stray from where it's held
+Global Const $MSN_BW_LEASH = 200 ; how far past its fight range a careful fight may stray from where it's held
 Global Const $MSN_BW_LEASH_BREAKS = 4 ; a fight broken off by the leash this often is let go further
 Global Const $MSN_BW_PULL_SEEN = 2400 ; a group this near is pulled
 Global Const $MSN_BW_PULL_NEAR = 950 ; the pull walks no nearer than this
 Global Const $MSN_BW_PULL_CLOSER = 200 ; each pull that brought nothing walks this much nearer
 Global Const $MSN_BW_PULL_COMING = 300 ; a pulled foe this much nearer the hold: it's coming
-Global Const $MSN_BW_PULL_ARRIVE_MS = 15000
+Global Const $MSN_BW_PULL_ARRIVE_MS = 10000
+Global Const $MSN_BW_PULL_STALL_MS = 4000 ; nothing closing in this long: the pull brought nothing
+Global Const $MSN_BW_ENGAGED = 2000 ; foes fighting us from this far are fought at once
+Global Const $MSN_BW_REACH_MAX = 2200 ; the longest fight range used to reach them
+Global Const $MSN_BW_PULL_OFF = 1200 ; the furthest a pull leaves the route towards its foe
+Global Const $MSN_BW_OTHER_PACK = 1100 ; another pack this near the pull's way: turned back
 Global Const $MSN_BW_PULL_TRIES = 2
 Global Const $MSN_BW_HOLD_GAP = 1400 ; the hold moves up only while every foe stays this far from the next spot
 Global Const $MSN_BW_LOOT = 900 ; loot taken after a careful fight
 Global $g_h_MsnBwNoPull = 0 ; when a pull on the way up last brought nothing
 Global $g_f_MsnBwFightX = 0, $g_f_MsnBwFightY = 0, $g_i_MsnBwBreaks = -1 ; the careful fight in progress; -1 none
+Global $g_i_MsnBwFightR = 0 ; its range
+Global $g_as_MsnBwTargets[9] ; the skill bar's own BestTarget handlers, wrapped by Msn_BwGuardBar
 Global Const $MSN_BW_AURA = $GC_I_SKILL_ID_URSAN_AURA, $MSN_BW_AURA_SLOT = 4
 Global Const $MSN_BW_FORCE = $GC_I_SKILL_ID_URSAN_FORCE_BLOOD_WASHES_BLOOD, $MSN_BW_STRIKE = $GC_I_SKILL_ID_URSAN_STRIKE_BLOOD_WASHES_BLOOD
 ; The four Charr barricades on the route (recorded Ursan Force casts and the run-through 6 s after).
@@ -107,10 +114,10 @@ Global Const $g_a_MsnBwShrineHolds[6][2] = [[810, 10676], [840, 11178], [1206, 1
 ; Round the shrine from its hold and back, for Charr that won't come to it
 Global Const $g_a_MsnBwShrineRound[8][2] = [[1200, 13300], [2000, 12800], [2300, 13700], [1600, 14450], [700, 15100], [350, 14300], [500, 13000], [1200, 13300]]
 ; The shrine east along the north to before the barricade
-Global Const $g_a_MsnBwToBarricade[20][2] = [ _
+Global Const $g_a_MsnBwToBarricade[19][2] = [ _
         [1717, 13535], [2213, 13425], [2725, 13317], [3257, 13205], [3787, 13094], [4278, 12972], [4763, 12849], [5284, 12736], _
         [5802, 12678], [6304, 12614], [6795, 12502], [7323, 12446], [7819, 12327], [8238, 12028], [8736, 11975], [9261, 11907], _
-        [9789, 11827], [10302, 11730], [10791, 11620], [10791, 11620]]
+        [9789, 11827], [10302, 11730], [10791, 11620]]
 ; On towards the homestead
 Global Const $g_a_MsnBwThrough[3][2] = [[11269, 11367], [11574, 10956], [11902, 10533]]
 ; Beyond it, south-east through Jora's homestead and its five groups
@@ -401,6 +408,7 @@ Func Msn_BwFlamesReward()
         Return False
     EndIf
     Msn_Log("Flames of the Bear Spirit handed in — got Blood Washes Blood.")
+    Agent_ClearTarget()
     Return True
 EndFunc
 
@@ -422,6 +430,7 @@ Func Msn_BwIntoBjora()
             Sleep(1000)
             Ui_Dialog(0x84) ; "The Charr are as good as dead."
             Sleep(1000)
+            Agent_ClearTarget()
         EndIf
         If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         Local $l_i_Last = UBound($g_a_MsnBwToBjora) - 1
@@ -443,7 +452,12 @@ EndFunc
 Func Msn_BwInside()
     Msn_MissionStart()
     $g_b_MsnFormations = True
+    ; 654 has no Pathfinder map file, so the path check would pull every hero onto one spot
+    Local $l_b_NoCheck = $g_b_MsnFormNoCheck, $l_s_Shape = $g_s_MsnFormShape
+    $g_b_MsnFormNoCheck = True
+    $g_s_MsnFormShape = "Narrow"
     $g_s_MsnFightTick = "Msn_BwBearTick"
+    $g_s_MsnBarHook = "Msn_BwGuardBar"
     $g_b_MsnBwBear = Msn_BwIsBear()
     $g_h_MsnBwForce = 0
     For $l_i_B = 0 To UBound($g_ab_MsnBwBroken) - 1
@@ -459,10 +473,17 @@ Func Msn_BwInside()
         If Not Msn_BwBackFromWipe($MSN_BW_BJORA) Then ExitLoop
     WEnd
     $g_i_MsnLeashR = 0
+    $g_b_MsnFormFixed = False
+    $g_i_MsnAheadTo = -1
+    $g_i_MsnAheadSkip = -1
     $g_s_MsnFightTick = ""
+    $g_s_MsnBarHook = ""
+    Msn_BwUnguardBar()
     $g_s_MsnDownHook = ""
     Msn_FormHold(False)
     $g_b_MsnFormations = False
+    $g_b_MsnFormNoCheck = $l_b_NoCheck
+    $g_s_MsnFormShape = $l_s_Shape
     $g_b_Vanquisher_TransitOnly = False
     $g_b_Vanquisher_CombatAIReady = False ; bar reread next time
     Return $l_b_Done
@@ -596,12 +617,96 @@ EndFunc
 ; Each fight turn: the bar flipped to/from the bear's: fight broken off, the next rereads the bar
 Func Msn_BwBearTick()
     If Msn_BwDown() Then Return True
+    If Map_GetMapID() = $MSN_BW_BJORA And $g_i_MsnBwStep >= 3 Then Msn_BwPassedBarricades()
     Local $l_b_Bear = Msn_BwIsBear()
     If $l_b_Bear = $g_b_MsnBwBear Then Return False
     $g_b_MsnBwBear = $l_b_Bear
     $g_b_Vanquisher_CombatAIReady = False
     Msn_Log($l_b_Bear ? "In the bear's form — the fight reads the bear's skills." : "Out of the bear's form — the fight reads the bar again.")
     Return True
+EndFunc
+
+; Before a fight: each slot's BestTarget handler goes through Msn_BwSlotTarget, which notices a form change mid-turn
+Func Msn_BwGuardBar()
+    Local $l_b_Bear = Msn_BwIsBear()
+    If Msn_BwCachedBear() <> $l_b_Bear And Skill_GetSkillbarInfo(1, "SkillID") <> 0 Then Cache_SkillBar()
+    $g_b_MsnBwBear = $l_b_Bear
+    For $l_i_Slot = 1 To 8
+        Local $l_s_Guard = "Msn_BwSlot" & $l_i_Slot
+        If $g_as_BestTargetCache[$l_i_Slot] = $l_s_Guard Then ContinueLoop
+        $g_as_MsnBwTargets[$l_i_Slot] = $g_as_BestTargetCache[$l_i_Slot]
+        If IsString($g_as_MsnBwTargets[$l_i_Slot]) And $g_as_MsnBwTargets[$l_i_Slot] <> "" Then $g_as_BestTargetCache[$l_i_Slot] = $l_s_Guard
+    Next
+EndFunc
+
+; Puts the skill bar's own BestTarget handlers back
+Func Msn_BwUnguardBar()
+    For $l_i_Slot = 1 To 8
+        If $g_as_BestTargetCache[$l_i_Slot] = "Msn_BwSlot" & $l_i_Slot Then $g_as_BestTargetCache[$l_i_Slot] = $g_as_MsnBwTargets[$l_i_Slot]
+    Next
+EndFunc
+
+; The cached bar is the bear's
+Func Msn_BwCachedBear()
+    For $l_i_Slot = 1 To 8
+        Local $l_i_Skill = UAI_GetStaticSkillInfo($l_i_Slot, $GC_UAI_STATIC_SKILL_SkillID)
+        If $l_i_Skill = $MSN_BW_STRIKE Or $l_i_Skill = $MSN_BW_FORCE Then Return True
+    Next
+    Return False
+EndFunc
+
+; The form flipped: the bar is read again and this slot waits for the next turn
+Func Msn_BwSlotTarget($a_i_Slot, $a_f_Range)
+    Local $l_b_Bear = Msn_BwIsBear()
+    If $l_b_Bear <> Msn_BwCachedBear() And Skill_GetSkillbarInfo(1, "SkillID") <> 0 Then
+        Cache_SkillBar()
+        UAI_CacheDynamicSkillbarInfo()
+        Msn_BwGuardBar()
+        Msn_Log($l_b_Bear ? "In the bear's form — the fight reads the bear's skills." : "Out of the bear's form — the fight reads the bar again.")
+        Return 0
+    EndIf
+    Local $l_i_Target = Call($g_as_MsnBwTargets[$a_i_Slot], $a_f_Range), $l_i_Ext = @extended
+    Return SetExtended($l_i_Ext, $l_i_Target)
+EndFunc
+
+Func Msn_BwSlot1($a_f_Range)
+    Local $l_i_Target = Msn_BwSlotTarget(1, $a_f_Range), $l_i_Ext = @extended
+    Return SetExtended($l_i_Ext, $l_i_Target)
+EndFunc
+
+Func Msn_BwSlot2($a_f_Range)
+    Local $l_i_Target = Msn_BwSlotTarget(2, $a_f_Range), $l_i_Ext = @extended
+    Return SetExtended($l_i_Ext, $l_i_Target)
+EndFunc
+
+Func Msn_BwSlot3($a_f_Range)
+    Local $l_i_Target = Msn_BwSlotTarget(3, $a_f_Range), $l_i_Ext = @extended
+    Return SetExtended($l_i_Ext, $l_i_Target)
+EndFunc
+
+Func Msn_BwSlot4($a_f_Range)
+    Local $l_i_Target = Msn_BwSlotTarget(4, $a_f_Range), $l_i_Ext = @extended
+    Return SetExtended($l_i_Ext, $l_i_Target)
+EndFunc
+
+Func Msn_BwSlot5($a_f_Range)
+    Local $l_i_Target = Msn_BwSlotTarget(5, $a_f_Range), $l_i_Ext = @extended
+    Return SetExtended($l_i_Ext, $l_i_Target)
+EndFunc
+
+Func Msn_BwSlot6($a_f_Range)
+    Local $l_i_Target = Msn_BwSlotTarget(6, $a_f_Range), $l_i_Ext = @extended
+    Return SetExtended($l_i_Ext, $l_i_Target)
+EndFunc
+
+Func Msn_BwSlot7($a_f_Range)
+    Local $l_i_Target = Msn_BwSlotTarget(7, $a_f_Range), $l_i_Ext = @extended
+    Return SetExtended($l_i_Ext, $l_i_Target)
+EndFunc
+
+Func Msn_BwSlot8($a_f_Range)
+    Local $l_i_Target = Msn_BwSlotTarget(8, $a_f_Range), $l_i_Ext = @extended
+    Return SetExtended($l_i_Ext, $l_i_Target)
 EndFunc
 
 ; The way up to the shrine: a shorter fight range, each fight leashed where it starts, and packs ahead pulled back
@@ -616,17 +721,20 @@ Func Msn_BwApproach($a_s_Name)
     $g_s_MsnFightHook = ""
     $g_i_MsnLeashR = 0
     $g_i_MsnBwBreaks = -1
+    $g_i_MsnBwFightR = 0
     Msn_FormHold(False)
     Return $l_b_Walked
 EndFunc
 
 ; Fight hook on the way up: held near where the fight started, so the party doesn't chase into the next pack
 Func Msn_BwCarefulFight($a_f_X, $a_f_Y, $a_i_Range)
-    If $g_i_MsnBwBreaks < 0 Or Agent_GetDistanceToXY($g_f_MsnBwFightX, $g_f_MsnBwFightY) > $MSN_BW_LEASH + 600 Then
+    If $g_i_MsnBwBreaks < 0 Or Agent_GetDistanceToXY($g_f_MsnBwFightX, $g_f_MsnBwFightY) > $g_i_MsnBwFightR + $MSN_BW_LEASH + 600 Then
         $g_f_MsnBwFightX = $a_f_X
         $g_f_MsnBwFightY = $a_f_Y
         $g_i_MsnBwBreaks = 0
+        $g_i_MsnBwFightR = 0
     EndIf
+    If $g_i_MsnBwFightR > $a_i_Range Then $a_i_Range = $g_i_MsnBwFightR
     $g_s_MsnFightHook = ""
     Msn_BwHeldFight($g_f_MsnBwFightX, $g_f_MsnBwFightY, $a_i_Range)
     $g_s_MsnFightHook = "Msn_BwCarefulFight"
@@ -641,13 +749,78 @@ EndFunc
 Func Msn_BwHeldFight($a_f_X, $a_f_Y, $a_i_Range)
     $g_f_MsnLeashX = $a_f_X
     $g_f_MsnLeashY = $a_f_Y
-    $g_i_MsnLeashR = $g_i_MsnBwBreaks >= $MSN_BW_LEASH_BREAKS ? $MSN_BW_LEASH * 2 : $MSN_BW_LEASH
+    $g_i_MsnBwFightR = $a_i_Range
+    $g_i_MsnLeashR = $a_i_Range + ($g_i_MsnBwBreaks >= $MSN_BW_LEASH_BREAKS ? $MSN_BW_LEASH * 3 : $MSN_BW_LEASH)
+    $g_b_MsnFormFixed = True
     Msn_MissionFight($a_f_X, $a_f_Y, $a_i_Range)
+    $g_b_MsnFormFixed = False
     Local $l_b_Broke = Agent_GetDistanceToXY($a_f_X, $a_f_Y) > $g_i_MsnLeashR
     $g_i_MsnLeashR = 0
     If Not $l_b_Broke Or Msn_ShouldStop() Or Msn_BwDown() Then Return
+    If Msn_FoesToFight($a_i_Range) = 0 Then Return
     If $g_i_MsnBwBreaks >= 0 Then $g_i_MsnBwBreaks += 1
     Msn_BwStepTo($a_f_X, $a_f_Y, 5000)
+EndFunc
+
+; A foe hurt, attacking or casting: already in a fight
+Func Msn_BwFoeEngaged($a_i_Foe)
+    If Agent_GetAgentInfo($a_i_Foe, "HP") < 0.98 Then Return True
+    Return Agent_GetAgentInfo($a_i_Foe, "IsAttacking") Or Agent_GetAgentInfo($a_i_Foe, "IsCasting")
+EndFunc
+
+; The nearest foe within $a_f_Range of (X, Y) already fighting, or 0
+Func Msn_BwEngagedNear($a_f_X, $a_f_Y, $a_f_Range = $MSN_BW_ENGAGED)
+    Local $l_a_Agents = Agent_GetAgentArray($GC_I_AGENT_TYPE_LIVING)
+    If Not IsArray($l_a_Agents) Then Return 0
+    Local $l_i_Best = 0, $l_f_Best = $a_f_Range
+    For $l_i_Idx = 1 To $l_a_Agents[0]
+        If Not EnemyFilter($l_a_Agents[$l_i_Idx]) Then ContinueLoop
+        Local $l_i_Id = Agent_GetAgentInfo($l_a_Agents[$l_i_Idx], "ID")
+        If StringInStr($g_s_MsnGaveUpFoes, "|" & $l_i_Id & "|") Then ContinueLoop
+        Local $l_f_D = ComputeDistance($a_f_X, $a_f_Y, Agent_GetAgentInfo($l_i_Id, "X"), Agent_GetAgentInfo($l_i_Id, "Y"))
+        If $l_f_D > $l_f_Best Or Not Msn_BwFoeEngaged($l_i_Id) Then ContinueLoop
+        $l_f_Best = $l_f_D
+        $l_i_Best = $l_i_Id
+    Next
+    Return $l_i_Best
+EndFunc
+
+; A fight range from (X, Y) that reaches the foe
+Func Msn_BwReach($a_f_X, $a_f_Y, $a_i_Foe, $a_i_Range)
+    Local $l_i_Reach = Round(ComputeDistance($a_f_X, $a_f_Y, Agent_GetAgentInfo($a_i_Foe, "X"), Agent_GetAgentInfo($a_i_Foe, "Y"))) + 300
+    If $l_i_Reach > $MSN_BW_REACH_MAX Then $l_i_Reach = $MSN_BW_REACH_MAX
+    If $l_i_Reach < $a_i_Range Then $l_i_Reach = $a_i_Range
+    Return $l_i_Reach
+EndFunc
+
+; Fights the foes that came to a hold, reaching as far as they stand
+Func Msn_BwFightPulled($a_f_HX, $a_f_HY, $a_i_Range, $a_i_Base)
+    $g_f_MsnBwFightX = $a_f_HX
+    $g_f_MsnBwFightY = $a_f_HY
+    $g_i_MsnBwBreaks = 0
+    $g_i_MsnBwFightR = $a_i_Range
+    Local $l_s_Hook = $g_s_MsnFightHook
+    $g_s_MsnFightHook = ""
+    Local $l_i_Turns = 0
+    While Msn_FoesToFight($a_i_Range) > 0 And $l_i_Turns < 20 And Not (Msn_ShouldStop() Or Msn_BwDown() Or Msn_BwOver())
+        $l_i_Turns += 1
+        Local $l_h_Turn = TimerInit()
+        Msn_BwHeldFight($a_f_HX, $a_f_HY, $a_i_Range)
+        If TimerDiff($l_h_Turn) < 1000 And $l_i_Turns > 2 Then ExitLoop
+        Local $l_i_Foe = Msn_BwEngagedNear($a_f_HX, $a_f_HY)
+        If $l_i_Foe <> 0 Then
+            $a_i_Range = Msn_BwReach($a_f_HX, $a_f_HY, $l_i_Foe, $a_i_Base)
+        ElseIf Msn_BwFoeNear($a_f_HX, $a_f_HY, $a_i_Base, $a_f_HX, $a_f_HY, $a_i_Base) <> 0 Then
+            $a_i_Range = $a_i_Base
+            ; UAI's fight ends at once when we're further than its range from the hold
+            If Agent_GetDistanceToXY($a_f_HX, $a_f_HY) > $a_i_Base Then Msn_BwStepTo($a_f_HX, $a_f_HY, 5000)
+        Else
+            ExitLoop
+        EndIf
+    WEnd
+    $g_s_MsnFightHook = $l_s_Hook
+    $g_i_MsnBwBreaks = -1
+    $g_i_MsnBwFightR = 0
 EndFunc
 
 Func Msn_BwLoot($a_i_Range)
@@ -671,7 +844,18 @@ EndFunc
 Func Msn_BwPullAhead()
     If Msn_BwDown() Or Msn_BwOver() Then Return False
     $g_i_MsnBwBreaks = -1
+    $g_i_MsnBwFightR = 0
     If Msn_FoesToFight($MSN_BW_APPROACH_RANGE) > 0 Then Return True
+    Local $l_f_HX = Agent_GetAgentInfo(-2, "X"), $l_f_HY = Agent_GetAgentInfo(-2, "Y")
+    ; Foes already fighting from further off: fought now, not pulled
+    Local $l_i_Fighting = Msn_BwEngagedNear($l_f_HX, $l_f_HY)
+    If $l_i_Fighting <> 0 Then
+        Msn_Log("Foes already fighting near " & $g_s_MsnMAt & " — fighting them.")
+        Msn_BwFightPulled($l_f_HX, $l_f_HY, Msn_BwReach($l_f_HX, $l_f_HY, $l_i_Fighting, $MSN_BW_APPROACH_RANGE), $MSN_BW_APPROACH_RANGE)
+        Msn_FormHold(False)
+        Msn_BwLoot($MSN_BW_APPROACH_RANGE)
+        Return Not (Msn_ShouldStop() Or Msn_BwDown())
+    EndIf
     Msn_PickGold()
     If $g_h_MsnBwNoPull <> 0 And TimerDiff($g_h_MsnBwNoPull) < 30000 Then Return True
     Local $l_i_Last = UBound($g_a_MsnBwToShrine) - 1
@@ -679,28 +863,35 @@ Func Msn_BwPullAhead()
     Local $l_i_Ahead = $l_i_Here + 3
     If $l_i_Ahead > $l_i_Last Then $l_i_Ahead = $l_i_Last
     If $l_i_Ahead = $l_i_Here Then Return True
-    Local $l_f_HX = Agent_GetAgentInfo(-2, "X"), $l_f_HY = Agent_GetAgentInfo(-2, "Y")
+    $l_f_HX = Agent_GetAgentInfo(-2, "X")
+    $l_f_HY = Agent_GetAgentInfo(-2, "Y")
     Local $l_i_Foe = Msn_BwFoeNear($g_a_MsnBwToShrine[$l_i_Ahead][0], $g_a_MsnBwToShrine[$l_i_Ahead][1], 1000, $l_f_HX, $l_f_HY, $MSN_BW_PULL_SEEN)
-    If $l_i_Foe = 0 Then Return True
-    Local $l_i_Pack = Msn_FoesNear(Agent_GetAgentInfo($l_i_Foe, "X"), Agent_GetAgentInfo($l_i_Foe, "Y"), 800)
+    If $l_i_Foe = 0 Or Msn_BwFoeEngaged($l_i_Foe) Then Return True
+    Local $l_f_FX = Agent_GetAgentInfo($l_i_Foe, "X"), $l_f_FY = Agent_GetAgentInfo($l_i_Foe, "Y")
+    Local $l_i_Pack = Msn_FoesNear($l_f_FX, $l_f_FY, 800)
     If $l_i_Pack < 3 Then Return True
+    ; Along the route only as far as it leads towards that foe
+    Local $l_i_To = $l_i_Here
+    For $l_i_K = $l_i_Here + 1 To $l_i_Ahead
+        If ComputeDistance($g_a_MsnBwToShrine[$l_i_K][0], $g_a_MsnBwToShrine[$l_i_K][1], $l_f_FX, $l_f_FY) >= _
+                ComputeDistance($g_a_MsnBwToShrine[$l_i_To][0], $g_a_MsnBwToShrine[$l_i_To][1], $l_f_FX, $l_f_FY) Then ExitLoop
+        $l_i_To = $l_i_K
+    Next
     Local $l_s_At = $g_s_MsnMAt
     Msn_Log("A pack of " & $l_i_Pack & " ahead of " & $l_s_At & " — heroes held here, pulling it back.")
     Msn_FormHold(False)
     Party_CommandAll($l_f_HX, $l_f_HY)
-    Local $l_b_Ok = Msn_BwPull($g_a_MsnBwToShrine, $l_i_Here, $l_i_Ahead, $l_i_Foe, $l_f_HX, $l_f_HY, 0, 0)
-    Local $l_b_Came = $l_b_Ok And Msn_BwArrive($l_f_HX, $l_f_HY, $MSN_BW_APPROACH_RANGE)
+    Local $l_b_Ok = Msn_BwPull($g_a_MsnBwToShrine, $l_i_Here, $l_i_To, $l_i_Foe, $l_f_HX, $l_f_HY, 0, $MSN_BW_PULL_OFF)
+    Local $l_i_Came = 0
+    If $l_b_Ok Then $l_i_Came = Msn_BwArrive($l_f_HX, $l_f_HY, $MSN_BW_APPROACH_RANGE, $l_i_Foe)
     Party_CancelAll()
     If Msn_ShouldStop() Or Msn_BwDown() Then Return False
-    If $l_b_Came Then
-        $g_f_MsnBwFightX = $l_f_HX
-        $g_f_MsnBwFightY = $l_f_HY
-        $g_i_MsnBwBreaks = 0
-        While Msn_FoesToFight($MSN_BW_APPROACH_RANGE) > 0 And Not (Msn_ShouldStop() Or Msn_BwDown() Or Msn_BwOver())
-            Msn_MissionFight($l_f_HX, $l_f_HY, $MSN_BW_APPROACH_RANGE)
-        WEnd
-        $g_i_MsnBwBreaks = -1
+    If $l_i_Came > 0 Then
+        Msn_BwFightPulled($l_f_HX, $l_f_HY, $l_i_Came, $MSN_BW_APPROACH_RANGE)
         Msn_FormHold(False)
+        Msn_BwLoot($MSN_BW_APPROACH_RANGE)
+    ElseIf Agent_GetAgentPtr($l_i_Foe) = 0 Or GetIsDead($l_i_Foe) Then
+        Msn_Log("The pulled foe is dead — on.")
     Else
         $g_h_MsnBwNoPull = TimerInit()
         Msn_Log("The pack didn't follow — on.")
@@ -737,15 +928,35 @@ Func Msn_BwPull(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_i_Foe, $a_f_HX, $a
     Local $l_f_Start = ComputeDistance(Agent_GetAgentInfo($a_i_Foe, "X"), Agent_GetAgentInfo($a_i_Foe, "Y"), $a_f_HX, $a_f_HY)
     Local $l_i_Step = $a_i_To >= $a_i_From ? 1 : -1
     Local $l_i_Idx = $a_i_From, $l_f_OX = $a_f_HX, $l_f_OY = $a_f_HY, $l_b_Off = False
-    Local $l_h_Walk = TimerInit()
+    Local $l_h_Walk = TimerInit(), $l_h_Moved = TimerInit()
+    Local $l_f_LX = $a_f_HX, $l_f_LY = $a_f_HY
     While TimerDiff($l_h_Walk) < 15000
         If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         If Agent_GetAgentPtr($a_i_Foe) = 0 Or GetIsDead($a_i_Foe) Then ExitLoop
+        If Agent_GetDistanceToXY($l_f_LX, $l_f_LY) > 50 Then
+            $l_f_LX = Agent_GetAgentInfo(-2, "X")
+            $l_f_LY = Agent_GetAgentInfo(-2, "Y")
+            $l_h_Moved = TimerInit()
+        ElseIf TimerDiff($l_h_Moved) > 2000 Then
+            ExitLoop ; the way to the foe is blocked
+        EndIf
         Local $l_f_FX = Agent_GetAgentInfo($a_i_Foe, "X"), $l_f_FY = Agent_GetAgentInfo($a_i_Foe, "Y")
-        If $l_f_Start - ComputeDistance($l_f_FX, $l_f_FY, $a_f_HX, $a_f_HY) >= $MSN_BW_PULL_COMING Then ExitLoop
+        If Msn_BwEngagedNear($l_f_FX, $l_f_FY, 800) <> 0 Then ExitLoop
+        If $l_f_Start - ComputeDistance($l_f_FX, $l_f_FY, $a_f_HX, $a_f_HY) >= $MSN_BW_PULL_COMING And Agent_GetDistance($a_i_Foe) < 1300 Then ExitLoop
         If Msn_FoesToFight($l_f_Near) > 0 Then ExitLoop
+        If Msn_BwOtherPack($l_f_FX, $l_f_FY) Then
+            Msn_Log("Another pack near the pull's way — turning back.")
+            ExitLoop
+        EndIf
         If Not $l_b_Off And $l_i_Idx <> $a_i_To Then
             Local $l_i_Next = $l_i_Idx + $l_i_Step
+            ; The route leads away from the foe from here: off it towards the foe
+            If ComputeDistance($a_a_Path[$l_i_Next][0], $a_a_Path[$l_i_Next][1], $l_f_FX, $l_f_FY) > Agent_GetDistance($a_i_Foe) Then
+                $a_i_To = $l_i_Idx
+                $l_f_OX = Agent_GetAgentInfo(-2, "X")
+                $l_f_OY = Agent_GetAgentInfo(-2, "Y")
+                ContinueLoop
+            EndIf
             Move($a_a_Path[$l_i_Next][0], $a_a_Path[$l_i_Next][1], 0)
             If Agent_GetDistanceToXY($a_a_Path[$l_i_Next][0], $a_a_Path[$l_i_Next][1]) <= 150 Then
                 $l_i_Idx = $l_i_Next
@@ -754,6 +965,10 @@ Func Msn_BwPull(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_i_Foe, $a_f_HX, $a
             EndIf
         Else
             If $a_f_Off <= 0 Or Agent_GetDistanceToXY($l_f_OX, $l_f_OY) >= $a_f_Off - 100 Then ExitLoop
+            If Not $l_b_Off Then
+                $l_f_OX = Agent_GetAgentInfo(-2, "X")
+                $l_f_OY = Agent_GetAgentInfo(-2, "Y")
+            EndIf
             $l_b_Off = True
             Local $l_f_D = ComputeDistance($l_f_OX, $l_f_OY, $l_f_FX, $l_f_FY)
             If $l_f_D > $a_f_Off Then
@@ -772,16 +987,43 @@ Func Msn_BwPull(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_i_Foe, $a_f_HX, $a
     Return Msn_BwStepTo($a_f_HX, $a_f_HY)
 EndFunc
 
-; At the hold after a pull: True once a foe is within range of it
-Func Msn_BwArrive($a_f_HX, $a_f_HY, $a_f_Range)
-    Local $l_h_Wait = TimerInit()
+; A foe of another pack (well away from the one at (FX, FY)) close to us
+Func Msn_BwOtherPack($a_f_FX, $a_f_FY)
+    Local $l_a_Agents = Agent_GetAgentArray($GC_I_AGENT_TYPE_LIVING)
+    If Not IsArray($l_a_Agents) Then Return False
+    For $l_i_Idx = 1 To $l_a_Agents[0]
+        If Not EnemyFilter($l_a_Agents[$l_i_Idx]) Then ContinueLoop
+        Local $l_f_X = Agent_GetAgentInfo($l_a_Agents[$l_i_Idx], "X"), $l_f_Y = Agent_GetAgentInfo($l_a_Agents[$l_i_Idx], "Y")
+        If Agent_GetDistanceToXY($l_f_X, $l_f_Y) > $MSN_BW_OTHER_PACK Then ContinueLoop
+        If ComputeDistance($a_f_FX, $a_f_FY, $l_f_X, $l_f_Y) > 1000 Then Return True
+    Next
+    Return False
+EndFunc
+
+; At the hold after a pull: the fight range to meet the foes that came or are fighting from range; 0 if none came
+Func Msn_BwArrive($a_f_HX, $a_f_HY, $a_f_Range, $a_i_Foe = 0)
+    Local $l_h_Wait = TimerInit(), $l_h_Closing = TimerInit(), $l_f_Best = 999999
+    Local $l_f_HP = Agent_GetAgentInfo(-2, "HP")
     While TimerDiff($l_h_Wait) < $MSN_BW_PULL_ARRIVE_MS
-        If Msn_ShouldStop() Or Msn_BwDown() Or Msn_BwOver() Then Return False
-        If Msn_BwFoeNear($a_f_HX, $a_f_HY, $a_f_Range, $a_f_HX, $a_f_HY, $a_f_Range) <> 0 Then Return True
+        If Msn_ShouldStop() Or Msn_BwDown() Or Msn_BwOver() Then Return 0
+        If Msn_BwFoeNear($a_f_HX, $a_f_HY, $a_f_Range, $a_f_HX, $a_f_HY, $a_f_Range) <> 0 Then Return $a_f_Range
+        Local $l_i_Fighting = Msn_BwEngagedNear($a_f_HX, $a_f_HY)
+        If $l_i_Fighting <> 0 Then Return Msn_BwReach($a_f_HX, $a_f_HY, $l_i_Fighting, $a_f_Range)
+        Local $l_i_Near = Msn_BwFoeNear($a_f_HX, $a_f_HY, $MSN_BW_PULL_SEEN, $a_f_HX, $a_f_HY, $MSN_BW_PULL_SEEN)
+        If $l_i_Near = 0 Then Return 0
+        Local $l_f_D = ComputeDistance($a_f_HX, $a_f_HY, Agent_GetAgentInfo($l_i_Near, "X"), Agent_GetAgentInfo($l_i_Near, "Y"))
+        If $l_f_D <= $MSN_BW_ENGAGED And Agent_GetAgentInfo(-2, "HP") < $l_f_HP - 0.02 Then Return Msn_BwReach($a_f_HX, $a_f_HY, $l_i_Near, $a_f_Range)
+        If $a_i_Foe <> 0 And (Agent_GetAgentPtr($a_i_Foe) = 0 Or GetIsDead($a_i_Foe)) Then Return 0
+        If $l_f_D < $l_f_Best - 100 Then
+            $l_f_Best = $l_f_D
+            $l_h_Closing = TimerInit()
+        ElseIf TimerDiff($l_h_Closing) > $MSN_BW_PULL_STALL_MS Then
+            Return 0
+        EndIf
         If Agent_GetDistanceToXY($a_f_HX, $a_f_HY) > 150 Then Move($a_f_HX, $a_f_HY, 0)
         Sleep(250)
     WEnd
-    Return False
+    Return 0
 EndFunc
 
 ; Below the shrine, its Charr pulled one group at a time to a hold that moves up the corridor as they fall,
@@ -809,7 +1051,7 @@ Func Msn_BwShrineFight()
         If Msn_BwFoeNear($l_f_HX, $l_f_HY, $MSN_BW_SHRINE_RANGE, $l_f_HX, $l_f_HY, $MSN_BW_SHRINE_RANGE) <> 0 Or Msn_FoesToFight(600) > 0 Then
             If $g_i_MsnBwBreaks < 0 Then $g_i_MsnBwBreaks = 0
             ; Caught on the way to the hold: fought where we are
-            If Agent_GetDistanceToXY($l_f_HX, $l_f_HY) > $MSN_BW_LEASH + 300 Then
+            If Agent_GetDistanceToXY($l_f_HX, $l_f_HY) > $MSN_BW_SHRINE_RANGE Then
                 Msn_BwHeldFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $MSN_BW_SHRINE_RANGE)
             Else
                 Msn_BwHeldFight($l_f_HX, $l_f_HY, $MSN_BW_SHRINE_RANGE)
@@ -817,8 +1059,26 @@ Func Msn_BwShrineFight()
             $l_i_Fails = 0
             ContinueLoop
         EndIf
+        ; Charr fighting from further off, or left hurt: fought at once with a range that reaches them
+        Local $l_f_MX = Agent_GetAgentInfo(-2, "X"), $l_f_MY = Agent_GetAgentInfo(-2, "Y")
+        Local $l_i_Fighting = Msn_BwEngagedNear($l_f_MX, $l_f_MY)
+        If $l_i_Fighting <> 0 Then
+            Local $l_f_AX = $l_f_HX, $l_f_AY = $l_f_HY
+            If Agent_GetDistanceToXY($l_f_HX, $l_f_HY) > $MSN_BW_SHRINE_RANGE Then
+                $l_f_AX = $l_f_MX
+                $l_f_AY = $l_f_MY
+            EndIf
+            Local $l_h_Fought = TimerInit()
+            Msn_BwFightPulled($l_f_AX, $l_f_AY, Msn_BwReach($l_f_AX, $l_f_AY, $l_i_Fighting, $MSN_BW_SHRINE_RANGE), $MSN_BW_SHRINE_RANGE)
+            If TimerDiff($l_h_Fought) >= 2000 Or Agent_GetAgentPtr($l_i_Fighting) = 0 Or GetIsDead($l_i_Fighting) Then
+                Msn_BwLoot($MSN_BW_SHRINE_RANGE)
+                $l_i_Fails = 0
+                ContinueLoop
+            EndIf
+        EndIf
         If $g_i_MsnBwBreaks >= 0 Then
             $g_i_MsnBwBreaks = -1
+            $g_i_MsnBwFightR = 0
             Msn_BwLoot($MSN_BW_SHRINE_RANGE)
         EndIf
         If Agent_GetDistanceToXY($l_f_HX, $l_f_HY) > 200 Then
@@ -859,25 +1119,26 @@ Func Msn_BwShrineFight()
             ContinueLoop
         EndIf
         Local $l_f_FX = Agent_GetAgentInfo($l_i_Foe, "X"), $l_f_FY = Agent_GetAgentInfo($l_i_Foe, "Y")
+        ; Hurt beyond reach: taken as a pull that brought nothing, so the hold moves on
+        If Msn_BwFoeEngaged($l_i_Foe) Then
+            $l_i_Fails = $MSN_BW_PULL_TRIES
+            ContinueLoop
+        EndIf
         If $l_i_Foe <> $l_i_Target Then
             $l_i_Target = $l_i_Foe
             Msn_Log("Pulling the Charr at (" & Round($l_f_FX) & ", " & Round($l_f_FY) & ") back to the hold.")
         EndIf
         If Party_GetMyPartyInfo("ArrayHeroPartyMemberSize") > 0 And Not ($g_b_MsnFormed And $g_b_MsnFormHeld) Then
             Msn_FormClear()
-            ; 654 has no Pathfinder map file; these spots were checked against Bjora Marches' mesh
-            $g_b_MsnFormNoCheck = True
-            $g_s_MsnFormShape = "Narrow"
+            ; These spots were checked against Bjora Marches' mesh
             Msn_FormSet($l_f_FX, $l_f_FY, 0, $l_f_HX, $l_f_HY, False)
-            $g_b_MsnFormNoCheck = False
-            $g_s_MsnFormShape = ""
             Msn_FormHold(True)
             Sleep(1500) ; to their spots
             ContinueLoop
         EndIf
         Local $l_b_Pulled
         If $l_i_Round > 0 Then
-            $l_b_Pulled = Msn_BwPull($g_a_MsnBwShrineRound, $l_i_Round, $l_i_Round, $l_i_Foe, $l_f_HX, $l_f_HY, $l_i_Fails, 350)
+            $l_b_Pulled = Msn_BwPull($g_a_MsnBwShrineRound, $l_i_Round, $l_i_Round, $l_i_Foe, $l_f_HX, $l_f_HY, $l_i_Fails, 800)
         Else
             ; Up the corridor to the stop nearest the foe, then a little way off it
             Local $l_i_To = $l_i_Hold
@@ -886,16 +1147,25 @@ Func Msn_BwShrineFight()
                         ComputeDistance($g_a_MsnBwShrineHolds[$l_i_To][0], $g_a_MsnBwShrineHolds[$l_i_To][1], $l_f_FX, $l_f_FY) Then ExitLoop
                 $l_i_To = $l_i_K
             Next
-            $l_b_Pulled = Msn_BwPull($g_a_MsnBwShrineHolds, $l_i_Hold, $l_i_To, $l_i_Foe, $l_f_HX, $l_f_HY, $l_i_Fails, 450)
+            $l_b_Pulled = Msn_BwPull($g_a_MsnBwShrineHolds, $l_i_Hold, $l_i_To, $l_i_Foe, $l_f_HX, $l_f_HY, $l_i_Fails, $MSN_BW_PULL_OFF)
         EndIf
         If Not $l_b_Pulled Then ExitLoop
-        If Not Msn_BwArrive($l_f_HX, $l_f_HY, $MSN_BW_SHRINE_RANGE) Then
+        Local $l_i_Came = Msn_BwArrive($l_f_HX, $l_f_HY, $MSN_BW_SHRINE_RANGE, $l_i_Foe)
+        If $l_i_Came > 0 Then
+            Msn_BwFightPulled($l_f_HX, $l_f_HY, $l_i_Came, $MSN_BW_SHRINE_RANGE)
+            Msn_BwLoot($MSN_BW_SHRINE_RANGE)
+            $l_i_Fails = 0
+        ElseIf Agent_GetAgentPtr($l_i_Foe) = 0 Or GetIsDead($l_i_Foe) Then
+            Msn_Log("The pulled Charr is dead.")
+            $l_i_Fails = 0
+        Else
             $l_i_Fails += 1
             Msn_Log("Nothing followed (" & $l_i_Fails & " of " & $MSN_BW_PULL_TRIES & ").")
         EndIf
     WEnd
     $g_i_MsnLeashR = 0
     $g_i_MsnBwBreaks = -1
+    $g_i_MsnBwFightR = 0
     Msn_FormHold(False)
     If $l_b_Done Then
         Msn_Log("The Charr round the shrine are dead.")
@@ -946,6 +1216,7 @@ Func Msn_BwTakeAura()
         EndIf
         If Skill_GetSkillbarInfo($MSN_BW_AURA_SLOT, "SkillID") = $MSN_BW_AURA Then
             Msn_Log("Ursan Aura in slot " & $MSN_BW_AURA_SLOT & ".")
+            Agent_ClearTarget()
             $g_b_Vanquisher_CombatAIReady = False ; fights reread the bar, the aura with it
             Return True
         EndIf
@@ -962,6 +1233,7 @@ Func Msn_BwWalkBreaking(Const ByRef $a_a_Path, $a_s_Name)
     While $l_i_Idx <= $l_i_Last
         If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         If Msn_BwOver() Then Return True
+        Msn_BwPassedBarricades()
         ; At a recorded barricade: through it, then on from the nearest point
         Local $l_i_B = Msn_BwBarricadeHere()
         If $l_i_B >= 0 Then
@@ -973,19 +1245,70 @@ Func Msn_BwWalkBreaking(Const ByRef $a_a_Path, $a_s_Name)
             EndIf
         EndIf
         Local $l_f_X = $a_a_Path[$l_i_Idx][0], $l_f_Y = $a_a_Path[$l_i_Idx][1]
+        ; A fight may carry us on along the route, no further than the next unbroken barricade
+        $g_i_MsnAheadTo = Msn_BwBarricadeAhead($a_a_Path, $l_i_Idx)
+        $g_i_MsnAheadSkip = -1
+        $g_b_MsnPointReached = False
         Msn_BwWalked(Msn_MissionWalk($a_a_Path, $l_i_Idx, $l_i_Idx, $a_s_Name, $MSN_M_FIGHT_RANGE))
+        $g_i_MsnAheadTo = -1
+        Local $l_i_Skip = $g_i_MsnAheadSkip
+        $g_i_MsnAheadSkip = -1
         If Msn_ShouldStop() Or Msn_BwDown() Then Return False
-        ; Blocked short of the point: a barricade (recorded and unbroken, or unknown)
+        If $l_i_Skip > $l_i_Idx Then
+            $l_i_Idx = Msn_MissionAhead($a_a_Path, $l_i_Skip, Msn_BwBarricadeAhead($a_a_Path, $l_i_Skip), 1)
+            ContinueLoop
+        EndIf
+        ; Blocked short of the point: a barricade (recorded and unbroken, or unknown). Reached and then looting isn't.
         Local $l_i_Try = 0
-        While Agent_GetDistanceToXY($l_f_X, $l_f_Y) > 300 And $l_i_Try < 3 And Not Msn_BwOver()
+        While Not $g_b_MsnPointReached And Agent_GetDistanceToXY($l_f_X, $l_f_Y) > 300 And $l_i_Try < 3 And Not Msn_BwOver()
             $l_i_Try += 1
             Msn_Log("Blocked " & Round(Agent_GetDistanceToXY($l_f_X, $l_f_Y)) & " short of " & $a_s_Name & " waypoint " & ($l_i_Idx + 1) & " — Bear Form, Ursan Force, run through (try " & $l_i_Try & " of 3).")
             Msn_BwCharge($l_f_X, $l_f_Y, $a_s_Name & " waypoint " & ($l_i_Idx + 1))
             If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         WEnd
+        Msn_BwHeroesFighting()
         $l_i_Idx += 1
     WEnd
     Return True
+EndFunc
+
+; A hero left behind fighting a pack we walked past: back to that fight
+Func Msn_BwHeroesFighting()
+    If Msn_ShouldStop() Or Msn_BwDown() Or Msn_BwOver() Then Return
+    For $l_i_Hero = 1 To Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
+        Local $l_i_Agent = Party_GetMyPartyHeroInfo($l_i_Hero, "AgentID")
+        If $l_i_Agent = 0 Or Agent_GetAgentInfo($l_i_Agent, "IsDead") Or Agent_GetDistance($l_i_Agent) < 1000 Then ContinueLoop
+        Local $l_f_X = Agent_GetAgentInfo($l_i_Agent, "X"), $l_f_Y = Agent_GetAgentInfo($l_i_Agent, "Y")
+        Local $l_i_Foe = Msn_BwEngagedNear($l_f_X, $l_f_Y, 1000)
+        If $l_i_Foe = 0 Or Agent_GetDistance($l_i_Foe) > 2500 Then ContinueLoop
+        Msn_Log("A hero is still fighting behind us — going back to help.")
+        Msn_BwStepTo($l_f_X, $l_f_Y, 3000)
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return
+        Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"))
+        Return
+    Next
+EndFunc
+
+; The last point of the path a fight may carry us on to from $a_i_From: the one at the next unbroken barricade
+Func Msn_BwBarricadeAhead(Const ByRef $a_a_Path, $a_i_From)
+    Local $l_i_Last = UBound($a_a_Path) - 1
+    For $l_i_Idx = $a_i_From To $l_i_Last
+        For $l_i_B = 0 To UBound($g_a_MsnBwBarricades) - 1
+            If $g_ab_MsnBwBroken[$l_i_B] Then ContinueLoop
+            If ComputeDistance($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1], $g_a_MsnBwBarricades[$l_i_B][0], $g_a_MsnBwBarricades[$l_i_B][1]) < 450 Then Return $l_i_Idx
+        Next
+    Next
+    Return $l_i_Last
+EndFunc
+
+; A barricade whose far side we've stood by is broken already
+Func Msn_BwPassedBarricades()
+    For $l_i_B = 0 To UBound($g_a_MsnBwBarricades) - 1
+        If $g_ab_MsnBwBroken[$l_i_B] Then ContinueLoop
+        If Agent_GetDistanceToXY($g_a_MsnBwBarricades[$l_i_B][2], $g_a_MsnBwBarricades[$l_i_B][3]) > 400 Then ContinueLoop
+        $g_ab_MsnBwBroken[$l_i_B] = True
+        Msn_Log("Past barricade " & ($l_i_B + 1) & " of 4 already.")
+    Next
 EndFunc
 
 ; The recorded barricade whose cast spot we're at (within 450), not yet broken this go; -1 if none
@@ -1005,35 +1328,57 @@ Func Msn_BwCharge($a_f_X, $a_f_Y, $a_s_What)
         If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"))
     WEnd
-    If Not Msn_BwIsBear() Then
-        Local $l_h_Aura = TimerInit()
-        While Not Msn_BwIsBear() And TimerDiff($l_h_Aura) < 45000
-            If Msn_ShouldStop() Or Msn_BwDown() Then Return False
-            If Skill_GetSkillbarInfo($MSN_BW_AURA_SLOT, "SkillID") = $MSN_BW_AURA Then Skill_UseSkill($MSN_BW_AURA_SLOT)
-            Sleep(1500)
-        WEnd
+    Local $l_i_Slot = 0
+    For $l_i_Form = 1 To 2
         If Not Msn_BwIsBear() Then
-            Msn_Log("Couldn't take the bear's form for the barricade (bar: " & Msn_BwBarText() & ").")
+            Local $l_h_Aura = TimerInit()
+            While Not Msn_BwIsBear() And TimerDiff($l_h_Aura) < 45000
+                If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+                If Skill_GetSkillbarInfo($MSN_BW_AURA_SLOT, "SkillID") = $MSN_BW_AURA Then Skill_UseSkill($MSN_BW_AURA_SLOT)
+                Sleep(1500)
+            WEnd
+            If Not Msn_BwIsBear() Then
+                Msn_Log("Couldn't take the bear's form for the barricade (bar: " & Msn_BwBarText() & ").")
+                Return False
+            EndIf
+        EndIf
+        If Not $g_b_MsnBwBear Or Not Msn_BwCachedBear() Then
+            $g_b_MsnBwBear = True
+            $g_b_Vanquisher_CombatAIReady = False
+        EndIf
+        $l_i_Slot = Msn_BwForceSlot()
+        If $l_i_Slot = 0 Then
+            Msn_Log("Ursan Force isn't on the bear's bar (" & Msn_BwBarText() & ").")
             Return False
         EndIf
-    EndIf
-    $g_b_MsnBwBear = True
-    $g_b_Vanquisher_CombatAIReady = False
-    If $g_h_MsnBwForce <> 0 Then
-        While TimerDiff($g_h_MsnBwForce) < 13000
+        ; Fights cast Ursan Force too: its own recharge and the effect left are read
+        Local $l_h_Force = TimerInit()
+        While Skill_GetSkillbarInfo($l_i_Slot, "RechargeTime") > 0 And Msn_BwForceLeft() < 8000 And TimerDiff($l_h_Force) < 15000
             If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+            If Not Msn_BwIsBear() Then ExitLoop
             Sleep(250)
         WEnd
+        If Msn_BwIsBear() Then ExitLoop
+        If $l_i_Form = 2 Then
+            Msn_Log("Out of the bear's form before Ursan Force.")
+            Return False
+        EndIf
+        Msn_Log("Out of the bear's form before Ursan Force — taking it again.")
+    Next
+    Local $l_i_Left = Msn_BwForceLeft()
+    If $l_i_Left >= 8000 Then
+        Msn_Log("The barricade before " & $a_s_What & ": Ursan Force still on, straight through.")
+    Else
+        Msn_Log("The barricade before " & $a_s_What & ": Ursan Force from slot " & $l_i_Slot & " and straight through.")
+        Skill_UseSkill($l_i_Slot)
+        $g_h_MsnBwForce = TimerInit()
+        ; An effect still running from before has to be renewed before we go
+        Local $l_h_On = TimerInit()
+        While Msn_BwForceLeft() <= $l_i_Left And TimerDiff($l_h_On) < 1500
+            Sleep(100)
+        WEnd
+        If Msn_BwForceLeft() <= $l_i_Left Then Msn_Log("Ursan Force didn't show as renewed — running through anyway.")
     EndIf
-    Local $l_i_Slot = Msn_BwForceSlot()
-    If $l_i_Slot = 0 Then
-        Msn_Log("Ursan Force isn't on the bear's bar (" & Msn_BwBarText() & ").")
-        Return False
-    EndIf
-    Msn_Log("The barricade before " & $a_s_What & ": Ursan Force from slot " & $l_i_Slot & " and straight through.")
-    Skill_UseSkill($l_i_Slot)
-    $g_h_MsnBwForce = TimerInit()
-    Sleep(500)
     Local $l_h_Walk = TimerInit()
     While Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 150 And TimerDiff($l_h_Walk) < 10000
         If Msn_ShouldStop() Or Msn_BwDown() Then Return False
@@ -1046,6 +1391,14 @@ Func Msn_BwCharge($a_f_X, $a_f_Y, $a_s_What)
     EndIf
     Msn_Log("Not through the barricade (" & Round(Agent_GetDistanceToXY($a_f_X, $a_f_Y)) & " short).")
     Return False
+EndFunc
+
+; Milliseconds of Ursan Force left on us, 0 if none
+Func Msn_BwForceLeft()
+    If Agent_GetAgentEffectInfo(-2, $MSN_BW_FORCE) = 0 Then Return 0
+    Local $l_i_Left = Agent_GetAgentEffectInfo(-2, $MSN_BW_FORCE, "TimeRemaining")
+    If $l_i_Left < 0 Then Return 0
+    Return $l_i_Left
 EndFunc
 
 ; The nearest living foe within range, or 0

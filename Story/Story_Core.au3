@@ -271,7 +271,18 @@ Func Story_CombatTick()
 	Story_EnsureCombat()
 	Local $l_f_X = Agent_GetAgentInfo(-2, "X")
 	Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+	Local $l_i_Foes = Story_EnemyCount(1250)
+	; A foe the fight leaves at once is not logged again on every tick.
+	If $l_i_Foes = 0 Or ($g_h_StoryFightQuiet <> 0 And TimerDiff($g_h_StoryFightQuiet) < 5000) Then
+		UAI_Fight($l_f_X, $l_f_Y, 1250, 3500)
+		Return
+	EndIf
+	Out("[Combat] Fight started against " & $l_i_Foes & " foes at " & Round($l_f_X) & ", " & Round($l_f_Y) & ".")
+	Local $l_h = TimerInit()
 	UAI_Fight($l_f_X, $l_f_Y, 1250, 3500)
+	Out("[Combat] Fight ended after " & Round(TimerDiff($l_h) / 1000) & " s at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ".")
+	$g_h_StoryFightQuiet = 0
+	If TimerDiff($l_h) < 1000 Then $g_h_StoryFightQuiet = TimerInit()
 EndFunc
 
 Func Story_EnsurePathfinder()
@@ -418,8 +429,12 @@ Func Story_WalkPath($a_f_X, $a_f_Y, $a_b_Combat)
 	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < ($STORY_ARRIVE + 80) Or Map_GetMapID() <> $l_i_Start
 EndFunc
 
-Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
+; $a_b_Route: a recorded waypoint with more moves after it, held in $g_a_StoryAhead.
+Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000, $a_b_Route = False)
 	Local $l_i_Start = Map_GetMapID()
+	Local $l_i_Arrive = $STORY_ARRIVE
+	If $a_b_Route Then $l_i_Arrive = $g_i_StoryArrive
+	Local $l_h_Sent = 0
 	Local $l_h = TimerInit()
 	Local $l_f_Last = 999999
 	Local $l_i_Stuck = 0
@@ -440,16 +455,49 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 		If Map_GetMapID() = 0 Then Return False
 		If Map_GetMapID() <> $l_i_Start Then Return True
 		If Story_IsWiped() Then Return False
-		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+		If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $l_i_Arrive Then Return True
+		Local $l_b_Away = False
 		If Story_ShouldFight() And Story_EnemyNear(1100) Then
+			Local $l_h_Fight = TimerInit()
 			Story_CombatTick()
-			If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+			; A fight that ends at once leaves the timeout running, so an ignored foe cannot hold the walk forever.
+			If TimerDiff($l_h_Fight) >= 1000 Then
+				$l_b_Away = True
+			Else
+				$l_h_Sent = 0
+			EndIf
 		Else
-			Story_PickGold()
-			Story_TakeNearbyNornBlessing()
+			If Story_PickGold() Then $l_h_Sent = 0
+			If Story_TakeNearbyNornBlessing() Then $l_b_Away = True
+		EndIf
+		If $l_b_Away Then
+			If Map_GetMapID() <> $l_i_Start Then Return True
+			If $a_b_Route Then
+				$g_i_StoryAheadSkip = Story_AheadPoint()
+				If $g_i_StoryAheadSkip > 0 Then Return True
+			EndIf
+			If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $l_i_Arrive Then Return True
+			$l_h = TimerInit()
+			$l_f_Last = 999999
+			$l_f_Best = 999999
+			$l_i_Stuck = 0
+			$l_i_Nudges = 0
+			$l_h_Sent = 0
+		EndIf
+		If $a_b_Route And $g_b_StoryEscort And Story_WaitForEgil() Then
+			$l_h = TimerInit()
+			$l_f_Last = 999999
+			$l_i_Stuck = 0
+			$l_h_Sent = 0
+			ContinueLoop
 		EndIf
 		Local $l_i_Plane = Agent_GetAgentInfo(-2, "Plane")
-		Story_SendMove($a_f_X, $a_f_Y, $l_i_Plane)
+		If $l_h_Sent <> 0 And TimerDiff($l_h_Sent) < $STORY_RESEND_MS And $l_i_Stuck < 3 And Agent_GetAgentInfo(-2, "IsMoving") Then
+			Sleep(200)
+		Else
+			Story_SendMove($a_f_X, $a_f_Y, $l_i_Plane)
+			$l_h_Sent = TimerInit()
+		EndIf
 		If TimerDiff($l_h_Note) > 5000 Then
 			$l_h_Note = TimerInit()
 			Local $l_f_Drift = Sqrt((Agent_GetAgentInfo(-2, "X") - $l_f_FromX) ^ 2 + (Agent_GetAgentInfo(-2, "Y") - $l_f_FromY) ^ 2)
@@ -477,12 +525,70 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 			Story_SendMove($a_f_X + Random(-180, 180), $a_f_Y + Random(-180, 180), 0)
 			Sleep(300)
 			$l_i_Stuck = 0
+			$l_h_Sent = 0
 		EndIf
 	WEnd
-	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Or Map_GetMapID() <> $l_i_Start
+	Return Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $l_i_Arrive Or Map_GetMapID() <> $l_i_Start
 EndFunc
 
-Func Story_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = True)
+; How near an intermediate waypoint is handed on. Sharp turns and short legs keep the usual distance.
+Func Story_PassDistance()
+	If $g_i_StoryAheadCount < 2 Then Return $STORY_ARRIVE
+	Local $l_f_X = $g_a_StoryAhead[0][0], $l_f_Y = $g_a_StoryAhead[0][1]
+	Local $l_f_InX = $l_f_X - Agent_GetAgentInfo(-2, "X"), $l_f_InY = $l_f_Y - Agent_GetAgentInfo(-2, "Y")
+	Local $l_f_OutX = $g_a_StoryAhead[1][0] - $l_f_X, $l_f_OutY = $g_a_StoryAhead[1][1] - $l_f_Y
+	Local $l_f_In = Sqrt($l_f_InX ^ 2 + $l_f_InY ^ 2), $l_f_Out = Sqrt($l_f_OutX ^ 2 + $l_f_OutY ^ 2)
+	If $l_f_Out < $STORY_PASS Then Return $STORY_ARRIVE
+	If $l_f_In < 1 Then Return $STORY_PASS
+	If ($l_f_InX * $l_f_OutX + $l_f_InY * $l_f_OutY) / ($l_f_In * $l_f_Out) < 0.5 Then Return $STORY_ARRIVE
+	Return $STORY_PASS
+EndFunc
+
+; The nearest later waypoint of $g_a_StoryAhead, when it is nearer than the one being walked. 0 to stay on it.
+; Only a short way along the route is looked at, and the look stops where the route turns back.
+Func Story_AheadPoint()
+	If $g_i_StoryAheadCount < 2 Then Return 0
+	Local $l_i_Best = 0
+	Local $l_f_Best = Agent_GetDistanceToXY($g_a_StoryAhead[0][0], $g_a_StoryAhead[0][1])
+	Local $l_f_Along = 0
+	Local $i
+	For $i = 1 To $g_i_StoryAheadCount - 1
+		$l_f_Along += Sqrt(($g_a_StoryAhead[$i][0] - $g_a_StoryAhead[$i - 1][0]) ^ 2 + ($g_a_StoryAhead[$i][1] - $g_a_StoryAhead[$i - 1][1]) ^ 2)
+		If $l_f_Along > $STORY_AHEAD_DIST Then ExitLoop
+		Local $l_f_Straight = Sqrt(($g_a_StoryAhead[$i][0] - $g_a_StoryAhead[0][0]) ^ 2 + ($g_a_StoryAhead[$i][1] - $g_a_StoryAhead[0][1]) ^ 2)
+		If $l_f_Along > $l_f_Straight * 1.5 + 200 Then ExitLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($g_a_StoryAhead[$i][0], $g_a_StoryAhead[$i][1])
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	If $l_i_Best > 0 Then Out("[Move] Skipping ahead to " & Round($g_a_StoryAhead[$l_i_Best][0]) & ", " & Round($g_a_StoryAhead[$l_i_Best][1]) & ".")
+	Return $l_i_Best
+EndFunc
+
+; Stands a few seconds for Egil Fireteller when he has fallen far behind. True when it waited.
+Func Story_WaitForEgil()
+	If $g_h_StoryEscortWaited <> 0 And TimerDiff($g_h_StoryEscortWaited) < $STORY_EGIL_AGAIN_MS Then Return False
+	Local $l_i_Egil = Story_EgilId()
+	If $l_i_Egil = 0 Or Agent_GetAgentInfo($l_i_Egil, "IsDead") Then Return False
+	Local $l_f_Dist = Agent_GetDistance($l_i_Egil)
+	If $l_f_Dist < $STORY_EGIL_BEHIND Then Return False
+	Out("[Move] Egil Fireteller is " & Round($l_f_Dist) & " behind. Waiting for him.")
+	Agent_CancelAction()
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < $STORY_EGIL_WAIT_MS
+		If $g_b_StoryPaused Or Story_ClientGone() Or Story_IsWiped() Then ExitLoop
+		If Agent_GetAgentPtr($l_i_Egil) = 0 Or Agent_GetDistance($l_i_Egil) < $STORY_EGIL_NEAR Then ExitLoop
+		If Story_ShouldFight() And Story_EnemyNear(1100) Then ExitLoop
+		Sleep(200)
+	WEnd
+	$g_h_StoryEscortWaited = TimerInit()
+	Return True
+EndFunc
+
+; $a_b_Route: a recorded waypoint, with the moves after it in $g_a_StoryAhead.
+Func Story_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = True, $a_b_Route = False)
 	If $g_b_StoryPaused Then Return False
 	If Not Story_ClientReady() Then
 		If Not Story_WaitReady() Then Return False
@@ -490,10 +596,20 @@ Func Story_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = True)
 	If Not Story_ClientReady() Then Return False
 	If Story_IsWiped() Then Return False
 	Local $l_i_Start = Map_GetMapID()
-	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
+	Local $l_b_Pass = $a_b_Route And $g_i_StoryAheadCount > 1
+	Local $l_b_Keep = $l_b_Pass Or ($a_b_Route And $g_b_StoryPassed)
+	If $a_b_Route Then $g_b_StoryPassed = False
+	Local $l_i_Arrive = $STORY_ARRIVE
+	If $a_b_Route Then
+		$g_i_StoryArrive = Story_PassDistance()
+		$l_i_Arrive = $g_i_StoryArrive
+	EndIf
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $l_i_Arrive Then
+		If $l_b_Pass Then $g_b_StoryPassed = True
+		Return True
+	EndIf
 	Out("[Move] Walking to " & Round($a_f_X) & ", " & Round($a_f_Y) & " from " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & " on map " & $l_i_Start & ".")
-	Out("[Move] Move scan " & Memory_GetValue("Move") & ", plane " & Agent_GetAgentInfo(-2, "Plane") & ", moving " & Agent_GetAgentInfo(-2, "IsMoving") & ".")
-	Agent_CancelAction()
+	If Not ($l_b_Keep And Agent_GetAgentInfo(-2, "IsMoving")) Then Agent_CancelAction()
 	If Story_ShouldFight() Then
 		$a_b_Combat = True
 		Story_EnsureCombat()
@@ -502,11 +618,12 @@ Func Story_MoveTo($a_f_X, $a_f_Y, $a_b_Combat = True)
 	EndIf
 
 	; Pathfinder FindPath did not return on map 641, so the recorded point is walked first.
-	Out("[Move] Walking the recorded point directly on map " & $l_i_Start & ".")
-	Local $l_b_Ok = Story_MoveDirect($a_f_X, $a_f_Y)
+	Local $l_b_Ok = Story_MoveDirect($a_f_X, $a_f_Y, 90000, $a_b_Route)
 	If Map_GetMapID() <> $l_i_Start Then Return True
-	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then
+	If $a_b_Route And $g_i_StoryAheadSkip > 0 Then Return True
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $l_i_Arrive Then
 		Story_PickGold()
+		If $l_b_Pass Then $g_b_StoryPassed = True
 		Return True
 	EndIf
 	If $a_b_Combat Then Story_CombatTick()
@@ -521,11 +638,18 @@ Func Story_PickGold()
 	If Story_IsWiped() Or Agent_GetAgentInfo(-2, "IsDead") Then Return
 	If Story_EnemyNear(1100) Then Return
 	If Number(Item_GetInventoryInfo("GoldCharacter")) >= 99000 Then Return
+	Local $l_i_Up = Map_GetInstanceUpTime()
+	If Map_GetMapID() <> $g_i_StoryGoldMap Or $l_i_Up < $g_i_StoryGoldUp Then
+		$g_i_StoryGoldMap = Map_GetMapID()
+		ReDim $g_ai_StoryGoldFailed[0]
+	EndIf
+	$g_i_StoryGoldUp = $l_i_Up
 	Local $l_a_Items = Item_GetItemArray()
 	If Not IsArray($l_a_Items) Then Return
-	Local $i
+	Local $l_b_Tried = False
+	Local $i, $j
 	For $i = 1 To $l_a_Items[0]
-		If $g_b_StoryPaused Or Story_IsWiped() Then Return
+		If $g_b_StoryPaused Or Story_IsWiped() Then Return $l_b_Tried
 		Local $l_p_Item = $l_a_Items[$i]
 		If Number(Item_GetItemInfoByPtr($l_p_Item, "ModelID")) <> $STORY_GOLD_MODEL Then ContinueLoop
 		Local $l_i_Agent = Item_GetItemInfoByPtr($l_p_Item, "AgentID")
@@ -533,14 +657,43 @@ Func Story_PickGold()
 		If Agent_GetDistance($l_i_Agent) > $STORY_GOLD_RANGE Then ContinueLoop
 		Local $l_i_Owner = Agent_GetAgentInfo($l_i_Agent, "Owner")
 		If $l_i_Owner <> 0 And $l_i_Owner <> Agent_GetMyID() Then ContinueLoop
+		For $j = 0 To UBound($g_ai_StoryGoldFailed) - 1
+			If $g_ai_StoryGoldFailed[$j] = $l_i_Agent Then ContinueLoop 2
+		Next
+		$l_b_Tried = True
 		Out("[Loot] Picking up gold.")
 		Item_PickUpItem($l_i_Agent)
 		Local $l_h = TimerInit()
-		While Agent_GetAgentPtr($l_i_Agent) <> 0 And TimerDiff($l_h) < 8000
-			If $g_b_StoryPaused Or Story_ClientGone() Or Story_IsWiped() Then Return
+		Local $l_b_Again = False
+		While Agent_GetAgentPtr($l_i_Agent) <> 0 And TimerDiff($l_h) < $STORY_GOLD_MS
+			If $g_b_StoryPaused Or Story_ClientGone() Or Story_IsWiped() Then Return True
+			If Not $l_b_Again And TimerDiff($l_h) > 600 And Not Agent_GetAgentInfo(-2, "IsMoving") Then
+				Item_PickUpItem($l_i_Agent)
+				$l_b_Again = True
+			EndIf
 			Sleep(100)
 		WEnd
+		If Agent_GetAgentPtr($l_i_Agent) <> 0 Then
+			Out("[Loot] Could not pick up that gold. Leaving it.")
+			Local $l_i_Size = UBound($g_ai_StoryGoldFailed)
+			ReDim $g_ai_StoryGoldFailed[$l_i_Size + 1]
+			$g_ai_StoryGoldFailed[$l_i_Size] = $l_i_Agent
+		EndIf
 	Next
+	Return $l_b_Tried
+EndFunc
+
+Func Story_EnemyCount($a_f_Range)
+	Local $l_i_Count = 0
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "Allegiance") <> $GC_I_ALLEGIANCE_ENEMY Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		If Agent_GetDistance($i) <= $a_f_Range Then $l_i_Count += 1
+	Next
+	Return $l_i_Count
 EndFunc
 
 Func Story_EnemyNear($a_f_Range)
@@ -778,6 +931,7 @@ Func Story_TakeVanguardBlessing()
 	Else
 		Out("[Blessing] Vanguard Patrol is not on.")
 	EndIf
+	Agent_ClearTarget()
 EndFunc
 
 ; Asuran Bodyguard and its ranks.
@@ -850,6 +1004,7 @@ Func Story_TakeKreweBlessing($a_s_Name, $a_f_X, $a_f_Y)
 	Else
 		Out("[Blessing] Asuran Bodyguard is not on. Going on without it.")
 	EndIf
+	Agent_ClearTarget()
 	Return Not $g_b_StoryPaused
 EndFunc
 
@@ -949,12 +1104,27 @@ Func Story_FindNornBlessing($a_f_Range)
 	Return $l_i_Best
 EndFunc
 
-Func Story_WaitNornAllegiance($a_i_Id, $a_i_Allegiance, $a_i_Timeout)
+; Which Norn Hunting Party rank is on and since when, to tell a new one from the one already held.
+Func Story_NornBlessingMark()
+	Local $l_ai[9] = [2469, 2470, 2471, 2472, 2551, 2591, 2592, 2593, 2594]
+	Local $i
+	For $i = 0 To 8
+		If Agent_GetAgentEffectInfo(-2, $l_ai[$i]) <> 0 Then Return $l_ai[$i] & ":" & Agent_GetAgentEffectInfo(-2, $l_ai[$i], "Timestamp")
+	Next
+	Return ""
+EndFunc
+
+; $a_s_Was: a Story_NornBlessingMark. The wait ends early once a new blessing is on.
+Func Story_WaitNornAllegiance($a_i_Id, $a_i_Allegiance, $a_i_Timeout, $a_s_Was = "-")
 	Local $l_h = TimerInit()
 	While TimerDiff($l_h) < $a_i_Timeout
 		If $g_b_StoryPaused Or Story_IsWiped() Then Return False
 		If Agent_GetAgentPtr($a_i_Id) = 0 Then Return False
 		If Agent_GetAgentInfo($a_i_Id, "Allegiance") = $a_i_Allegiance Then Return True
+		If $a_s_Was <> "-" Then
+			Local $l_s_Now = Story_NornBlessingMark()
+			If $l_s_Now <> "" And $l_s_Now <> $a_s_Was Then Return False
+		EndIf
 		Sleep(200)
 	WEnd
 	Return Agent_GetAgentPtr($a_i_Id) <> 0 And Agent_GetAgentInfo($a_i_Id, "Allegiance") = $a_i_Allegiance
@@ -986,11 +1156,12 @@ Func Story_TakeNearbyNornBlessing()
 		Out("[Blessing] Shrine Norn nearby. Taking Norn Hunting Party.")
 	EndIf
 	Story_MoveTo(Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), True)
+	Local $l_s_Was = Story_NornBlessingMark()
 	If Story_Interact($l_i_Npc) Then
 		Sleep(800)
 		Ui_Dialog(0x84)
 	EndIf
-	If Story_WaitNornAllegiance($l_i_Id, $GC_I_ALLEGIANCE_ENEMY, 4000) Then
+	If Story_WaitNornAllegiance($l_i_Id, $GC_I_ALLEGIANCE_ENEMY, 4000, $l_s_Was) Then
 		Out("[Blessing] The shrine Norn wants a fight first.")
 		Local $l_h_Duel = TimerInit()
 		While Agent_GetAgentPtr($l_i_Id) <> 0 And Agent_GetAgentInfo($l_i_Id, "Allegiance") = $GC_I_ALLEGIANCE_ENEMY And TimerDiff($l_h_Duel) < 60000
@@ -1003,13 +1174,24 @@ Func Story_TakeNearbyNornBlessing()
 			If Story_Interact($l_i_Id) Then
 				Sleep(800)
 				Ui_Dialog(0x84)
+				Story_WaitNornAllegiance($l_i_Id, $GC_I_ALLEGIANCE_ENEMY, 2000, $l_s_Was)
 			EndIf
 		EndIf
 	EndIf
-	If Agent_GetAgentPtr($l_i_Id) <> 0 And Agent_GetAgentInfo($l_i_Id, "Allegiance") = $GC_I_ALLEGIANCE_NPC Then
+	Local $l_s_Now = Story_NornBlessingMark()
+	If ($l_s_Now = "" Or $l_s_Now = $l_s_Was) And Agent_GetAgentPtr($l_i_Id) <> 0 And Agent_GetAgentInfo($l_i_Id, "Allegiance") = $GC_I_ALLEGIANCE_NPC Then
 		Story_Interact($l_i_Id)
 		Sleep(600)
 	EndIf
+	$l_s_Now = Story_NornBlessingMark()
+	If $l_s_Now <> "" And $l_s_Now <> $l_s_Was Then
+		Out("[Blessing] Norn Hunting Party is on.")
+	ElseIf $l_s_Now <> "" Then
+		Out("[Blessing] Norn Hunting Party is still on, unchanged.")
+	Else
+		Out("[Blessing] Norn Hunting Party is not on.")
+	EndIf
+	Agent_ClearTarget()
 	$g_b_StoryBlessing = False
 	Return True
 EndFunc
@@ -1220,7 +1402,8 @@ Func Story_TalkName($a_s_Name)
 	Return Story_Interact($l_i)
 EndFunc
 
-Func Story_DialogName($a_s_Name, $a_s_Ids)
+; $a_i_Next: the quest this hand-in brings. Once it is in the log, no cinematic is waited for.
+Func Story_DialogName($a_s_Name, $a_s_Ids, $a_i_Next = 0)
 	If $a_s_Name = "Scrying Pool" Then Return Story_UseScryingPool()
 	If Not Story_TalkName($a_s_Name) Then
 		; Quest objects sometimes have no usable name until approached.
@@ -1238,6 +1421,7 @@ Func Story_DialogName($a_s_Name, $a_s_Ids)
 	Else
 		Story_SendDialogs($a_s_Ids)
 	EndIf
+	If $a_i_Next <> 0 And Story_HasQuest($a_i_Next) And Not Story_PlayingCinematic() And Not Map_GetInstanceInfo("IsLoading") Then Return True
 	Story_WaitCinematic(2500, 120000)
 	Return True
 EndFunc

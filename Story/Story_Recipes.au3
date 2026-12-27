@@ -257,7 +257,7 @@ Func Story_Recipe_flames_of_the_bear_spirit()
 		"move|10088|-20698|1", _
 		"move|9706|-21029|1", _
 		"flag|9415|-21413", _
-		"wait|100000", _
+		"altar|240000", _
 		"waitmap|546", _
 		"move|9459|-21539|1", _
 		"dialog|Egil Fireteller|0x832007" _
