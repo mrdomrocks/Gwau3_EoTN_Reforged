@@ -154,7 +154,7 @@ Func Msn_PoolQuest($a_i_Quest, $a_i_Choice, $a_s_Name)
     EndIf
     Msn_Log($a_s_Name & " isn't in the quest log — getting it from the Scrying Pool in the Hall of Monuments.")
     If Map_GetMapID() <> $MSN_ATC_HOM Then
-        If Map_GetMapID() <> $MSN_ATC_EOTN Or Not Map_GetInstanceInfo("IsOutpost") Then
+        If Not Msn_InMap($MSN_ATC_EOTN) Or Not Map_GetInstanceInfo("IsOutpost") Then
             Msn_Log("Travelling to Eye of the North.")
             Travel_To($MSN_ATC_EOTN)
             If Not Msn_AtcAwaitMap($MSN_ATC_EOTN, 30000) Then

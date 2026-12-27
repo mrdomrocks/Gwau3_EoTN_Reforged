@@ -4,43 +4,63 @@
 
 Global Const $STORY_STEP_ACCESS = 0
 Global Const $STORY_STEP_HUB = 1
-Global Const $STORY_STEP_FINDING_GADD = 2
-Global Const $STORY_STEP_BLOODSTONE = 3
-Global Const $STORY_STEP_LAB = 4
-Global Const $STORY_STEP_GOLEMANCER = 5
-Global Const $STORY_STEP_RENK = 6
-Global Const $STORY_STEP_LITTLE_HELP = 7
-Global Const $STORY_STEP_GOLEM = 8
-Global Const $STORY_STEP_ASURA_REWARD = 9
-; This run stops after the Ebon Vanguard line. Norn and the finale stay in the step table and are not started.
-Global Const $STORY_STEP_ASURA_FIRST = 2
-Global Const $STORY_STEP_ASURA_END = 10
-Global Const $STORY_STEP_RUN_END = 17
-Global Const $STORY_STEP_SEARCH = 10
-Global Const $STORY_STEP_CHARR = 11
-Global Const $STORY_STEP_DAWN = 12
-Global Const $STORY_STEP_WARBAND = 13
-Global Const $STORY_STEP_MUST_BE_DONE = 14
-Global Const $STORY_STEP_ASSAULT = 15
-Global Const $STORY_STEP_VANGUARD_REWARD = 16
-Global Const $STORY_STEP_TRACKING = 17
-Global Const $STORY_STEP_CURSE = 18
-Global Const $STORY_STEP_FLAMES = 19
-Global Const $STORY_STEP_BLOOD = 20
-Global Const $STORY_STEP_VISION = 21
-Global Const $STORY_STEP_GATE = 22
-Global Const $STORY_STEP_ALLIES_REWARD = 23
-Global Const $STORY_STEP_FINAL_VISION = 24
-Global Const $STORY_STEP_HEART = 25
-Global Const $STORY_STEP_DEPTHS = 26
-Global Const $STORY_STEP_HEROES = 27
-Global Const $STORY_STEP_DESTROYERS_REWARD = 28
-Global Const $STORY_STEP_DONE = 29
-Global Const $STORY_STEP_COUNT = 30
+Global Const $STORY_STEP_GUNNAR = 2
+Global Const $STORY_STEP_LONGEYE = 3
+Global Const $STORY_STEP_SIFHALLA = 4
+Global Const $STORY_STEP_OLAFSTEAD = 5
+Global Const $STORY_STEP_UMBRAL = 6
+Global Const $STORY_STEP_VLOX = 7
+Global Const $STORY_STEP_GADDS = 8
+Global Const $STORY_STEP_RATA = 9
+Global Const $STORY_STEP_TARNISHED = 10
+Global Const $STORY_STEP_FINDING_GADD = 11
+Global Const $STORY_STEP_BLOODSTONE = 12
+Global Const $STORY_STEP_LAB = 13
+Global Const $STORY_STEP_GOLEMANCER = 14
+Global Const $STORY_STEP_RENK = 15
+Global Const $STORY_STEP_LITTLE_HELP = 16
+Global Const $STORY_STEP_GOLEM = 17
+Global Const $STORY_STEP_ASURA_REWARD = 18
+Global Const $STORY_STEP_SEARCH = 19
+Global Const $STORY_STEP_CHARR = 20
+Global Const $STORY_STEP_DAWN = 21
+Global Const $STORY_STEP_DOOMLORE = 22
+Global Const $STORY_STEP_WARBAND = 23
+Global Const $STORY_STEP_MUST_BE_DONE = 24
+Global Const $STORY_STEP_ASSAULT = 25
+Global Const $STORY_STEP_VANGUARD_REWARD = 26
+Global Const $STORY_STEP_TRACKING = 27
+Global Const $STORY_STEP_CURSE = 28
+Global Const $STORY_STEP_FLAMES = 29
+Global Const $STORY_STEP_BLOOD = 30
+Global Const $STORY_STEP_VISION = 31
+Global Const $STORY_STEP_GATE = 32
+Global Const $STORY_STEP_ALLIES_REWARD = 33
+Global Const $STORY_STEP_FINAL_VISION = 34
+Global Const $STORY_STEP_HEART = 35
+Global Const $STORY_STEP_DEPTHS = 36
+Global Const $STORY_STEP_HEROES = 37
+Global Const $STORY_STEP_DESTROYERS_REWARD = 38
+Global Const $STORY_STEP_DONE = 39
+Global Const $STORY_STEP_COUNT = 40
+; This run goes from the outpost unlocks through Against the Destroyers' reward.
+Global Const $STORY_STEP_RUN_FIRST = 2
+Global Const $STORY_STEP_ASURA_FIRST = 11
+Global Const $STORY_STEP_ASURA_END = 19
+Global Const $STORY_STEP_RUN_END = 39
 
 Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"Reach Eye of the North", _
 		"Hall of Monuments", _
+		"Unlock Gunnar's Hold", _
+		"Unlock Longeye's Ledge", _
+		"Unlock Sifhalla", _
+		"Unlock Olafstead", _
+		"Unlock Umbral Grotto", _
+		"Unlock Vlox's Falls", _
+		"Unlock Gadd's Encampment", _
+		"Unlock Rata Sum", _
+		"Unlock Tarnished Haven", _
 		"Finding Gadd", _
 		"Finding the Bloodstone", _
 		"Lab Space", _
@@ -52,6 +72,7 @@ Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"Search for the Ebon Vanguard", _
 		"Against the Charr", _
 		"The Dawn of Rebellion", _
+		"Unlock Doomlore Shrine", _
 		"Warband of Brothers", _
 		"What Must Be Done", _
 		"Assault on the Stronghold", _
@@ -74,6 +95,15 @@ Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 Global $g_as_StepChain[$STORY_STEP_COUNT] = [ _
 		"Story", _
 		"Story", _
+		"Outposts", _
+		"Outposts", _
+		"Outposts", _
+		"Outposts", _
+		"Outposts", _
+		"Outposts", _
+		"Outposts", _
+		"Outposts", _
+		"Outposts", _
 		"Asura, Gadd", _
 		"Asura, Gadd", _
 		"Asura, Oola", _
@@ -85,6 +115,7 @@ Global $g_as_StepChain[$STORY_STEP_COUNT] = [ _
 		"Ebon Vanguard", _
 		"Ebon Vanguard", _
 		"Ebon Vanguard", _
+		"Outposts", _
 		"Ebon Vanguard", _
 		"Ebon Vanguard", _
 		"Ebon Vanguard", _
@@ -96,11 +127,11 @@ Global $g_as_StepChain[$STORY_STEP_COUNT] = [ _
 		"Norn, Olaf", _
 		"Norn, Olaf", _
 		"Norn", _
-		"Story", _
-		"Story", _
-		"Story", _
-		"Story", _
-		"Story", _
+		"Finale", _
+		"Finale", _
+		"Finale", _
+		"Finale", _
+		"Finale", _
 		"Story" _
 		]
 Global $g_ab_StepDone[$STORY_STEP_COUNT]
@@ -119,6 +150,7 @@ Global Const $MAP_ALCAZIA_TANGLE = 572
 Global Const $MAP_VARAJAR = 513
 Global Const $MAP_NORRHART = 548
 Global Const $MAP_JAGA = 546
+Global Const $MAP_BJORA = 654 ; Blood Washes Blood instance
 Global Const $MAP_ICE_FLOE = 553
 Global Const $MAP_ALCAZIA = 558
 Global Const $MAP_ARBOR = 566
@@ -207,6 +239,7 @@ Global Const $DIALOG_ASURA_REWARD = 0x839307
 Global Const $DIALOG_TRACKING_ACCEPT = 0x832801
 Global Const $DIALOG_HEART_ACCEPT = 0x833101
 Global Const $DIALOG_HEART_REWARD = 0x833107
+Global Const $DIALOG_DEPTHS_ACCEPT = 0x833001
 Global Const $DIALOG_HEROES_REWARD = 0x836507
 Global Const $DIALOG_YES = 0x84
 Global Const $DIALOG_ENTER = 0x86
@@ -238,7 +271,7 @@ Global Const $g_a_StoryPlan[18][6] = [ _
 		[$STORY_STEP_WARBAND, 791, 793, "792,790,908", "909,906", "warband"], _
 		[$STORY_STEP_MUST_BE_DONE, 909, 793, "792,790,908,791", "906", "remaining Ebon Vanguard"], _
 		[$STORY_STEP_ASSAULT, 906, 793, "792,790,908,791,909", "", "remaining Ebon Vanguard"], _
-		[$STORY_STEP_TRACKING, 808, 905, "", "806,800,907,814,813", "track the Nornbear"], _
+		[$STORY_STEP_TRACKING, 808, 905, "", "806,800,907,814,813", "Assist Jora"], _
 		[$STORY_STEP_CURSE, 806, 905, "808", "800,907,814,813", "Assist Jora"], _
 		[$STORY_STEP_FLAMES, 800, 905, "808,806", "907", "Speak with Egil"], _
 		[$STORY_STEP_BLOOD, 907, 905, "808,806,800", "", "Speak with Egil"], _
@@ -249,12 +282,14 @@ Global Const $g_a_StoryPlan[18][6] = [ _
 Global Const $STORY_FAIL_LIMIT = 8
 Global Const $STORY_FAIL_LIMIT_BLOCKED = 2
 
+Global Const $MODEL_JALIS = 6238
 Global Const $MODEL_JORA = 6034
 Global Const $MODEL_JORA_ALT = 6374
 Global Const $MODEL_GWEN = 6021
 Global Const $MODEL_OGDEN = 5983
 Global Const $MODEL_VEKK = 5964
 Global Const $MODEL_POOL = 5959
+Global Const $MODEL_SIEGE_DEVOURER = 6582
 Global Const $MODEL_KEIRAN_BOW = 35829
 
 Global Const $STORY_ARRIVE = 180
@@ -271,6 +306,17 @@ Global $g_i_StoryPathMap = 0
 Global $g_b_SkillCacheReady = False
 Global $g_i_SkillCacheMap = 0
 Global $g_i_Step = 0
+Global $g_b_StoryBlessing = False
+Global $g_h_StoryBlessScan = 0
+Global $g_i_StoryBlessMap = 0
+Global $g_ai_StoryBlessTalked[0]
+; With Norn Hunting Party on, another shrine Norn is only visited once this many more enemies are slain.
+Global Const $STORY_BLESS_SLAIN = 25
+Global $g_i_StoryBlessSlainAt = 0
+Global $g_i_StoryBlessUp = 0
+Global $g_p_StoryChatLog = 0
+; "%num1% enemies slain." in the chat log: 0x8102, 0x1F45 as one dword.
+Global Const $STORY_CHAT_SLAIN = 0x1F458102
 Global $g_b_NeedResume = False
 Global $g_b_AcceptStepPick = False
 Global $g_i_PendingStepPick = -1
@@ -313,28 +359,21 @@ Global Const $g_as_VanguardObjectives[6] = [ _
 		"Free the remaining Ebon Vanguard from the stronghold of Hierophant Burntsoul.", _
 		"See Captain Langmar for your reward." _
 		]
-; Northern Allies without the optional talk with Sif, and with it. The optional line sits before the Olaf and Egil lines.
-Global Const $g_as_NornObjectives[8] = [ _
+; Northern Allies as the game lists it. Tracking the Nornbear and Curse of the Nornbear share the "Assist Jora" line.
+; Each line is named by its string id, so a line the game leaves out does not shift the others.
+Global Const $g_ai_NornObjectiveIds[7] = [62150, 75872, 62138, 62139, 62142, 62140, 62141]
+Global Const $g_as_NornObjectives[7] = [ _
 		"Convince the Norn to ally with you.", _
 		"Speak to Ogden Stonehealer in the Hall of Monuments.", _
 		"Seek out Jora near the Eye of the North.", _
-		"Help Jora track the Nornbear in the Far Shiverpeaks.", _
-		"Assist Jora, despite her reservations, in her hunt.", _
-		"Speak with Olaf Olafson in Olafstead.", _
-		"Speak with Egil Fireteller in Jaga Moraine.", _
-		"See Jalis Ironhammer for your reward." _
-		]
-Global Const $g_as_NornObjectivesSif[9] = [ _
-		"Convince the Norn to ally with you.", _
-		"Speak to Ogden Stonehealer in the Hall of Monuments.", _
-		"Seek out Jora near the Eye of the North.", _
-		"Help Jora track the Nornbear in the Far Shiverpeaks.", _
 		"Assist Jora, despite her reservations, in her hunt.", _
 		"Ask Sif for information on Olaf Olafson and Egil Fireteller.", _
-		"Speak with Olaf Olafson in Olafstead.", _
 		"Speak with Egil Fireteller in Jaga Moraine.", _
-		"See Jalis Ironhammer for your reward." _
+		"Speak with Olaf Olafson in Olafstead." _
 		]
+; The first six lines of Against the Destroyers, as the game stores them. The lines after them are named in order.
+Global Const $g_ai_DestroyerObjectiveIds[6] = [73219, 73220, 73221, 73222, 73223, 73226]
+Global Const $STORY_DESTROYER_POOL_LINE = 5
 Global Const $g_as_DestroyerObjectives[9] = [ _
 		"Speak with Jora.", _
 		"Investigate the Eye of the North.", _
@@ -357,7 +396,7 @@ Global $g_ai_ObjectiveQuest[8] = [0, 0, 0, 0, 0, 0, 0, 0]
 Global $g_as_ObjectiveText[8] = ["", "", "", "", "", "", "", ""]
 Global $g_ah_ObjectiveRead[8] = [0, 0, 0, 0, 0, 0, 0, 0]
 
-; The walk that opens each outpost and the outpost it starts from. A quest step opens what it needs through this.
+; The walk that opens each outpost and the outpost it starts from. The unlock steps and the quest steps use this.
 Global Const $g_a_StoryOutposts[10][4] = [ _
 		[$MAP_GUNNAR, $MAP_EOTN, "eotn_to_gunnars", "Gunnar's Hold"], _
 		[$MAP_LONGEYE, $MAP_GUNNAR, "gunnars_to_longeyes", "Longeye's Ledge"], _
@@ -367,6 +406,6 @@ Global Const $g_a_StoryOutposts[10][4] = [ _
 		[$MAP_UMBRAL, $MAP_OLAFSTEAD, "olafstead_to_umbral_grotto", "Umbral Grotto"], _
 		[$MAP_VLOX, $MAP_UMBRAL, "umbral_grotto_to_vlox", "Vlox's Falls"], _
 		[$MAP_GADDS, $MAP_VLOX, "vlox_to_gadds", "Gadd's Encampment"], _
-		[$MAP_TARNISHED, $MAP_VLOX, "vlox_to_tarnished", "Tarnished Haven"], _
-		[$MAP_RATA, $MAP_VLOX, "vlox_to_rata", "Rata Sum"] _
+		[$MAP_RATA, $MAP_VLOX, "vlox_to_rata", "Rata Sum"], _
+		[$MAP_TARNISHED, $MAP_RATA, "rata_to_tarnished", "Tarnished Haven"] _
 		]

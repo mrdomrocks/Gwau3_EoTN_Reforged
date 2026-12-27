@@ -62,7 +62,6 @@ $g_b_MsnHardMode = False
 $g_b_Vanquisher_UnlockOutposts = False
 $g_b_Vanquisher_UsePathfinder = True
 $g_s_TeamIni = @ScriptDir & "\Teams.ini"
-$g_s_PresetDir = @ScriptDir & "\Presets"
 
 Func Msn_Log($a_s_Text)
 	Out($a_s_Text)

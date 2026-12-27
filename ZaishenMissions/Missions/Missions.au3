@@ -17,6 +17,7 @@ Global $g_s_MsnMAt = "", $g_s_MsnMFought = "" ; walk target and last logged figh
 Global Const $MSN_M_FIGHT_RANGE = 1200 ; foes nearer than this stop a mission's walk
 Global $g_s_MsnFightHook = "" ; a mission's own fight in place of Msn_MissionFight
 Global $g_s_MsnFightTick = "" ; a mission's per-turn fight check; True from it ends the fight
+Global $g_s_MsnDownHook = "" ; a mission's own Msn_MissionDown
 Global $g_b_MsnNoLoot = False ; a mission's choice: no loot after fights (an escort the walk to the drops would leave)
 Global $g_b_MsnMonkBossFirst = False ; Msn_MonkBoss
 Global $g_a_MsnPriorityModels[0] ; foe models set as UAI priority targets
@@ -362,10 +363,17 @@ EndFunc
 ; True once in the outpost with map, agent and party all ready for 2 s straight. Party commands must wait for this:
 ; Hard Mode set mid-load crashes the client ("Assertion: m_partyClient").
 Global Const $MSN_SETTLE_MS = 2000
+; Whether we're in $a_i_Map. During Wintersday Eye of the North (642) loads as its Wintersday map (821).
+Func Msn_InMap($a_i_Map)
+    Local $l_i_Here = Map_GetMapID()
+    If $l_i_Here = $a_i_Map Then Return True
+    Return $a_i_Map = $GC_I_MAP_ID_EYE_OF_THE_NORTH_OUTPOST And $l_i_Here = $GC_I_MAP_ID_EYE_OF_THE_NORTH_OUTPOST_WINTERSDAY
+EndFunc
+
 Func Msn_OutpostSettled($a_i_Map, $a_i_WaitMs = 30000)
     Local $l_h_Wait = TimerInit(), $l_h_Steady = 0
     While TimerDiff($l_h_Wait) < $a_i_WaitMs
-        If Map_GetMapID() = $a_i_Map And Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") _
+        If Msn_InMap($a_i_Map) And Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") _
                 And Agent_GetAgentPtr(-2) <> 0 And Party_GetPartyContextInfo("MyPartyPtr") <> 0 _
                 And Party_GetMyPartyInfo("ArrayPlayerPartyMemberSize") >= 1 Then
             If $l_h_Steady = 0 Then $l_h_Steady = TimerInit()
@@ -706,6 +714,7 @@ EndFunc
 
 ; Missions' GetPartyDead: True on a wipe, or if we're dead and no hero resurrects us within 2 min
 Func Msn_MissionDown()
+    If $g_s_MsnDownHook <> "" Then Return Call($g_s_MsnDownHook) = True
     If Msn_PartyWiped() Then Return True
     If Not GetIsDead(-2) Then Return False
     Msn_Log("Dead — waiting for a hero to resurrect us.")
@@ -764,7 +773,7 @@ Func Msn_SetMissionMode()
         Return False
     EndIf
     ; Party already set up before travelling in (Msn_TravelInto)
-    If $g_i_MsnPartyReady <> 0 And $g_i_MsnPartyReady = Map_GetMapID() Then
+    If $g_i_MsnPartyReady <> 0 And Msn_InMap($g_i_MsnPartyReady) Then
         $g_i_MsnPartyReady = 0
         Return True
     EndIf
@@ -778,13 +787,13 @@ EndFunc
 ; False if it couldn't get there.
 Func Msn_TravelInto($a_i_Outpost, $a_s_Name)
     $g_i_MsnPartyReady = 0
-    If Map_GetMapID() <> $a_i_Outpost And Not _Vanquisher_UnlockHave($a_i_Outpost) Then
+    If Not Msn_InMap($a_i_Outpost) And Not _Vanquisher_UnlockHave($a_i_Outpost) And Not ($a_i_Outpost = $GC_I_MAP_ID_EYE_OF_THE_NORTH_OUTPOST And Map_IsMapUnlocked($GC_I_MAP_ID_EYE_OF_THE_NORTH_OUTPOST_WINTERSDAY)) Then
         If Not ($g_b_Vanquisher_UnlockOutposts And _Vanquisher_UnlockOutpost($a_i_Outpost, _Vanquisher_UnlockMinParty(True))) Then
             Msn_Log($a_s_Name & "'s outpost (map " & $a_i_Outpost & ") isn't unlocked on this character — skipping it.")
             Return False
         EndIf
     EndIf
-    If Map_GetMapID() = $a_i_Outpost And Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") Then
+    If Msn_InMap($a_i_Outpost) And Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") Then
         Msn_Log("Already in " & $a_s_Name & ".")
         If Msn_OutpostSettled($a_i_Outpost) Then
             Msn_PartyBarrier("the outpost")
@@ -793,7 +802,7 @@ Func Msn_TravelInto($a_i_Outpost, $a_s_Name)
         Msn_Log("Couldn't settle in " & $a_s_Name & ".")
         Return False
     EndIf
-    If $g_s_MsnRunning <> "" And Map_GetMapID() <> $a_i_Outpost And Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") _
+    If $g_s_MsnRunning <> "" And Not Msn_InMap($a_i_Outpost) And Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") _
             And Map_GetAreaInfo(Map_GetMapID(), "MaxPartySize") >= Map_GetAreaInfo($a_i_Outpost, "MaxPartySize") Then
         Msn_Log("Setting up the party for " & $g_s_MsnRunning & " here, before travelling in.")
         If Not Msn_PrepareParty($g_s_MsnRunning, $a_i_Outpost) Then Return False
@@ -879,6 +888,8 @@ Func Msn_MissionWalk(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_s_Name, $a_i_
                 $l_f_LastY = Agent_GetAgentInfo(-2, "Y")
                 ContinueLoop
             EndIf
+            ; Story Norn quests pick up the shrine blessing in any explorable.
+            If IsDeclared("g_i_Step") Then Story_TakeNearbyNornBlessing()
             If Agent_GetDistanceToXY($l_f_X, $l_f_Y) < 150 Then
                 $l_h_Progress = TimerInit()
                 ExitLoop
@@ -1493,6 +1504,7 @@ Func Msn_MissionStart()
     $g_h_MsnResScroll = 0
     $g_s_MsnFightHook = ""
     $g_s_MsnFightTick = ""
+    $g_s_MsnDownHook = ""
     $g_b_MsnNoLoot = False
     $g_s_UAI_HeldSkills = "|"
     $g_i_MsnLeashR = 0

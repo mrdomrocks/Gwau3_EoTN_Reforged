@@ -119,14 +119,143 @@ Func Story_Recipe_finding_gadd()
 EndFunc
 
 Func Story_Recipe_flames_of_the_bear_spirit()
-	Local $l_as[12] = [ _
+	; Jaga Moraine is not a straight walk. This route follows the recorded Blood Washes Blood path:
+	; from the Sifhalla arrival, north to Egil Fireteller, then south-east to the Sacred Altar.
+	Local $l_as[139] = [ _
 		"travel|643", _
 		"party", _
 		"move|15958|22933|1", _
 		"exit|16690|22876|546", _
-		"move|4450|5881|1", _
-		"dialog|Egil Fireteller|0x832003,0x832001", _
-		"move|9551|-21100|1", _
+		"move|-11949|-23710|1", _
+		"move|-11435|-23629|1", _
+		"move|-10955|-23489|1", _
+		"move|-10482|-23317|1", _
+		"move|-10002|-23116|1", _
+		"move|-9524|-22940|1", _
+		"move|-9114|-22629|1", _
+		"move|-9002|-22103|1", _
+		"move|-8794|-21644|1", _
+		"move|-8579|-21146|1", _
+		"move|-8381|-20685|1", _
+		"move|-8221|-20182|1", _
+		"move|-8036|-19713|1", _
+		"move|-7831|-19219|1", _
+		"move|-7637|-18753|1", _
+		"move|-7445|-18290|1", _
+		"move|-7265|-17814|1", _
+		"move|-7090|-17342|1", _
+		"move|-6900|-16879|1", _
+		"move|-6687|-16386|1", _
+		"move|-6391|-15979|1", _
+		"move|-6279|-15458|1", _
+		"move|-6049|-14991|1", _
+		"move|-5838|-14537|1", _
+		"move|-5625|-14080|1", _
+		"move|-5414|-13626|1", _
+		"move|-5217|-13166|1", _
+		"move|-5003|-12670|1", _
+		"move|-4800|-12200|1", _
+		"move|-4578|-11723|1", _
+		"move|-4387|-11228|1", _
+		"move|-4156|-10784|1", _
+		"move|-3914|-10344|1", _
+		"move|-3660|-9881|1", _
+		"move|-3416|-9438|1", _
+		"move|-3160|-8973|1", _
+		"move|-3010|-8473|1", _
+		"move|-2918|-7977|1", _
+		"move|-2850|-7476|1", _
+		"move|-2412|-7232|1", _
+		"move|-2012|-6889|1", _
+		"move|-1630|-6552|1", _
+		"move|-1252|-6218|1", _
+		"move|-840|-5914|1", _
+		"move|-503|-5542|1", _
+		"move|-140|-5191|1", _
+		"move|165|-4758|1", _
+		"move|417|-4323|1", _
+		"move|669|-3868|1", _
+		"move|903|-3424|1", _
+		"move|1114|-2958|1", _
+		"move|1323|-2500|1", _
+		"move|1551|-2035|1", _
+		"move|1768|-1559|1", _
+		"move|1992|-1100|1", _
+		"move|2209|-638|1", _
+		"move|2427|-172|1", _
+		"move|2648|299|1", _
+		"move|2868|769|1", _
+		"move|3086|1236|1", _
+		"move|3303|1698|1", _
+		"move|3466|2180|1", _
+		"move|3351|2697|1", _
+		"move|3150|3161|1", _
+		"move|3415|3607|1", _
+		"move|3713|4022|1", _
+		"move|4012|4437|1", _
+		"move|4291|4856|1", _
+		"move|4442|5339|1", _
+		"move|4530|5832|1", _
+		"egil", _
+		"move|4442|5339|1", _
+		"move|4291|4856|1", _
+		"move|4012|4437|1", _
+		"move|3713|4022|1", _
+		"move|3415|3607|1", _
+		"move|3150|3161|1", _
+		"move|3351|2697|1", _
+		"move|3353|1594|1", _
+		"move|3295|1095|1", _
+		"move|3180|600|1", _
+		"move|3049|111|1", _
+		"move|2911|-408|1", _
+		"move|2931|-920|1", _
+		"move|3191|-1389|1", _
+		"move|3484|-1800|1", _
+		"move|3776|-2210|1", _
+		"move|4065|-2619|1", _
+		"move|4351|-3031|1", _
+		"move|4639|-3446|1", _
+		"move|4938|-3877|1", _
+		"move|5219|-4293|1", _
+		"move|5516|-4706|1", _
+		"move|5786|-5132|1", _
+		"move|6070|-5548|1", _
+		"move|6375|-5969|1", _
+		"move|6656|-6388|1", _
+		"move|6949|-6825|1", _
+		"move|7236|-7237|1", _
+		"move|7585|-7600|1", _
+		"move|7939|-7954|1", _
+		"move|8301|-8329|1", _
+		"move|8655|-8719|1", _
+		"move|8993|-9090|1", _
+		"move|9333|-9464|1", _
+		"move|9632|-9865|1", _
+		"move|9895|-10294|1", _
+		"move|10157|-10720|1", _
+		"move|10431|-11167|1", _
+		"move|10695|-11597|1", _
+		"move|10961|-12031|1", _
+		"move|11249|-12491|1", _
+		"move|11456|-12985|1", _
+		"move|11663|-13441|1", _
+		"move|11726|-13941|1", _
+		"move|11791|-14463|1", _
+		"move|11769|-15002|1", _
+		"move|11601|-15495|1", _
+		"move|11327|-15920|1", _
+		"move|11149|-16397|1", _
+		"move|11048|-16888|1", _
+		"move|11178|-17392|1", _
+		"move|11072|-17891|1", _
+		"move|10862|-18368|1", _
+		"move|10850|-18889|1", _
+		"move|10871|-19416|1", _
+		"move|10671|-19883|1", _
+		"move|10432|-20324|1", _
+		"move|10088|-20698|1", _
+		"move|9706|-21029|1", _
 		"flag|9415|-21413", _
 		"wait|100000", _
 		"waitmap|546", _
@@ -408,23 +537,15 @@ Func Story_Recipe_tracking_the_nornbear()
 EndFunc
 
 Func Story_Recipe_vision_of_the_raven_spirit()
-	Local $l_as[16] = [ _
+	; Olafstead only: take the quest from Olaf and walk out to Varajar Fells.
+	; Story_StepVision then follows the recorded A Gate Too Far route to Raven's Point.
+	Local $l_as[6] = [ _
 		"travel|645", _
 		"move|276|-631|1", _
 		"dialog|Olaf Olafson|0x832E01", _
 		"party", _
 		"move|-873|1194|1", _
-		"exit|-1427|1185|553", _
-		"move|-15505|8669|1", _
-		"dialog|Olaf Olafson|0x832E04,0x85", _
-		"move|-15630|7992|1", _
-		"move|-14808|8584|1", _
-		"move|-15645|9041|1", _
-		"wait|60000", _
-		"move|-15431|7350|1", _
-		"move|-14077|8356|1", _
-		"move|-15203|8677|1", _
-		"dialog|Olaf Olafson|0x832E07" _
+		"exit|-1427|1185|553" _
 		]
 	Return $l_as
 EndFunc
@@ -464,14 +585,13 @@ Func Story_Recipe_what_must_be_done()
 	; Dalada Uplands uses the recorded roads between Doomlore, the Seer, the scouts, Gron and the saurus.
 	; From the Seer the road goes east to the scouts, then southwest to Gron. It does not climb north and walk back.
 	; After Gron the road south is walked in short hops. The straight line stalls on the ridge above the saurus.
-	Local $l_as[105] = [ _
+	Local $l_as[106] = [ _
 		"travel|648", _
 		"party", _
 		"move|-14462|17060|1", _
 		"dialog|Bonwor Fierceblade|0x838D01", _
 		"move|-15842|14281|1", _
 		"exit|-15303|13602|647", _
-		"move|-14310|12724|1", _
 		"move|-13870|10072|1", _
 		"move|-11537|9008|1", _
 		"move|-8997|8865|1", _
@@ -480,6 +600,8 @@ Func Story_Recipe_what_must_be_done()
 		"move|-1464|7471|1", _
 		"move|-2616|6456|1", _
 		"dialog|Seer Fiercereign|0x838D04", _
+		"talk|Cowl Fiercetongue", _
+		"dialog|Siege Devourer|0x84", _
 		"move|-1776|6457|1", _
 		"move|-976|6457|1", _
 		"move|-176|6457|1", _
@@ -564,7 +686,7 @@ Func Story_Recipe_what_must_be_done()
 		"kill|Armored Saurus", _
 		"travel|648", _
 		"move|-14384|17107|1", _
-		"dialog|Bonwor Fierceblade|0x838D04,0x84", _
+		"dialog|Bonwor Fierceblade|0x15,0x84", _
 		"waitmap|674", _
 		"move|-16532|16929|1", _
 		"waitmap|648", _
@@ -1413,44 +1535,70 @@ Func Story_Recipe_vlox_to_rata()
 	Return $l_as
 EndFunc
 
-Func Story_Recipe_vlox_to_tarnished()
-	Local $l_as[38] = [ _
-		"travel|624", _
+; Rata Sum, Riven Earth, Alcazia Tangle, Tarnished Haven. The Krewe blessing is taken in each explorable.
+Func Story_Recipe_rata_to_tarnished()
+	Local $l_as[63] = [ _
+		"travel|640", _
 		"party", _
-		"move|16356|14638|1", _
-		"move|15737|13131|1", _
-		"exit|15471|12385|485", _
-		"move|13332|10849|1", _
-		"move|9207|7159|1", _
-		"move|5716|3650|1", _
-		"move|2240|1816|1", _
-		"move|1385|400|1", _
-		"move|-1866|-1750|1", _
-		"move|-2633|-2353|1", _
-		"move|-3011|-4905|1", _
-		"move|-4797|-6259|1", _
-		"move|-7678|-6762|1", _
-		"move|-10550|-7143|1", _
-		"move|-12773|-9580|1", _
-		"move|-15232|-12603|1", _
-		"move|-16008|-14516|1", _
-		"move|-17457|-14900|1", _
-		"move|-17390|-18140|1", _
-		"move|-19796|-19468|1", _
-		"exit|-20455|-19872|572", _
-		"move|23025|13777|1", _
-		"move|21148|14764|1", _
-		"move|18471|13653|1", _
-		"move|13930|11237|1", _
-		"move|13921|8353|1", _
-		"move|16721|8155|1", _
-		"move|17776|7048|1", _
-		"move|19784|8485|1", _
-		"move|21026|7583|1", _
-		"move|20337|3354|1", _
-		"move|19155|-394|1", _
-		"move|16802|-3632|1", _
-		"move|18186|-7187|1", _
+		"move|18915|16758|1", _
+		"exit|20051|16797|501", _
+		"move|-24727|-4462|1", _
+		"move|-24274|-5712|1", _
+		"blessing|Sky Krewe Member|-24272|-5719", _
+		"move|-23701|-5748|1", _
+		"move|-22993|-5972|1", _
+		"move|-22463|-6066|1", _
+		"move|-21709|-6193|1", _
+		"move|-21147|-6103|1", _
+		"move|-20191|-6029|1", _
+		"move|-19410|-6070|1", _
+		"move|-18673|-6270|1", _
+		"move|-18112|-6393|1", _
+		"move|-17408|-6547|1", _
+		"move|-16696|-6703|1", _
+		"move|-15248|-7057|1", _
+		"move|-13800|-7411|1", _
+		"move|-12855|-8317|1", _
+		"move|-12413|-8572|1", _
+		"move|-11806|-8572|1", _
+		"move|-10805|-8526|1", _
+		"move|-10257|-8586|1", _
+		"move|-9341|-8698|1", _
+		"move|-8367|-8885|1", _
+		"move|-8450|-10000|1", _
+		"move|-8540|-11200|1", _
+		"move|-8540|-12400|1", _
+		"move|-8439|-13153|1", _
+		"exit|-8569|-13698|572", _
+		"move|-4057|16237|1", _
+		"move|-4600|16050|1", _
+		"blessing|Machine Krewe Member|-5387|16137", _
+		"move|-3038|15199|1", _
+		"move|-2543|14793|1", _
+		"move|-657|14760|1", _
+		"move|2000|13700|1", _
+		"move|3075|13939|1", _
+		"move|4707|12059|1", _
+		"move|7245|11574|1", _
+		"move|8800|11200|1", _
+		"move|9699|10557|1", _
+		"move|10379|10320|1", _
+		"move|12101|9560|1", _
+		"move|14848|8332|1", _
+		"move|16062|8801|1", _
+		"move|17702|7219|1", _
+		"move|18432|7579|1", _
+		"move|18872|7859|1", _
+		"move|20312|8339|1", _
+		"move|20919|7808|1", _
+		"move|21100|6800|1", _
+		"move|20680|5000|1", _
+		"move|20600|3000|1", _
+		"move|20078|1566|1", _
+		"move|19499|7|1", _
+		"move|16707|-3236|1", _
+		"move|17945|-5154|1", _
+		"move|18184|-7413|1", _
 		"move|18793|-10097|1", _
 		"exit|19072|-10799|641" _
 		]
@@ -1607,8 +1755,8 @@ Func Story_RecipeSteps($a_s_Key)
 			Return Story_Recipe_vlox_to_gadds()
 		Case "vlox_to_rata"
 			Return Story_Recipe_vlox_to_rata()
-		Case "vlox_to_tarnished"
-			Return Story_Recipe_vlox_to_tarnished()
+		Case "rata_to_tarnished"
+			Return Story_Recipe_rata_to_tarnished()
 		Case "heart_of_the_shiverpeaks"
 			Return Story_Recipe_heart_of_the_shiverpeaks()
 	EndSwitch

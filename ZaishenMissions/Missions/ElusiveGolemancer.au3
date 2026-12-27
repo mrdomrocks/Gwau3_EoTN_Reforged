@@ -155,6 +155,14 @@ Func Msn_RunElusiveGolemancer()
         WEnd
         Sleep(2000)
         $g_b_MsnEgmLab = Not Quest_GetQuestInfo($MSN_EGM_QUEST, "HasQuest") And Quest_GetQuestInfo($MSN_EGM_LAB, "HasQuest")
+        ; Already in Magus Stones with the quest, as right after Lab Space's hand-in to Blimm: on from here.
+        If $l_i_Attempt = 1 And Map_GetMapID() = $MSN_EGM_MAGUS And Map_GetInstanceInfo("IsExplorable") And Quest_GetQuestInfo($MSN_EGM_QUEST, "HasQuest") Then
+            Msn_Log("The Elusive Golemancer (go 1 of " & Msn_Attempts($MSN_EGM_ATTEMPTS) & "): carrying on in Magus Stones.")
+            If Msn_EgmFromHere() Then Return True
+            If Msn_ShouldStop() Then Return False
+            If Map_GetInstanceInfo("IsExplorable") Then Msn_LeaveMission($MSN_EGM_OUTPOST)
+            ContinueLoop
+        EndIf
         If $g_b_MsnEgmLab Then
             Msn_Log("Lab Space is in the quest log — doing it first, then The Elusive Golemancer.")
         ElseIf Not Msn_PoolQuest($MSN_EGM_QUEST, $MSN_EGM_POOL_QUEST, "The Elusive Golemancer") Then
@@ -348,7 +356,11 @@ Func Msn_EgmMagus()
             Msn_EgmLabTalk($MSN_EGM_LAB_START_X, $MSN_EGM_LAB_START_Y, "Blimm by Magus Stones' start")
     Local $l_i_From = 0
     If $l_b_Here Then $l_i_From = Msn_NearestPoint($g_a_MsnEgmToBlimm, 0, UBound($g_a_MsnEgmToBlimm) - 1)
-    If Not Msn_MissionWalk($g_a_MsnEgmToBlimm, $l_i_From, _
+    ; Beside Blimm at the bridge already, after Lab Space's hand-in: straight to his talk.
+    Local $l_p_Blimm = Msn_LivingModel($MSN_EGM_BLIMM)
+    Local $l_b_AtBlimm = $l_b_Here And Not $g_b_MsnEgmLab And $l_p_Blimm <> 0 And Agent_GetDistance($l_p_Blimm) < 1500 _
+            And Agent_GetDistanceToXY($MSN_EGM_BLIMM_X, $MSN_EGM_BLIMM_Y) < 3000
+    If Not $l_b_AtBlimm And Not Msn_MissionWalk($g_a_MsnEgmToBlimm, $l_i_From, _
             UBound($g_a_MsnEgmToBlimm) - 1, "To Blimm", $MSN_EGM_AGGRO, "Msn_EgmHoldForPack") Then Return False
     If $g_b_MsnEgmLab Then
         If Not Msn_EgmLabFinish() Then Return False
@@ -672,8 +684,10 @@ Func Msn_EgmBlimm()
     $g_s_MsnMAt = "Blimm"
     If Not Msn_TalkToNpc($MSN_EGM_BLIMM, $MSN_EGM_BLIMM_X, $MSN_EGM_BLIMM_Y, "Blimm") Then Return False
     Sleep(1000)
+    Msn_Log("[Dialog] 0x86")
     Ui_Dialog(0x86) ; "We're ready to enter Oola's Lab."
     Sleep(1000)
+    Msn_Log("[Dialog] 0x84")
     Ui_Dialog(0x84) ; "Yes, we need her for the G.O.L.E.M. project."
     Local $l_h_Wait = TimerInit()
     While TimerDiff($l_h_Wait) < 10000

@@ -65,7 +65,7 @@ For $i = 0 To $STORY_STEP_COUNT - 1
 	$g_ah_StepItem[$i] = 0
 	$g_ab_StepDone[$i] = False
 Next
-For $i = $STORY_STEP_ASURA_FIRST To $STORY_STEP_VANGUARD_REWARD
+For $i = $STORY_STEP_RUN_FIRST To $STORY_STEP_RUN_END - 1
 	$g_ah_StepItem[$i] = GUICtrlCreateListViewItem($g_as_StepChain[$i] & "|" & $g_as_StepNames[$i], $g_h_StepList)
 	GUICtrlSetOnEvent($g_ah_StepItem[$i], "Story_OnPickStep")
 Next
@@ -82,7 +82,7 @@ Story_RefreshQuestLog(True)
 
 GUICtrlCreateTabItem("Team")
 TeamGui_Create(20, 42, 640, Story_TeamWhats(), Story_NormName(GUICtrlRead($g_h_NameCombo)))
-$g_h_TeamStatus = GUICtrlCreateLabel("", 20, 430, 640, 64)
+$g_h_TeamStatus = GUICtrlCreateLabel("", 20, 395, 640, 64)
 GUICtrlCreateTabItem("")
 GUISetOnEvent($GUI_EVENT_CLOSE, "_Exit")
 GUISetState(@SW_SHOW)
@@ -93,7 +93,7 @@ If Story_IsWine() Then
 ElseIf Not IsAdmin() Then
 	Out("Not running as administrator. If the client cannot be read, start AutoIt as administrator.")
 EndIf
-Out("Normal mode only. This run is the Asura and Ebon Vanguard quest lines, from Finding Gadd through The Missing Vanguard.")
+Out("Normal mode only. This run unlocks the outposts first, then goes from Finding Gadd through the Asura, Ebon Vanguard, and Norn quest lines and on to A Time for Heroes.")
 Out("Copy this folder into GwAu3\\Scripts before starting.")
 
 Log_SetDebugMode(False)
@@ -118,9 +118,10 @@ While 1
 			Story_InferStep()
 			Story_RefreshList()
 		ElseIf $g_i_Step >= $STORY_STEP_RUN_END Then
+			$g_ab_StepDone[$STORY_STEP_DONE] = True
 			Story_SaveProgress()
 			Story_RefreshList()
-			Out("The Asura and Ebon Vanguard quest lines are complete.")
+			Out("Eye of the North normal mode story is complete.")
 			$g_b_StoryRunning = False
 			GUICtrlSetData($g_h_StartButton, "Start")
 			GUICtrlSetState($g_h_StartButton, $GUI_ENABLE)
@@ -227,7 +228,7 @@ Func StartBot()
 	$g_b_NeedResume = True
 	Story_ResetFails()
 	Ui_SetDifficulty(False)
-	Out("Initialized for " & $g_s_CharName & ". Normal mode is selected. The Asura and Ebon Vanguard quest lines start now.")
+	Out("Initialized for " & $g_s_CharName & ". Normal mode is selected. The Eye of the North story starts now.")
 EndFunc
 
 Func TogglePause()
@@ -249,7 +250,7 @@ Func TogglePause()
 	EndIf
 EndFunc
 
-; The quests in the character's log. Read only while attached, and not on every pass of the loop.
+; The story quests in the character's log. Read only while attached, and not on every pass of the loop.
 Func Story_RefreshQuestLog($a_b_Force = False)
 	If $g_h_QuestList = 0 Then Return
 	If Not $a_b_Force And $g_h_QuestListRead <> 0 And TimerDiff($g_h_QuestListRead) < 2000 Then Return
@@ -261,11 +262,13 @@ Func Story_RefreshQuestLog($a_b_Force = False)
 		Local $l_ai = Story_QuestLogIds()
 		Local $i
 		For $i = 1 To $l_ai[0]
+			Local $l_s_Title = Story_QuestTitle($l_ai[$i])
+			If $l_s_Title = "" Then ContinueLoop
 			Local $l_s_State = "open"
 			If Quest_GetQuestInfo($l_ai[$i], "IsCompleted") Then $l_s_State = "ready"
-			$l_s_Shown &= Story_QuestTitle($l_ai[$i]) & "|" & $l_s_State & @LF
+			$l_s_Shown &= $l_s_Title & "|" & $l_s_State & @LF
 		Next
-		If $l_s_Shown = "" Then $l_s_Shown = "No quests in the log|" & @LF
+		If $l_s_Shown = "" Then $l_s_Shown = "No story quests in the log|" & @LF
 	EndIf
 	If $l_s_Shown = $g_s_QuestListShown Then Return
 	$g_s_QuestListShown = $l_s_Shown
@@ -279,19 +282,19 @@ EndFunc
 
 Func Story_RefreshList()
 	Local $i
-	For $i = $STORY_STEP_ASURA_FIRST To $STORY_STEP_VANGUARD_REWARD
+	For $i = $STORY_STEP_RUN_FIRST To $STORY_STEP_RUN_END - 1
 		Local $l_s = $g_as_StepNames[$i]
 		If $g_ab_StepDone[$i] Then $l_s = "[done] " & $l_s
 		If $i = $g_i_Step Then $l_s = "> " & $l_s
-		_GUICtrlListView_SetItemText($g_h_StepList, $i - $STORY_STEP_ASURA_FIRST, $g_as_StepChain[$i], 0)
-		_GUICtrlListView_SetItemText($g_h_StepList, $i - $STORY_STEP_ASURA_FIRST, $l_s, 1)
+		_GUICtrlListView_SetItemText($g_h_StepList, $i - $STORY_STEP_RUN_FIRST, $g_as_StepChain[$i], 0)
+		_GUICtrlListView_SetItemText($g_h_StepList, $i - $STORY_STEP_RUN_FIRST, $l_s, 1)
 	Next
 EndFunc
 
 Func Story_ApplyStepPick()
 	Local $l_i = $g_i_PendingStepPick
 	$g_i_PendingStepPick = -1
-	If $l_i < $STORY_STEP_ASURA_FIRST Or $l_i > $STORY_STEP_VANGUARD_REWARD Then Return
+	If $l_i < $STORY_STEP_RUN_FIRST Or $l_i >= $STORY_STEP_RUN_END Then Return
 	Local $i
 	For $i = 0 To $STORY_STEP_COUNT - 1
 		$g_ab_StepDone[$i] = ($i < $l_i)
@@ -310,7 +313,7 @@ Func Story_OnPickStep()
 		Return
 	EndIf
 	Local $i
-	For $i = $STORY_STEP_ASURA_FIRST To $STORY_STEP_VANGUARD_REWARD
+	For $i = $STORY_STEP_RUN_FIRST To $STORY_STEP_RUN_END - 1
 		If @GUI_CtrlId = $g_ah_StepItem[$i] Then $g_i_PendingStepPick = $i
 	Next
 EndFunc

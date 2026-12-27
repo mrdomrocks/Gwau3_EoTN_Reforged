@@ -25,6 +25,11 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0)
 		Local $l_i_Here = Story_DawnResume($l_as)
 		If $l_i_Here > $l_i_First Then $l_i_First = $l_i_Here
 	EndIf
+	; After the saurus, Bonwor is a two-step talk: What Must Be Done, then Let's Rumble.
+	If $a_s_Key = "what_must_be_done" Then
+		Local $l_i_Bonwor = Story_MustBeDoneResume($l_as)
+		If $l_i_Bonwor > $l_i_First Then $l_i_First = $l_i_Bonwor
+	EndIf
 	Local $i
 	For $i = $l_i_First To UBound($l_as) - 1
 		If $g_b_StoryPaused Then Return False
@@ -54,6 +59,29 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0)
 		EndIf
 	Next
 	Return True
+EndFunc
+
+; Report to Bonwor skips the uplands route and starts at the training talk.
+; Map 674 is Warband Training. 0 means start from the beginning.
+Func Story_MustBeDoneResume(ByRef $a_as_Steps)
+	If Not Story_HasQuest($QUEST_MUST_BE_DONE) Then Return 0
+	If Story_QuestReady($QUEST_MUST_BE_DONE) Then Return 0
+	Local $l_i_Map = Map_GetMapID()
+	Local $i
+	If $l_i_Map = 674 Then
+		For $i = 0 To UBound($a_as_Steps) - 1
+			If $a_as_Steps[$i] = "waitmap|674" And $i + 1 < UBound($a_as_Steps) Then Return $i + 1
+		Next
+		Return 0
+	EndIf
+	If $l_i_Map <> $MAP_DOOMLORE Then Return 0
+	Local $l_f_X = Quest_GetQuestInfo($QUEST_MUST_BE_DONE, "MarkerX")
+	Local $l_f_Y = Quest_GetQuestInfo($QUEST_MUST_BE_DONE, "MarkerY")
+	If Abs($l_f_X - (-14185)) > 500 Or Abs($l_f_Y - 17040) > 500 Then Return 0
+	For $i = 0 To UBound($a_as_Steps) - 1
+		If StringInStr($a_as_Steps[$i], "dialog|Bonwor Fierceblade|0x15,0x84") Then Return $i
+	Next
+	Return 0
 EndFunc
 
 ; First route action still ahead on the current Dawn map. 0 means start from the beginning.
@@ -233,6 +261,10 @@ Func Story_DoAction($a_s_Step)
 			Return Story_Exit(Number($l_as[1]), Number($l_as[2]), Number($l_as[3]))
 		Case "dialog"
 			Return Story_DialogName($l_as[1], $l_as[2])
+		Case "egil"
+			Return Story_FetchEgil()
+		Case "blessing"
+			Return Story_TakeKreweBlessing($l_as[1], Number($l_as[2]), Number($l_as[3]))
 		Case "talk"
 			Return Story_TalkName($l_as[1])
 		Case "wait"
@@ -304,7 +336,7 @@ Func Story_EnsureUnlocked($a_i_Map)
 	Story_WaitReady(15000)
 	If Story_LogOutpostCheck($a_i_Map) Then Return True
 	; The bit can stay clear after the outpost is open. Travel once before walking the unlock route.
-	If Story_Travel($a_i_Map) And Story_OutpostOpen($a_i_Map) Then Return True
+	If Story_Travel($a_i_Map, "", False) And Story_OutpostOpen($a_i_Map) Then Return True
 	If $g_b_StoryPaused Then Return False
 	Local $l_i_Row = -1
 	Local $i
@@ -323,6 +355,32 @@ Func Story_EnsureUnlocked($a_i_Map)
 	$g_ai_StepFails[$g_i_Step] = 0
 	Story_WaitReady(15000)
 	Return True
+EndFunc
+
+; Tracking the Nornbear from Jora in Ice Cliff Chasms. Gunnar's Hold only lets in a character holding it.
+Func Story_TakeTracking()
+	If Story_HasQuest($QUEST_TRACKING) Then Return True
+	If Map_GetMapID() <> $MAP_ICE_CLIFF Then Story_Travel($MAP_EOTN)
+	If Story_IsEotn() Then
+		Story_PrepareParty()
+		Story_Exit(1522, 464, $MAP_ICE_CLIFF)
+	EndIf
+	If Map_GetMapID() = $MAP_ICE_CLIFF Then
+		Story_MoveTo(2825, -481, True)
+		Story_DialogName("Jora", "0x832801")
+		If Not Story_WaitHasQuest($QUEST_TRACKING, 5000) Then $g_s_StoryBlocked = "Jora did not give Tracking the Nornbear."
+	EndIf
+	Return Story_HasQuest($QUEST_TRACKING)
+EndFunc
+
+; One of the outpost unlock steps.
+Func Story_StepUnlock($a_i_Step)
+	Local $l_i_Map = Story_UnlockMap($a_i_Step)
+	If Story_OutpostOpen($l_i_Map) Then Return True
+	If $l_i_Map = $MAP_GUNNAR And Not Story_QuestSettled($QUEST_TRACKING) Then
+		If Not Story_TakeTracking() Then Return False
+	EndIf
+	Return Story_EnsureUnlocked($l_i_Map)
 EndFunc
 
 ; Walks the recorded route to a story outpost, even when the unlock bit already says it is open.
@@ -363,6 +421,11 @@ Func Story_WalkStoryOutpostRow($a_i_Row)
 	Local $l_i_Map = $g_a_StoryOutposts[$a_i_Row][0]
 	Local $l_i_From = $g_a_StoryOutposts[$a_i_Row][1]
 	If Story_ArrivedTravel($l_i_Map) Then Return True
+	; An outpost on the way that is already open is travelled to. It is only walked when that travel fails.
+	If Not Story_ArrivedTravel($l_i_From) And Story_MapUnlocked($l_i_From) Then
+		Story_Travel($l_i_From, "", False)
+		If $g_b_StoryPaused Then Return False
+	EndIf
 	If Not Story_ArrivedTravel($l_i_From) Then
 		Local $l_i_Prev = -1
 		Local $i
@@ -626,6 +689,76 @@ Func Story_TakeNext($a_i_Next, $a_s_Npc)
 	Return True
 EndFunc
 
+; True when Egil Fireteller is in the party's list of NPCs.
+Func Story_EgilInParty()
+	Local $l_p_Others = Party_GetMyPartyInfo("ArrayOthersPartyMember")
+	Local $l_i_Count = Party_GetMyPartyInfo("ArrayOthersPartyMemberSize")
+	If $l_p_Others = 0 Or $l_i_Count <= 0 Then Return False
+	Local $i
+	For $i = 0 To $l_i_Count - 1
+		Local $l_i_Id = Memory_Read($l_p_Others + $i * 4, "long")
+		If $l_i_Id > 0 And Agent_GetAgentPtr($l_i_Id) <> 0 And Number(Agent_GetAgentInfo($l_i_Id, "PlayerNumber")) = $MSN_BW_EGIL Then Return True
+	Next
+	Return False
+EndFunc
+
+; Egil Fireteller comes along to the Sacred Altar. Without Flames of the Bear Spirit he gives it (0x832003, 0x832001).
+; With it already in the log, he is asked to set off (0x832004). True once he is following.
+Func Story_FetchEgil()
+	Local $l_i_Try
+	For $l_i_Try = 1 To 3
+		If $g_b_StoryPaused Or Story_IsWiped() Then Return False
+		If Story_EgilInParty() Then
+			Out("[Quest] Egil Fireteller is with the party.")
+			Return True
+		EndIf
+		Local $l_i_Egil = Story_FindByModel($MSN_BW_EGIL, 3000)
+		If $l_i_Egil = 0 Then $l_i_Egil = Story_FindByName("Egil Fireteller", 3000)
+		If $l_i_Egil = 0 Then
+			Story_MoveTo($MSN_BW_EGIL_X, $MSN_BW_EGIL_Y, True)
+			$l_i_Egil = Story_FindByModel($MSN_BW_EGIL, 3000)
+		EndIf
+		If $l_i_Egil = 0 Then
+			$g_s_StoryBlocked = "Egil Fireteller was not found in Jaga Moraine."
+			Return False
+		EndIf
+		Local $l_f_X = Agent_GetAgentInfo($l_i_Egil, "X"), $l_f_Y = Agent_GetAgentInfo($l_i_Egil, "Y")
+		Story_MoveTo($l_f_X, $l_f_Y, True)
+		If Not Story_Interact($l_i_Egil) Then ContinueLoop
+		Sleep(1000)
+		If Story_HasQuest($QUEST_FLAMES) Then
+			Out("[Dialog] 0x832004")
+			Ui_Dialog(Story_QuestDialog($QUEST_FLAMES, 0x04)) ; "We must light the spiritual flame and seek Bear's blessing."
+		Else
+			Out("[Dialog] 0x832003")
+			Ui_Dialog(Story_QuestDialog($QUEST_FLAMES, 0x03))
+			Sleep(1000)
+			Out("[Dialog] 0x832001")
+			Ui_Dialog(Story_QuestDialog($QUEST_FLAMES, 0x01)) ; "I will be glad to aid Jora."
+			If Not Story_WaitHasQuest($QUEST_FLAMES, 5000) Then ContinueLoop
+		EndIf
+		Sleep(1500)
+		If Story_EgilInParty() Then
+			Out("[Quest] Egil Fireteller is with the party.")
+			Return True
+		EndIf
+		; A few steps down the way to the altar, to see whether he follows.
+		Story_MoveTo(4291, 4856, True)
+		Local $l_h = TimerInit()
+		While TimerDiff($l_h) < 6000
+			If $g_b_StoryPaused Then Return False
+			If Story_EgilInParty() Or (Agent_GetAgentPtr($l_i_Egil) <> 0 And Agent_GetDistanceToXY($l_f_X, $l_f_Y, $l_i_Egil) > 150) Then
+				Out("[Quest] Egil Fireteller is following.")
+				Return True
+			EndIf
+			Sleep(250)
+		WEnd
+		Out("[Quest] Egil Fireteller did not follow (try " & $l_i_Try & " of 3).")
+	Next
+	$g_s_StoryBlocked = Story_HasQuest($QUEST_FLAMES) ? "Egil Fireteller did not follow to the Sacred Altar." : "Egil Fireteller did not give Flames of the Bear Spirit."
+	Return False
+EndFunc
+
 Func Story_RunMission($a_s_Key, $a_i_Quest, $a_i_Outpost)
 	If Story_QuestSettled($a_i_Quest) Then Return True
 	Local $l_s_Zaishen = Story_ZaishenName($a_s_Key)
@@ -679,7 +812,12 @@ EndFunc
 ; He is only there once every Norn quest is finished.
 Func Story_GoToJalis()
 	Story_MissionReady("Northern Allies")
-	If Map_GetMapID() <> $MAP_BATTLEDEPTHS And Not Msn_HsToBattledepths(1) Then Return False
+	If Map_GetMapID() = $MAP_ICE_CLIFF And Story_PartySize() <= 1 And Not Story_Travel($MAP_EOTN) Then Return False
+	If Map_GetMapID() <> $MAP_BATTLEDEPTHS And Not Msn_HsToBattledepths(1, "Northern Allies") Then
+		$g_b_Vanquisher_TransitOnly = False
+		If Story_IsWiped() Then Story_RecoverWipe()
+		Return False
+	EndIf
 	Msn_MissionStart()
 	Local $l_i_Last = UBound($g_a_MsnHsToJalis) - 1
 	Local $l_b_There = Msn_MissionWalk($g_a_MsnHsToJalis, Msn_NearestPoint($g_a_MsnHsToJalis, 0, $l_i_Last), $l_i_Last, "To King Jalis")
@@ -691,6 +829,37 @@ Func Story_GoToJalis()
 	; His first meeting plays a cinematic.
 	Story_WaitCinematic(4000, 120000)
 	Return True
+EndFunc
+
+; Northern Allies' reward from King Jalis, found by his model. True once the quest has left the log.
+Func Story_HandInToJalis()
+	Local $l_i_Try
+	For $l_i_Try = 1 To $MSN_HS_TRIES
+		If Not Story_HasQuest($QUEST_NORTHERN_ALLIES) Then Return True
+		If $g_b_StoryPaused Or Story_IsWiped() Then Return False
+		Out("[Quest] Handing Northern Allies in to Jalis Ironhammer (try " & $l_i_Try & " of " & $MSN_HS_TRIES & ").")
+		If $l_i_Try > 1 Then Msn_WalkUpTo($MSN_HS_JALIS_X, $MSN_HS_JALIS_Y, $l_i_Try)
+		If Msn_FindNpc($MSN_HS_JALIS, $MSN_HS_JALIS_X, $MSN_HS_JALIS_Y) = 0 Then ExitLoop
+		If Not Msn_TalkToNpc($MSN_HS_JALIS, $MSN_HS_JALIS_X, $MSN_HS_JALIS_Y, "Jalis Ironhammer") Then ExitLoop
+		Sleep(1000)
+		If Story_PlayingCinematic() Then
+			Story_WaitCinematic(1000, 120000)
+			ContinueLoop
+		EndIf
+		Out("[Dialog] 0x" & Hex($DIALOG_ALLIES_REWARD, 6))
+		Ui_Dialog($DIALOG_ALLIES_REWARD)
+		Local $l_h_Wait = TimerInit()
+		While Story_HasQuest($QUEST_NORTHERN_ALLIES) And TimerDiff($l_h_Wait) < 5000
+			If Story_PlayingCinematic() Then Story_WaitCinematic(1000, 120000)
+			Sleep(250)
+		WEnd
+		If Not Story_HasQuest($QUEST_NORTHERN_ALLIES) Then
+			Story_WaitCinematic(3000, 120000)
+			Return True
+		EndIf
+	Next
+	If $g_b_StoryPaused Then Return False
+	Return Story_ArcHandIn($QUEST_NORTHERN_ALLIES, "Jalis Ironhammer")
 EndFunc
 
 ; An umbrella quest is ready once its arc is over. If it is not, the objective still open names the step to go back to.
@@ -747,90 +916,227 @@ Func Story_StepArcReward($a_i_Umbrella)
 			Return Story_ArcHandIn($a_i_Umbrella, "Captain Langmar")
 		Case $QUEST_NORTHERN_ALLIES
 			If Not Story_GoToJalis() Then Return False
-			Return Story_ArcHandIn($a_i_Umbrella, "Jalis Ironhammer")
+			Return Story_HandInToJalis()
 	EndSwitch
 	Return False
 EndFunc
 
 ; The pool shows a vision for each finished arc and the Final Vision after the last. That one points the story at Jalis.
 Func Story_StepFinalVision()
-	If Story_FinaleReached() Then Return True
+	If Story_FinaleReached() Or Story_HeroesOver() Then Return True
 	If Story_AnyUmbrellaInLog() Or Story_ArcChildInLog() Then
 		Out("[Quest] The Final Vision needs all three arcs handed in. Going back to the one still open.")
 		$g_b_NeedResume = True
 		Return False
 	EndIf
+	If Not Story_WaitHasQuest($QUEST_AGAINST_DESTROYERS, 5000) Then
+		$g_s_StoryBlocked = "Against the Destroyers is not in the quest log, so The Final Vision cannot be seen."
+		Return False
+	EndIf
 	Local $i
 	For $i = 1 To 4
+		If Story_OnCinematicMap() Then Story_SettleCinematics(3000, 240000)
 		If Not Story_EnterHall() Then Return False
 		Story_UseScryingPool()
-		Sleep(2000)
-		If Story_FinaleReached() Then Return True
-		If $g_b_StoryPaused Then Return False
+		Local $l_h = TimerInit()
+		While TimerDiff($l_h) < 8000
+			If $g_b_StoryPaused Then Return False
+			Story_ForgetObjectives()
+			If Story_FinaleReached() Then
+				Out("[Quest] The Final Vision is seen. Against the Destroyers points at King Jalis.")
+				Return True
+			EndIf
+			Sleep(1000)
+		WEnd
+		Out("[Quest] Against the Destroyers still points at map " & Story_QuestMapTo($QUEST_AGAINST_DESTROYERS) & " (look " & $i & " of 4).")
 	Next
 	$g_s_StoryBlocked = "The scrying pool did not move Against the Destroyers on to King Jalis."
 	Return False
 EndFunc
 
 Func Story_StepHeart()
+	If Story_HeartState() = 1 Then Return True
 	Story_MissionReady("Heart of the Shiverpeaks")
-	If Msn_HsHeart() Then Return True
+	Story_EnsurePathfinder()
+	If Map_GetMapID() = $MAP_ICE_CLIFF And Story_PartySize() <= 1 And Not Story_Travel($MAP_EOTN, "Mission: Heart of the Shiverpeaks") Then Return False
+	Local $l_b_Done = Msn_HsHeart()
+	$g_b_Vanquisher_TransitOnly = False
 	If Story_IsWiped() Then Story_RecoverWipe()
-	Return Story_HasQuest($QUEST_DEPTHS)
+	If $g_b_StoryPaused Then Return False
+	Story_SettleCinematics(2000, 120000)
+	Story_ForgetObjectives()
+	If $l_b_Done Or Story_WaitHasQuest($QUEST_DEPTHS, 3000) Then Return True
+	; Handed in, and Destruction's Depths is asked for in the next step.
+	Return Story_HeartState() = 1
 EndFunc
 
 Func Story_StepDepths()
+	If Story_DepthsState() = 1 Then Return True
+	Story_EnsurePathfinder()
+	Story_PrepareParty("Mission: Destruction's Depths")
 	$g_b_MsnHardMode = False
-	If Not Msn_RunMission("Destruction's Depths") Then
-		If Story_IsWiped() Then Story_RecoverWipe()
-		Return Not Story_HasQuest($QUEST_DEPTHS) And Story_HasQuest($QUEST_HEROES)
-	EndIf
-	Story_WaitCinematic(4000, 120000)
-	Return Not Story_WaitHasQuest($QUEST_DEPTHS, 3000)
-EndFunc
-
-; Ends in the Epilogue, where the mission script calls Story_DroknarReward before leaving.
-Func Story_StepHeroes()
-	If Map_GetMapID() = $MAP_HEROES_END Then Story_DroknarReward()
-	If Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) And Not Story_HasQuest($QUEST_HEROES) And Story_Finished() Then Return True
-	$g_b_MsnHardMode = False
-	Local $l_b_Done = Msn_RunMission("A Time for Heroes")
+	Local $l_b_Done = Msn_RunMission("Destruction's Depths")
+	$g_b_Vanquisher_TransitOnly = False
 	If Story_IsWiped() Then Story_RecoverWipe()
-	If Not $l_b_Done Then Return False
-	If Not Story_WaitHasQuest($QUEST_AGAINST_DESTROYERS, 4000) Then Return True
-	$g_s_StoryBlocked = "The Epilogue was reached but Droknar did not take Against the Destroyers. He is only there after A Time for Heroes, so that mission runs again."
-	Return False
+	If $g_b_StoryPaused Then Return False
+	Story_SettleCinematics(2000, 120000)
+	Story_ForgetObjectives()
+	If Story_HasQuest($QUEST_DEPTHS) Then Return False
+	If Story_WaitHasQuest($QUEST_HEROES, 5000) Then Return True
+	Return $l_b_Done And Map_GetMapID() = $MAP_CTC
 EndFunc
 
-; Droknar, by the party's arrival point in the Epilogue: Against the Destroyers handed in, then his key.
+; Ends in the Epilogue, where the party stays for the next step.
+Func Story_StepHeroes()
+	If Story_HeroesOver() Then Return True
+	Story_MissionReady("A Time for Heroes")
+	Story_EnsurePathfinder()
+	Story_PrepareParty("Mission: A Time for Heroes")
+	_Vanquisher_ShowTitle(Msn_MissionTitle("A Time for Heroes"))
+	Local $l_b_Done = Msn_RunATimeForHeroes()
+	$g_s_MsnCarryOn = ""
+	$g_b_MsnJoinNearest = False
+	$g_b_Vanquisher_TransitOnly = False
+	If $g_b_StoryPaused Then Return False
+	If Story_IsWiped() Then Story_RecoverWipe()
+	Story_ForgetObjectives()
+	If Map_GetMapID() = $MAP_HEROES_END Then Return True
+	Return $l_b_Done And Story_HeroesOver()
+EndFunc
+
+; The NPC nearest (X, Y) within $a_f_Range, leaving out the ids in $a_s_Skip ("|id|id|").
+Func Story_NpcNear($a_f_X, $a_f_Y, $a_f_Range, $a_s_Skip = "|")
+	Local $l_a_Agents = Agent_GetAgentArray($GC_I_AGENT_TYPE_LIVING)
+	If Not IsArray($l_a_Agents) Then Return 0
+	Local $l_i_Best = 0, $l_f_Best = $a_f_Range, $i
+	For $i = 1 To $l_a_Agents[0]
+		Local $l_i_Agent = $l_a_Agents[$i]
+		If Agent_GetAgentInfo($l_i_Agent, "Allegiance") <> $GC_I_ALLEGIANCE_NPC Then ContinueLoop
+		If StringInStr($a_s_Skip, "|" & $l_i_Agent & "|") Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($a_f_X, $a_f_Y, $l_i_Agent)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $l_i_Agent
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+; Droknar, above the stairs where the party arrives in the Epilogue. Against the Destroyers' marker is on him.
+; The NPCs nearest that marker are asked in turn until one takes the quest. Then his key.
 Func Story_DroknarReward()
-	Story_WaitReady(30000)
+	Story_MissionReady("A Time for Heroes")
+	If Not Story_SettleCinematics(3000, 120000) Then Return False
 	If Map_GetMapID() <> $MAP_HEROES_END Then Return False
 	If Not Story_WaitHasQuest($QUEST_AGAINST_DESTROYERS, 6000) Then Return False
+	Ui_ActiveQuest($QUEST_AGAINST_DESTROYERS)
+	Quest_RequestInfos($QUEST_AGAINST_DESTROYERS)
+	Sleep(1500)
+	Story_QuestMapTo($QUEST_AGAINST_DESTROYERS)
+	Local $l_f_X = Number(Quest_GetQuestInfo($QUEST_AGAINST_DESTROYERS, "MarkerX"))
+	Local $l_f_Y = Number(Quest_GetQuestInfo($QUEST_AGAINST_DESTROYERS, "MarkerY"))
+	Local $l_f_Range = 800
+	If ($l_f_X = 0 And $l_f_Y = 0) Or Agent_GetDistanceToXY($l_f_X, $l_f_Y) > 4000 Then
+		$l_f_X = Agent_GetAgentInfo(-2, "X")
+		$l_f_Y = Agent_GetAgentInfo(-2, "Y")
+		$l_f_Range = 1500
+	EndIf
+	Out("[Quest] Looking for Droknar by " & Round($l_f_X) & ", " & Round($l_f_Y) & ".")
 	Local $l_h = TimerInit()
-	While Story_FindByName("Droknar") = 0 And TimerDiff($l_h) < 20000
+	While Story_NpcNear($l_f_X, $l_f_Y, $l_f_Range) = 0 And TimerDiff($l_h) < 15000
 		If $g_b_StoryPaused Then Return False
 		Story_SkipCinematic()
 		Sleep(500)
 	WEnd
+	Local $l_i_Named = Story_FindByName("Droknar", 3000)
+	Local $l_s_Tried = "|"
+	Local $l_i_Droknar = 0
 	Local $i
-	For $i = 1 To 3
-		If Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) Then ExitLoop
-		If $g_b_StoryPaused Then Return False
-		Out("[Quest] Droknar: handing in Against the Destroyers.")
-		Story_DialogName("Droknar", "0x839107")
-		Sleep(1500)
+	For $i = 1 To 8
+		If $g_b_StoryPaused Or Map_GetMapID() <> $MAP_HEROES_END Then Return False
+		Local $l_i_Npc = 0
+		If $i = 1 And $l_i_Named <> 0 And Agent_GetAgentInfo($l_i_Named, "Allegiance") = $GC_I_ALLEGIANCE_NPC Then $l_i_Npc = $l_i_Named
+		If $l_i_Npc = 0 Then $l_i_Npc = Story_NpcNear($l_f_X, $l_f_Y, $l_f_Range, $l_s_Tried)
+		If $l_i_Npc = 0 Then ExitLoop
+		$l_s_Tried &= $l_i_Npc & "|"
+		Local $l_i_Model = Agent_GetAgentInfo($l_i_Npc, "PlayerNumber")
+		Local $l_i_Try
+		For $l_i_Try = 1 To ($i <= 2 ? 2 : 1)
+			Out("[Quest] Handing in Against the Destroyers to the NPC " & $l_i_Model & " at " & Round(Agent_GetAgentInfo($l_i_Npc, "X")) & ", " & Round(Agent_GetAgentInfo($l_i_Npc, "Y")) & ".")
+			If Not Msn_TalkToNpcOnce($l_i_Model, Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), "Droknar") Then
+				Msn_WalkUpTo(Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), $l_i_Try)
+				Agent_GoNPC($l_i_Npc)
+				Sleep(1500)
+			EndIf
+			Sleep(800)
+			Out("[Dialog] 0x" & Hex($DIALOG_DESTROYERS_REWARD, 6))
+			Ui_Dialog($DIALOG_DESTROYERS_REWARD)
+			$l_h = TimerInit()
+			While Story_HasQuest($QUEST_AGAINST_DESTROYERS) And TimerDiff($l_h) < 4000
+				Story_SkipCinematic()
+				Sleep(250)
+			WEnd
+			If Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) Then
+				$l_i_Droknar = $l_i_Npc
+				ExitLoop 2
+			EndIf
+		Next
 	Next
-	If Story_HasQuest($QUEST_AGAINST_DESTROYERS) Then Return False
-	Story_DialogName("Droknar", "0x84")
+	If $l_i_Droknar = 0 Then
+		Out("[Quest] Droknar did not take Against the Destroyers.")
+		Return False
+	EndIf
+	Out("[Quest] Droknar took Against the Destroyers (model " & Agent_GetAgentInfo($l_i_Droknar, "PlayerNumber") & ").")
+	Story_SettleCinematics(2000, 60000)
+	If Map_GetMapID() = $MAP_HEROES_END And Agent_GetAgentPtr($l_i_Droknar) <> 0 Then
+		Out("[Quest] Taking Droknar's Key.")
+		Agent_GoNPC($l_i_Droknar)
+		Sleep(1500)
+		Out("[Dialog] 0x" & Hex($DIALOG_YES, 2))
+		Ui_Dialog($DIALOG_YES)
+		Sleep(3000)
+		Story_SettleCinematics(2000, 60000)
+	EndIf
 	Return True
 EndFunc
 
+; Out of the Epilogue to Eye of the North.
+Func Story_LeaveEpilogue()
+	If Map_GetMapID() <> $MAP_HEROES_END Then Return True
+	Out("[Move] Leaving the Epilogue for Eye of the North.")
+	Local $l_i_To = Story_ResolveMap($MAP_EOTN)
+	Travel_To($l_i_To, False)
+	If Story_WaitMap($l_i_To, 30000) Then Return True
+	Return Story_Travel($MAP_EOTN)
+EndFunc
+
 Func Story_StepDestroyersReward()
-	If Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) Then Return True
-	If Map_GetMapID() = $MAP_HEROES_END Then Return Story_DroknarReward()
-	$g_b_NeedResume = True
-	Return False
+	Story_WaitReady(30000)
+	If Not Story_WaitHasQuest($QUEST_AGAINST_DESTROYERS, 4000) Then
+		If $g_b_StoryPaused Then Return False
+		Story_LeaveEpilogue()
+		Return True
+	EndIf
+	If Map_GetMapID() <> $MAP_HEROES_END Then
+		; The Epilogue is only reached by finishing A Time for Heroes.
+		Out("[Quest] Droknar is only in the Epilogue. Running A Time for Heroes again to get there.")
+		Story_MissionReady("A Time for Heroes")
+		Story_EnsurePathfinder()
+		Story_PrepareParty("Mission: A Time for Heroes")
+		Msn_RunATimeForHeroes()
+		$g_s_MsnCarryOn = ""
+		$g_b_MsnJoinNearest = False
+		$g_b_Vanquisher_TransitOnly = False
+		If $g_b_StoryPaused Then Return False
+		If Story_IsWiped() Then Story_RecoverWipe()
+		If Map_GetMapID() <> $MAP_HEROES_END Then Return False
+	EndIf
+	If Not Story_DroknarReward() Then
+		If Not $g_b_StoryPaused Then $g_s_StoryBlocked = "The Epilogue was reached but Droknar did not take Against the Destroyers."
+		Return False
+	EndIf
+	Story_LeaveEpilogue()
+	Return True
 EndFunc
 
 ; First meeting with Renk, in Riven Earth. The quest stays in the log for the meeting in Alcazia Tangle.
@@ -908,6 +1214,39 @@ Func Story_StepLittleHelp()
 	Return Story_TakeNext($QUEST_GOLEM, "Mamp")
 EndFunc
 
+Func Story_StepVision()
+	If Story_QuestSettled($QUEST_VISION) Then Return True
+	If Not Story_EnsureUnlocked($MAP_OLAFSTEAD) Then Return False
+	; Already out in Varajar Fells with the quest and a party: carry on from here.
+	If Not (Map_GetMapID() = $MSN_GT_FELLS And Story_HasQuest($QUEST_VISION) And Story_PartySize() > 1) Then
+		If Not Story_EnsureOutpost($MAP_OLAFSTEAD) Then Return False
+		If Not Story_RunRecipe("vision_of_the_raven_spirit", 0, $QUEST_VISION) Then Return False
+		If Not Story_HasQuest($QUEST_VISION) Then
+			$g_s_StoryBlocked = "Vision of the Raven Spirit is not in the quest log."
+			Return False
+		EndIf
+	EndIf
+	If Map_GetMapID() <> $MSN_GT_FELLS Then Return False
+	Story_MissionReady("Vision of the Raven Spirit")
+	Sleep(1500)
+	Msn_MissionStart()
+	$g_b_MsnFormations = True
+	$g_h_MsnGtAsked = 0
+	Local $l_b_Done = False
+	If Msn_GtWalk($g_a_MsnGtToOlaf, "Varajar Fells, west to Olaf at Raven's Point") And Not Msn_ShouldStop() And Not Msn_MissionDown() Then
+		$l_b_Done = Msn_GtVision()
+	EndIf
+	$g_i_MsnLeashR = 0
+	Msn_FormHold(False)
+	$g_b_MsnFormations = False
+	$g_b_Vanquisher_TransitOnly = False
+	If $l_b_Done Or Story_HasQuest($QUEST_GATE) Then Return True
+	If $g_b_StoryPaused Then Return False
+	; The retry starts again from Olafstead.
+	If Map_GetInstanceInfo("IsExplorable") Then Story_Travel($MAP_OLAFSTEAD)
+	Return False
+EndFunc
+
 Func Story_ExecuteStep($a_i_Step)
 	$g_s_CurrentHeader = $g_as_StepNames[$a_i_Step]
 	Out("=== " & $g_as_StepChain[$a_i_Step] & ": " & $g_s_CurrentHeader & " ===")
@@ -928,6 +1267,8 @@ Func Story_ExecuteStep($a_i_Step)
 			If $l_b_Ok And Map_GetMapID() = $MAP_BOREAL Then $l_b_Ok = Story_EnterNorthFromBoreal()
 		Case $STORY_STEP_HUB
 			$l_b_Ok = Story_StepHub()
+		Case $STORY_STEP_GUNNAR To $STORY_STEP_TARNISHED, $STORY_STEP_DOOMLORE
+			$l_b_Ok = Story_StepUnlock($a_i_Step)
 		Case $STORY_STEP_FINDING_GADD
 			If Not Story_EnsureOutpost($MAP_VLOX) Then
 				$l_b_Ok = False
@@ -949,7 +1290,10 @@ Func Story_ExecuteStep($a_i_Step)
 				$l_b_Ok = Story_RunQuestRecipe("lab_space", $QUEST_LAB, "Blimm", $QUEST_GOLEMANCER)
 			EndIf
 		Case $STORY_STEP_GOLEMANCER
-			If Not Story_EnsureOutpost($MAP_RATA) Then
+			; Lab Space is handed in to Blimm in Magus Stones. The Elusive Golemancer carries on from him there.
+			If Map_GetMapID() = $MAP_MAGUS And Story_HasQuest($QUEST_GOLEMANCER) And Story_PartySize() > 1 Then
+				$l_b_Ok = Story_RunMission("the_elusive_golemancer", $QUEST_GOLEMANCER, $MAP_RATA)
+			ElseIf Not Story_EnsureOutpost($MAP_RATA) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("the_elusive_golemancer", $QUEST_GOLEMANCER, $MAP_RATA)
@@ -1019,19 +1363,11 @@ Func Story_ExecuteStep($a_i_Step)
 		Case $STORY_STEP_VANGUARD_REWARD
 			$l_b_Ok = Story_StepArcReward($QUEST_MISSING_VANGUARD)
 		Case $STORY_STEP_TRACKING
+			; Gunnar's Hold, then Sifhalla, before the Nornbear route.
 			If Story_QuestSettled($QUEST_TRACKING) Then
 				$l_b_Ok = True
 			Else
-				If Not Story_HasQuest($QUEST_TRACKING) Then
-					If Map_GetMapID() <> $MAP_ICE_CLIFF Then Story_Travel($MAP_EOTN)
-					If Story_IsEotn() Then Story_Exit(1522, 464, $MAP_ICE_CLIFF)
-					If Map_GetMapID() = $MAP_ICE_CLIFF Then
-						Story_MoveTo(2825, -481, True)
-						Story_DialogName("Jora", "0x832801")
-						If Not Story_WaitHasQuest($QUEST_TRACKING, 5000) Then $g_s_StoryBlocked = "Jora did not give Tracking the Nornbear."
-					EndIf
-				EndIf
-				If Not Story_HasQuest($QUEST_TRACKING) Then
+				If Not Story_TakeTracking() Then
 					$l_b_Ok = False
 				ElseIf Not Story_EnsureOutpost($MAP_GUNNAR) Then
 					$l_b_Ok = False
@@ -1054,19 +1390,24 @@ Func Story_ExecuteStep($a_i_Step)
 				$l_b_Ok = Story_RunQuestRecipe("flames_of_the_bear_spirit", $QUEST_FLAMES, "Egil Fireteller", $QUEST_BLOOD)
 			EndIf
 		Case $STORY_STEP_BLOOD
-			If Not Story_EnsureOutpost($MAP_SIFHALLA) Then
+			; Flames of the Bear Spirit ends at the Sacred Altar. Returning to Sifhalla leaves the Bear Spirit
+			; before she is spoken to. Stay in Jaga Moraine or the quest's Bjora Marches and continue there.
+			If Map_GetMapID() = $MAP_JAGA Or Map_GetMapID() = $MAP_BJORA Then
+				Out("[Step] Already in the Blood Washes Blood area. Speaking with the Bear Spirit.")
+				$l_b_Ok = Story_RunMission("blood_washes_blood", $QUEST_BLOOD, $MAP_SIFHALLA)
+			ElseIf Not Story_EnsureOutpost($MAP_SIFHALLA) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("blood_washes_blood", $QUEST_BLOOD, $MAP_SIFHALLA)
 			EndIf
 		Case $STORY_STEP_VISION
-			If Not Story_EnsureOutpost($MAP_OLAFSTEAD) Then
-				$l_b_Ok = False
-			Else
-				$l_b_Ok = Story_RunQuestRecipe("vision_of_the_raven_spirit", $QUEST_VISION, "Olaf Olafson", $QUEST_GATE)
-			EndIf
+			$l_b_Ok = Story_StepVision()
 		Case $STORY_STEP_GATE
-			If Not Story_EnsureOutpost($MAP_OLAFSTEAD) Then
+			; Vision of the Raven Spirit ends beside Olaf at Raven's Point. He takes the party in from there.
+			If Msn_GtAtRavensPoint() Then
+				Out("[Step] Already at Raven's Point with Olaf. Speaking with him to enter the Raven Shrine.")
+				$l_b_Ok = Story_RunMission("a_gate_too_far", $QUEST_GATE, $MAP_OLAFSTEAD)
+			ElseIf Not Story_EnsureOutpost($MAP_OLAFSTEAD) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("a_gate_too_far", $QUEST_GATE, $MAP_OLAFSTEAD)

@@ -10,6 +10,10 @@
 ; - Barricades: Ursan Aura, Ursan Force, walk straight through. Then Jora's homestead, five Charr groups; the reward
 ;   comes by itself, cinematic, and we're moved to Gunnar's Hold (644).
 ; - Fights may cast Ursan Aura: when the bar flips to/from the bear's, the fight breaks off and rereads it (Msn_BwBearTick).
+; - A wipe isn't the end: raised at the resurrection shrine, back along the recorded route and on in the same instance.
+;   A dead party NPC doesn't fail it. The go is over only when the game itself ends the quest as failed.
+; - The way up to the shrine fights at a shorter range and pulls packs back to the heroes; the shrine's Charr are
+;   pulled one group at a time to a hold that moves up the corridor as each group falls.
 ; Every step is checked by the quest's objectives, the skill bar, or the map loaded.
 
 Global Const $MSN_BW_QUEST = 907
@@ -24,7 +28,21 @@ Global Const $MSN_BW_EGIL = 6397, $MSN_BW_EGIL_X = 4546, $MSN_BW_EGIL_Y = 5923
 Global Const $MSN_BW_ALTAR_X = 9600, $MSN_BW_ALTAR_Y = -21100, $MSN_BW_ALTAR_RANGE = 1500, $MSN_BW_ALTAR_MS = 10 * 60000
 Global Const $MSN_BW_SPIRIT = 6461, $MSN_BW_SPIRIT_X = 9702, $MSN_BW_SPIRIT_Y = -21091
 Global Const $MSN_BW_SHRINE = 15, $MSN_BW_SHRINE_X = 942, $MSN_BW_SHRINE_Y = 14172
-Global Const $MSN_BW_SHRINE_HOLD_X = 1200, $MSN_BW_SHRINE_HOLD_Y = 13300, $MSN_BW_SHRINE_RANGE = 1800, $MSN_BW_SHRINE_MS = 5 * 60000
+Global Const $MSN_BW_SHRINE_HOLD_X = 1200, $MSN_BW_SHRINE_HOLD_Y = 13300, $MSN_BW_SHRINE_RANGE = 900, $MSN_BW_SHRINE_MS = 10 * 60000
+Global Const $MSN_BW_SHRINE_AREA = 3000 ; foes this near the shrine's hold are the shrine's Charr
+Global Const $MSN_BW_APPROACH_RANGE = 900 ; fight range on the way up to the shrine
+Global Const $MSN_BW_LEASH = 600 ; how far a careful fight may stray from where it's held
+Global Const $MSN_BW_LEASH_BREAKS = 4 ; a fight broken off by the leash this often is let go further
+Global Const $MSN_BW_PULL_SEEN = 2400 ; a group this near is pulled
+Global Const $MSN_BW_PULL_NEAR = 950 ; the pull walks no nearer than this
+Global Const $MSN_BW_PULL_CLOSER = 200 ; each pull that brought nothing walks this much nearer
+Global Const $MSN_BW_PULL_COMING = 300 ; a pulled foe this much nearer the hold: it's coming
+Global Const $MSN_BW_PULL_ARRIVE_MS = 15000
+Global Const $MSN_BW_PULL_TRIES = 2
+Global Const $MSN_BW_HOLD_GAP = 1400 ; the hold moves up only while every foe stays this far from the next spot
+Global Const $MSN_BW_LOOT = 900 ; loot taken after a careful fight
+Global $g_h_MsnBwNoPull = 0 ; when a pull on the way up last brought nothing
+Global $g_f_MsnBwFightX = 0, $g_f_MsnBwFightY = 0, $g_i_MsnBwBreaks = -1 ; the careful fight in progress; -1 none
 Global Const $MSN_BW_AURA = $GC_I_SKILL_ID_URSAN_AURA, $MSN_BW_AURA_SLOT = 4
 Global Const $MSN_BW_FORCE = $GC_I_SKILL_ID_URSAN_FORCE_BLOOD_WASHES_BLOOD, $MSN_BW_STRIKE = $GC_I_SKILL_ID_URSAN_STRIKE_BLOOD_WASHES_BLOOD
 ; The four Charr barricades on the route (recorded Ursan Force casts and the run-through 6 s after).
@@ -42,6 +60,13 @@ Global Const $MSN_BW_OBJ_BLESSING = "Receive the Ursan Blessing from the Shrine"
 Global Const $MSN_BW_OBJ_BARRICADES = "Ursan Force" ; the shrine's skill taken
 Global $g_h_MsnBwAsked = 0 ; when a quest was last made active (its objectives sent)
 Global $g_b_MsnBwBear = False ; the bar's the bear's, last looked
+Global $g_i_MsnBwMap = 0 ; the map this part of the go is on
+Global $g_b_MsnBwWiped = False ; a wipe seen; stays set till Msn_BwBackFromWipe has handled it
+Global $g_b_MsnBwFailed = False ; the game ended the quest as failed
+Global $g_i_MsnBwStep = 0 ; Bjora Marches step in progress (1-4, 5 the finish)
+Global $g_i_MsnBwRejoin = 0 ; the last stretch of the route to be walked through before carrying on after a wipe
+Global $g_b_MsnBwAltarTaken = False
+Global $g_b_MsnBwRaised = False ; raised after a wipe on this map
 
 ; Sifhalla, the spawn to the Jaga Moraine portal
 Global Const $g_a_MsnBwToJaga[3][2] = [[14800, 22958], [15811, 22952], [16643, 22917]]
@@ -70,14 +95,17 @@ Global Const $g_a_MsnBwToAltar[48][2] = [ _
 Global Const $g_a_MsnBwAltarIn[4][2] = [[10671, -19883], [10432, -20324], [10088, -20698], [9706, -21029]]
 ; The altar east into Bjora Marches; the last point is the portal itself (16242, -20629), past where the recording stopped
 Global Const $g_a_MsnBwToBjora[11][2] = [[10118, -20713], [10480, -20350], [10953, -20186], [11489, -20160], [11995, -20031], [12533, -20054], [13040, -20131], [13573, -20186], [13996, -20482], [14795, -20496], [16242, -20629]]
-; Bjora Marches, the arrival north to the Shrine of the Bear Spirit
-Global Const $g_a_MsnBwToShrine[45][2] = [ _
+; Bjora Marches, the arrival north to the corridor below the Shrine of the Bear Spirit
+Global Const $g_a_MsnBwToShrine[41][2] = [ _
         [-970, -6705], [-663, -6269], [-364, -5867], [-43, -5481], [279, -5093], [600, -4707], [855, -4271], [686, -3759], _
         [368, -3323], [19, -2962], [-367, -2639], [-291, -2139], [-531, -1700], [-674, -1218], [-933, -764], [-1212, -348], _
         [-1492, 72], [-1771, 489], [-2061, 906], [-2342, 1325], [-2151, 1798], [-2045, 2308], [-1651, 2621], [-1255, 2985], _
         [-943, 3380], [-609, 3795], [-283, 4175], [46, 4558], [372, 4938], [700, 5320], [1015, 5712], [1234, 6202], [1195, 6716], _
-        [1004, 7190], [817, 7655], [690, 8143], [688, 8644], [718, 9146], [748, 9649], [780, 10176], [810, 10676], [840, 11178], _
-        [1206, 11535], [1423, 11998], [1200, 13300]]
+        [1004, 7190], [817, 7655], [690, 8143], [688, 8644], [718, 9146], [748, 9649], [780, 10176], [810, 10676]]
+; Up the corridor to the shrine's hold, one stop at a time as the Charr ahead are pulled and killed
+Global Const $g_a_MsnBwShrineHolds[6][2] = [[810, 10676], [840, 11178], [1206, 11535], [1300, 12050], [1280, 12650], [1200, 13300]]
+; Round the shrine from its hold and back, for Charr that won't come to it
+Global Const $g_a_MsnBwShrineRound[8][2] = [[1200, 13300], [2000, 12800], [2300, 13700], [1600, 14450], [700, 15100], [350, 14300], [500, 13000], [1200, 13300]]
 ; The shrine east along the north to before the barricade
 Global Const $g_a_MsnBwToBarricade[20][2] = [ _
         [1717, 13535], [2213, 13425], [2725, 13317], [3257, 13205], [3787, 13094], [4278, 12972], [4763, 12849], [5284, 12736], _
@@ -104,27 +132,40 @@ Func Msn_RunBloodWashesBlood()
     EndIf
     ; Neither quest held: the Scrying Pool's Blood Washes Blood (skips Egil). Egil gives Flames only once.
     If Not Msn_BwPoolFirst() Then Return False
-    If Map_GetMapID() <> $MSN_BW_OUTPOST And Not Msn_TravelInto($MSN_BW_OUTPOST, "Sifhalla") Then Return False
-    If Not Msn_SetMissionMode() Then Return False
+    ; Already in Jaga, or in the quest instance: stay. A trip to Sifhalla leaves the Bear Spirit unspoken.
+    If Not Msn_BwStayInQuest() Then
+        If Map_GetMapID() <> $MSN_BW_OUTPOST And Not Msn_TravelInto($MSN_BW_OUTPOST, "Sifhalla") Then Return False
+        If Not Msn_SetMissionMode() Then Return False
+    EndIf
 
     For $l_i_Attempt = 1 To Msn_Attempts($MSN_BW_ATTEMPTS)
         Msn_NowAttempt($l_i_Attempt, Msn_Attempts($MSN_BW_ATTEMPTS))
         If Msn_ShouldStop() Then Return False
         If Not Msn_BwPoolFirst() Then Return False
-        If Map_GetMapID() <> $MSN_BW_OUTPOST And Not Msn_TravelInto($MSN_BW_OUTPOST, "Sifhalla") Then Return False
-        Msn_Log("Blood Washes Blood (go " & $l_i_Attempt & " of " & Msn_Attempts($MSN_BW_ATTEMPTS) & "): out to Jaga Moraine.")
-        Msn_Log("Waiting 3 s for the outpost to settle.")
-        Sleep(3000)
-        Local $l_i_Got = Msn_BwEnter()
-        If $l_i_Got = 1 Then
+        If Map_GetMapID() = $MSN_BW_BJORA Then
             If Msn_BwInside() Then Return True
-        ElseIf $l_i_Got = 2 Then
-            ; Egil wouldn't give Flames and the quest wasn't held: the Scrying Pool, then back
-            If Msn_ShouldStop() Then Return False
-            If Map_GetInstanceInfo("IsExplorable") Then Msn_LeaveMission($MSN_BW_OUTPOST)
-            If Not Msn_PoolQuest($MSN_BW_QUEST, $MSN_BW_POOL_QUEST, "Blood Washes Blood") Then Return False
         Else
-            Msn_Log("Didn't get into Bjora Marches with the Bear Spirit.")
+            If Not Msn_BwStayInQuest() Then
+                If Map_GetMapID() <> $MSN_BW_OUTPOST And Not Msn_TravelInto($MSN_BW_OUTPOST, "Sifhalla") Then Return False
+            EndIf
+            If Map_GetMapID() = $MSN_BW_JAGA Then
+                Msn_Log("Blood Washes Blood (go " & $l_i_Attempt & " of " & Msn_Attempts($MSN_BW_ATTEMPTS) & "): still in Jaga Moraine, speaking with the Bear Spirit.")
+            Else
+                Msn_Log("Blood Washes Blood (go " & $l_i_Attempt & " of " & Msn_Attempts($MSN_BW_ATTEMPTS) & "): out to Jaga Moraine.")
+                Msn_Log("Waiting 3 s for the outpost to settle.")
+                Sleep(3000)
+            EndIf
+            Local $l_i_Got = Msn_BwEnter()
+            If $l_i_Got = 1 Then
+                If Msn_BwInside() Then Return True
+            ElseIf $l_i_Got = 2 Then
+                ; Egil wouldn't give Flames and the quest wasn't held: the Scrying Pool, then back
+                If Msn_ShouldStop() Then Return False
+                If Map_GetInstanceInfo("IsExplorable") Then Msn_LeaveMission($MSN_BW_OUTPOST)
+                If Not Msn_PoolQuest($MSN_BW_QUEST, $MSN_BW_POOL_QUEST, "Blood Washes Blood") Then Return False
+            Else
+                Msn_Log("Didn't get into Bjora Marches with the Bear Spirit.")
+            EndIf
         EndIf
         If Msn_ShouldStop() Then Return False
         ; Failed: back to Sifhalla for another go
@@ -178,15 +219,48 @@ Func Msn_BwEnter()
     $g_b_MsnFormations = True
     $g_s_MsnFightTick = "Msn_BwBearTick"
     $g_b_MsnBwBear = Msn_BwIsBear()
-    Local $l_i_Got = Msn_BwJaga()
+    Msn_BwResetWipe()
+    $g_s_MsnDownHook = "Msn_BwDown"
+    Local $l_i_Got = 0
+    While 1
+        $l_i_Got = Msn_BwJaga()
+        If $l_i_Got = 1 Or Msn_ShouldStop() Then ExitLoop
+        If Not Msn_BwBackFromWipe($MSN_BW_JAGA) Then ExitLoop
+    WEnd
+    If $l_i_Got <> 1 And ($g_b_MsnBwFailed Or $g_b_MsnBwWiped) Then $l_i_Got = 0
+    $g_i_MsnLeashR = 0
+    $g_s_MsnFightHook = ""
+    $g_s_MsnFightTick = ""
+    $g_s_MsnDownHook = ""
     Msn_FormHold(False)
     $g_b_MsnFormations = False
     Return $l_i_Got
 EndFunc
 
+; True when the party is already in Jaga Moraine or the quest's Bjora Marches, so the run must not leave.
+Func Msn_BwStayInQuest()
+    Local $l_i_Map = Map_GetMapID()
+    Return ($l_i_Map = $MSN_BW_JAGA Or $l_i_Map = $MSN_BW_BJORA) And Map_GetInstanceInfo("IsExplorable") And Not Map_GetInstanceInfo("IsLoading")
+EndFunc
+
 Func Msn_BwJaga()
-    Msn_BwWalk($g_a_MsnBwToMiddle, "Jaga Moraine, north to the middle")
-    If Msn_ShouldStop() Or Msn_MissionDown() Then Return 0
+    ; Raised after the altar was taken: back to the Bear Spirit by the recorded route
+    If $g_b_MsnBwAltarTaken Then
+        If Msn_BwNearestStretch($MSN_BW_JAGA) = 4 Then Msn_BwWalkBack($g_a_MsnBwToBjora, "Back to the Bear Spirit")
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return 0
+        If Quest_GetQuestInfo($MSN_BW_PRE_QUEST, "HasQuest") And Not Msn_BwFlamesReward() Then Return 0
+        Return Msn_BwIntoBjora() ? 1 : 0
+    EndIf
+    ; Flames of the Bear Spirit hands in at the altar. The Bear Spirit is already there: speak to her now.
+    If Quest_GetQuestInfo($MSN_BW_QUEST, "HasQuest") And Msn_BwSpiritHere() Then
+        Msn_Log("The Bear Spirit is at the altar. Speaking with her.")
+        $g_b_MsnBwAltarTaken = True
+        $g_i_MsnBwRejoin = 3
+        Return Msn_BwIntoBjora() ? 1 : 0
+    EndIf
+    If $g_i_MsnBwRejoin < 1 Then Msn_BwWalk($g_a_MsnBwToMiddle, "Jaga Moraine, north to the middle")
+    If Msn_ShouldStop() Or Msn_BwDown() Then Return 0
+    If $g_i_MsnBwRejoin < 1 Then $g_i_MsnBwRejoin = 1
     Local $l_b_Flames = False
     If Not Quest_GetQuestInfo($MSN_BW_QUEST, "HasQuest") Then
         If Not Quest_GetQuestInfo($MSN_BW_PRE_QUEST, "HasQuest") Then
@@ -194,12 +268,17 @@ Func Msn_BwJaga()
             If Not Msn_BwTakeFlames() Then Return 2
         EndIf
         $l_b_Flames = True
-        Msn_BwWalkBack($g_a_MsnBwToEgil, "Back down from Egil's house")
+        If Not $g_b_MsnBwRaised Or Msn_BwStretchDist($g_a_MsnBwToEgil) < 1500 Then Msn_BwWalkBack($g_a_MsnBwToEgil, "Back down from Egil's house")
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return 0
     EndIf
-    Msn_BwWalk($g_a_MsnBwToAltar, "South-east to the Sacred Altar")
-    Msn_BwWalk($g_a_MsnBwAltarIn, "Up to the Sacred Altar")
-    If Msn_ShouldStop() Or Msn_MissionDown() Then Return 0
+    If $g_i_MsnBwRejoin < 2 Then Msn_BwWalk($g_a_MsnBwToAltar, "South-east to the Sacred Altar")
+    If Msn_ShouldStop() Or Msn_BwDown() Then Return 0
+    If $g_i_MsnBwRejoin < 2 Then $g_i_MsnBwRejoin = 2
+    If $g_i_MsnBwRejoin < 3 Then Msn_BwWalk($g_a_MsnBwAltarIn, "Up to the Sacred Altar")
+    If Msn_ShouldStop() Or Msn_BwDown() Then Return 0
+    $g_i_MsnBwRejoin = 3
     If Not Msn_BwAltar($l_b_Flames) Then Return 0
+    $g_b_MsnBwAltarTaken = True
     If $l_b_Flames And Not Msn_BwFlamesReward() Then Return 0
     Return Msn_BwIntoBjora() ? 1 : 0
 EndFunc
@@ -208,7 +287,7 @@ EndFunc
 Func Msn_BwTakeFlames()
     $g_s_MsnMAt = "Egil Fireteller"
     For $l_i_Try = 1 To 3
-        If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         If $l_i_Try > 1 Then
             Msn_Log("No Flames of the Bear Spirit yet — up to Egil again (try " & $l_i_Try & " of 3).")
             Msn_BwUpTo($MSN_BW_EGIL, $MSN_BW_EGIL_X, $MSN_BW_EGIL_Y, $l_i_Try)
@@ -241,7 +320,7 @@ Func Msn_BwAltar($a_b_Flames)
     $g_i_MsnLeashR = $MSN_BW_ALTAR_RANGE
     Local $l_h_Wait = TimerInit(), $l_h_Egil = TimerInit(), $l_b_Done = False
     While TimerDiff($l_h_Wait) < $MSN_BW_ALTAR_MS
-        If Msn_ShouldStop() Or Msn_MissionDown() Then ExitLoop
+        If Msn_ShouldStop() Or Msn_BwDown() Then ExitLoop
         If Game_GetGameInfo("IsCinematic") Then Cinematic_SkipCinematic()
         If $a_b_Flames And Msn_BwObjective($MSN_BW_PRE_QUEST, $MSN_BW_OBJ_FLAMES_DONE) Then
             $l_b_Done = True
@@ -278,7 +357,7 @@ Func Msn_BwAltar($a_b_Flames)
     WEnd
     $g_i_MsnLeashR = 0
     If Not $l_b_Done Then
-        If Not (Msn_ShouldStop() Or Msn_MissionDown()) Then Msn_Log("The Sacred Altar wasn't taken in " & Round($MSN_BW_ALTAR_MS / 60000) & " min.")
+        If Not (Msn_ShouldStop() Or Msn_BwDown()) Then Msn_Log("The Sacred Altar wasn't taken in " & Round($MSN_BW_ALTAR_MS / 60000) & " min.")
         Return False
     EndIf
     Msn_Log("The Sacred Altar is taken (" & Round(TimerDiff($l_h_Wait) / 1000) & " s).")
@@ -302,7 +381,7 @@ EndFunc
 Func Msn_BwFlamesReward()
     $g_s_MsnMAt = "Egil Fireteller"
     For $l_i_Try = 1 To $MSN_BW_TRIES
-        If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         If Quest_GetQuestInfo($MSN_BW_QUEST, "HasQuest") Then ExitLoop
         If $l_i_Try > 1 Then
             Msn_Log("No Blood Washes Blood yet — up to Egil for Flames' reward again (try " & $l_i_Try & " of " & $MSN_BW_TRIES & ").")
@@ -329,7 +408,7 @@ EndFunc
 ; coming; asked again otherwise. True once in it.
 Func Msn_BwIntoBjora()
     For $l_i_Try = 1 To $MSN_BW_TRIES
-        If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         If Map_GetMapID() <> $MSN_BW_JAGA Then
             ; Into the open Bjora Marches: she didn't come. Going back isn't scripted, so this go's over.
             Msn_Log("Into map " & Map_GetMapID() & " instead of the Bear Spirit's Bjora Marches.")
@@ -344,8 +423,10 @@ Func Msn_BwIntoBjora()
             Ui_Dialog(0x84) ; "The Charr are as good as dead."
             Sleep(1000)
         EndIf
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         Local $l_i_Last = UBound($g_a_MsnBwToBjora) - 1
-        Msn_MissionWalk($g_a_MsnBwToBjora, 0, $l_i_Last - 1, "East to Bjora Marches", $MSN_M_FIGHT_RANGE)
+        Msn_BwWalked(Msn_MissionWalk($g_a_MsnBwToBjora, 0, $l_i_Last - 1, "East to Bjora Marches", $MSN_M_FIGHT_RANGE))
+        If Map_GetMapID() = $MSN_BW_JAGA And (Msn_ShouldStop() Or Msn_BwDown()) Then Return False
         Local $l_a_In[2][2] = [[$g_a_MsnBwToBjora[$l_i_Last - 1][0], $g_a_MsnBwToBjora[$l_i_Last - 1][1]], [$g_a_MsnBwToBjora[$l_i_Last][0], $g_a_MsnBwToBjora[$l_i_Last][1]]]
         Msn_AtcWalkInto($l_a_In, $MSN_BW_BJORA)
         If Map_GetMapID() = $MSN_BW_BJORA And Msn_AtcAwaitMap($MSN_BW_BJORA, 15000) Then
@@ -369,73 +450,125 @@ Func Msn_BwInside()
         $g_ab_MsnBwBroken[$l_i_B] = False
     Next
     $g_h_MsnBwAsked = 0
-    Local $l_b_Done = Msn_BwSteps()
+    Msn_BwResetWipe()
+    $g_s_MsnDownHook = "Msn_BwDown"
+    Local $l_b_Done = False
+    While 1
+        $l_b_Done = Msn_BwSteps()
+        If $l_b_Done Or Msn_ShouldStop() Then ExitLoop
+        If Not Msn_BwBackFromWipe($MSN_BW_BJORA) Then ExitLoop
+    WEnd
     $g_i_MsnLeashR = 0
     $g_s_MsnFightTick = ""
+    $g_s_MsnDownHook = ""
     Msn_FormHold(False)
     $g_b_MsnFormations = False
     $g_b_Vanquisher_TransitOnly = False
     $g_b_Vanquisher_CombatAIReady = False ; bar reread next time
-    If Not $l_b_Done And Msn_PartyWiped() Then Msn_Log("The party died — the quest failed.")
     Return $l_b_Done
 EndFunc
 
-; The steps, numbered for carrying on after a reconnect (Msn_Step)
+; The steps, numbered for carrying on after a reconnect (Msn_Step). After a wipe, steps already done stay done.
 Func Msn_BwSteps()
-    If Msn_Step(1, "north to the Shrine of the Bear Spirit, its Charr killed") Then
+    If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+    If $g_i_MsnBwStep <= 1 And Msn_Step(1, "north to the Shrine of the Bear Spirit, its Charr killed") Then
+        $g_i_MsnBwStep = 1
         If Not Msn_BwObjective($MSN_BW_QUEST, $MSN_BW_OBJ_BLESSING) And Not Msn_BwObjective($MSN_BW_QUEST, $MSN_BW_OBJ_BARRICADES) Then
-            Msn_BwWalk($g_a_MsnBwToShrine, "Bjora Marches, north to the Shrine of the Bear Spirit")
+            If $g_i_MsnBwRejoin < 1 And Msn_BwStretchDist($g_a_MsnBwShrineHolds) >= Msn_BwStretchDist($g_a_MsnBwToShrine) Then _
+                    Msn_BwApproach("Bjora Marches, north to the Shrine of the Bear Spirit")
+            If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+            $g_i_MsnBwRejoin = 1
             If Not Msn_BwShrineFight() Then Return Msn_BwEnded()
+            Msn_BwUpToShrine()
+            If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         EndIf
     EndIf
-    If Msn_Step(2, "the shrine's Ursan Aura, into skill slot 4") Then
+    If $g_i_MsnBwStep <= 2 And Msn_Step(2, "the shrine's Ursan Aura, into skill slot 4") Then
+        $g_i_MsnBwStep = 2
+        $g_i_MsnBwRejoin = 1
         If Not Msn_BwTakeAura() Then Return Msn_BwEnded()
     EndIf
-    If Msn_Step(3, "the barricade, broken as the bear") Then
+    If $g_i_MsnBwStep <= 3 And Msn_Step(3, "the barricade, broken as the bear") Then
+        $g_i_MsnBwStep = 3
+        If $g_i_MsnBwRejoin < 1 Then $g_i_MsnBwRejoin = 1
         ; Still west of the barricade (carried on from beyond it, it's skipped)
-        If Agent_GetAgentInfo(-2, "X") < 11300 Then
-            If Not Msn_BwWalkBreaking($g_a_MsnBwToBarricade, "East over the barricade") Then Return Msn_BwEnded()
+        If Agent_GetAgentInfo(-2, "X") < 11300 Or $g_i_MsnBwRejoin = 2 Then
+            If $g_i_MsnBwRejoin < 2 And Not Msn_BwWalkBreaking($g_a_MsnBwToBarricade, "East over the barricade") Then Return Msn_BwEnded()
+            $g_i_MsnBwRejoin = 2
             If Not Msn_BwWalkBreaking($g_a_MsnBwThrough, "On to Jora's homestead") Then Return Msn_BwEnded()
         EndIf
     EndIf
-    If Msn_Step(4, "Jora's homestead, its five Charr groups") Then
+    If $g_i_MsnBwStep <= 4 And Msn_Step(4, "Jora's homestead, its five Charr groups") Then
+        $g_i_MsnBwStep = 4
+        $g_i_MsnBwRejoin = 3
         If Not Msn_BwWalkBreaking($g_a_MsnBwHomestead, "Through Jora's homestead") Then Return Msn_BwEnded()
     EndIf
+    $g_i_MsnBwStep = 5
+    $g_i_MsnBwRejoin = 4
     Return Msn_BwFinish()
 EndFunc
 
 ; A stretch of the recorded path, from the point nearest us
 Func Msn_BwWalk(Const ByRef $a_a_Path, $a_s_Name)
+    If Msn_BwDown() Then Return False
     Local $l_i_Last = UBound($a_a_Path) - 1
-    Return Msn_MissionWalk($a_a_Path, Msn_NearestPoint($a_a_Path, 0, $l_i_Last), $l_i_Last, $a_s_Name, $MSN_M_FIGHT_RANGE)
+    Return Msn_BwWalked(Msn_MissionWalk($a_a_Path, Msn_NearestPoint($a_a_Path, 0, $l_i_Last), $l_i_Last, $a_s_Name, $MSN_M_FIGHT_RANGE))
 EndFunc
 
 ; A stretch walked the other way, from the point nearest us back to its start
 Func Msn_BwWalkBack(Const ByRef $a_a_Path, $a_s_Name)
+    If Msn_BwDown() Then Return False
     Local $l_i_Last = UBound($a_a_Path) - 1
-    Return Msn_MissionWalk($a_a_Path, Msn_NearestPoint($a_a_Path, $l_i_Last, 0), 0, $a_s_Name, $MSN_M_FIGHT_RANGE)
+    Return Msn_BwWalked(Msn_MissionWalk($a_a_Path, Msn_NearestPoint($a_a_Path, $l_i_Last, 0), 0, $a_s_Name, $MSN_M_FIGHT_RANGE))
 EndFunc
 
 ; A walk to one spot, fighting on the way
 Func Msn_BwGoTo($a_f_X, $a_f_Y, $a_s_Name)
+    If Msn_BwDown() Then Return False
     Local $l_a_Spot[1][2] = [[$a_f_X, $a_f_Y]]
-    Return Msn_MissionWalk($l_a_Spot, 0, 0, $a_s_Name, $MSN_M_FIGHT_RANGE)
+    Return Msn_BwWalked(Msn_MissionWalk($l_a_Spot, 0, 0, $a_s_Name, $MSN_M_FIGHT_RANGE))
+EndFunc
+
+; A walk cut short by a wipe is remembered, even where the caller ignores the walk's result
+Func Msn_BwWalked($a_b_Walked)
+    If $a_b_Walked Then Return True
+    If Not Msn_ShouldStop() Then Msn_BwDown()
+    Return False
 EndFunc
 
 ; An NPC talked to wherever it's moved to near its spot
 Func Msn_BwTalk($a_i_Npc, $a_f_X, $a_f_Y, $a_s_Who)
+    If Msn_BwDown() Then Return False
     Local $l_i_Agent = Msn_FindNpc($a_i_Npc, $a_f_X, $a_f_Y)
-    If $l_i_Agent <> 0 Then Return Msn_TalkToNpc($a_i_Npc, Agent_GetAgentInfo($l_i_Agent, "X"), Agent_GetAgentInfo($l_i_Agent, "Y"), $a_s_Who)
-    Return Msn_TalkToNpc($a_i_Npc, $a_f_X, $a_f_Y, $a_s_Who)
+    If $l_i_Agent <> 0 Then
+        $a_f_X = Agent_GetAgentInfo($l_i_Agent, "X")
+        $a_f_Y = Agent_GetAgentInfo($l_i_Agent, "Y")
+    EndIf
+    Return Msn_BwTalkAt($a_i_Npc, $a_f_X, $a_f_Y, $a_s_Who)
+EndFunc
+
+Func Msn_BwTalkAt($a_i_Npc, $a_f_X, $a_f_Y, $a_s_Who)
+    If Msn_BwDown() Then Return False
+    Local $l_f_X = Agent_GetAgentInfo(-2, "X"), $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+    Local $l_b_Talked = Msn_TalkToNpc($a_i_Npc, $a_f_X, $a_f_Y, $a_s_Who)
+    If Msn_BwDown() Then Return False
+    ; Raised at a shrine while the talk waited: further from the NPC than we started
+    If Not $l_b_Talked And Agent_GetDistanceToXY($a_f_X, $a_f_Y) > ComputeDistance($l_f_X, $l_f_Y, $a_f_X, $a_f_Y) + 2000 Then
+        $g_b_MsnBwWiped = True
+        Return False
+    EndIf
+    Return $l_b_Talked
 EndFunc
 
 Func Msn_BwUpTo($a_i_Npc, $a_f_X, $a_f_Y, $a_i_Try)
+    If Msn_BwDown() Then Return
     Local $l_i_Agent = Msn_FindNpc($a_i_Npc, $a_f_X, $a_f_Y)
     If $l_i_Agent <> 0 Then
         Msn_WalkUpTo(Agent_GetAgentInfo($l_i_Agent, "X"), Agent_GetAgentInfo($l_i_Agent, "Y"), $a_i_Try)
     Else
         Msn_WalkUpTo($a_f_X, $a_f_Y, $a_i_Try)
     EndIf
+    Msn_BwDown()
 EndFunc
 
 ; The bar's the bear's (Ursan Aura on)
@@ -462,6 +595,7 @@ EndFunc
 
 ; Each fight turn: the bar flipped to/from the bear's: fight broken off, the next rereads the bar
 Func Msn_BwBearTick()
+    If Msn_BwDown() Then Return True
     Local $l_b_Bear = Msn_BwIsBear()
     If $l_b_Bear = $g_b_MsnBwBear Then Return False
     $g_b_MsnBwBear = $l_b_Bear
@@ -470,56 +604,338 @@ Func Msn_BwBearTick()
     Return True
 EndFunc
 
-; At the shrine, the Charr round it killed till the next objective shows
+; The way up to the shrine: a shorter fight range, each fight leashed where it starts, and packs ahead pulled back
+Func Msn_BwApproach($a_s_Name)
+    If Msn_BwDown() Then Return False
+    Local $l_i_Last = UBound($g_a_MsnBwToShrine) - 1
+    $g_h_MsnBwNoPull = 0
+    $g_i_MsnBwBreaks = -1
+    $g_s_MsnFightHook = "Msn_BwCarefulFight"
+    Local $l_b_Walked = Msn_BwWalked(Msn_MissionWalk($g_a_MsnBwToShrine, Msn_NearestPoint($g_a_MsnBwToShrine, 0, $l_i_Last), $l_i_Last, _
+            $a_s_Name, $MSN_BW_APPROACH_RANGE, "Msn_BwPullAhead"))
+    $g_s_MsnFightHook = ""
+    $g_i_MsnLeashR = 0
+    $g_i_MsnBwBreaks = -1
+    Msn_FormHold(False)
+    Return $l_b_Walked
+EndFunc
+
+; Fight hook on the way up: held near where the fight started, so the party doesn't chase into the next pack
+Func Msn_BwCarefulFight($a_f_X, $a_f_Y, $a_i_Range)
+    If $g_i_MsnBwBreaks < 0 Or Agent_GetDistanceToXY($g_f_MsnBwFightX, $g_f_MsnBwFightY) > $MSN_BW_LEASH + 600 Then
+        $g_f_MsnBwFightX = $a_f_X
+        $g_f_MsnBwFightY = $a_f_Y
+        $g_i_MsnBwBreaks = 0
+    EndIf
+    $g_s_MsnFightHook = ""
+    Msn_BwHeldFight($g_f_MsnBwFightX, $g_f_MsnBwFightY, $a_i_Range)
+    $g_s_MsnFightHook = "Msn_BwCarefulFight"
+    If Msn_ShouldStop() Or Msn_BwDown() Then Return
+    If Msn_FoesToFight($a_i_Range) = 0 Then
+        $g_i_MsnBwBreaks = -1
+        Msn_BwLoot($a_i_Range)
+    EndIf
+EndFunc
+
+; A fight leashed to (X, Y); broken off by the leash, back to that spot before fighting on
+Func Msn_BwHeldFight($a_f_X, $a_f_Y, $a_i_Range)
+    $g_f_MsnLeashX = $a_f_X
+    $g_f_MsnLeashY = $a_f_Y
+    $g_i_MsnLeashR = $g_i_MsnBwBreaks >= $MSN_BW_LEASH_BREAKS ? $MSN_BW_LEASH * 2 : $MSN_BW_LEASH
+    Msn_MissionFight($a_f_X, $a_f_Y, $a_i_Range)
+    Local $l_b_Broke = Agent_GetDistanceToXY($a_f_X, $a_f_Y) > $g_i_MsnLeashR
+    $g_i_MsnLeashR = 0
+    If Not $l_b_Broke Or Msn_ShouldStop() Or Msn_BwDown() Then Return
+    If $g_i_MsnBwBreaks >= 0 Then $g_i_MsnBwBreaks += 1
+    Msn_BwStepTo($a_f_X, $a_f_Y, 5000)
+EndFunc
+
+Func Msn_BwLoot($a_i_Range)
+    If Msn_ShouldStop() Or Msn_BwDown() Or Msn_FoesToFight($a_i_Range) > 0 Then Return
+    If Not $g_b_MsnNoLoot Then PickUpLootInRange($MSN_BW_LOOT)
+    Msn_PickGold()
+EndFunc
+
+; Straight to a spot near by, till there or $a_i_Ms
+Func Msn_BwStepTo($a_f_X, $a_f_Y, $a_i_Ms = 10000)
+    Local $l_h_Go = TimerInit()
+    While Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 150 And TimerDiff($l_h_Go) < $a_i_Ms
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+        Move($a_f_X, $a_f_Y, 0)
+        Sleep(250)
+    WEnd
+    Return True
+EndFunc
+
+; Each waypoint on the way up: a pack ahead is pulled back along the route to the heroes held here
+Func Msn_BwPullAhead()
+    If Msn_BwDown() Or Msn_BwOver() Then Return False
+    $g_i_MsnBwBreaks = -1
+    If Msn_FoesToFight($MSN_BW_APPROACH_RANGE) > 0 Then Return True
+    Msn_PickGold()
+    If $g_h_MsnBwNoPull <> 0 And TimerDiff($g_h_MsnBwNoPull) < 30000 Then Return True
+    Local $l_i_Last = UBound($g_a_MsnBwToShrine) - 1
+    Local $l_i_Here = Msn_NearestPoint($g_a_MsnBwToShrine, 0, $l_i_Last)
+    Local $l_i_Ahead = $l_i_Here + 3
+    If $l_i_Ahead > $l_i_Last Then $l_i_Ahead = $l_i_Last
+    If $l_i_Ahead = $l_i_Here Then Return True
+    Local $l_f_HX = Agent_GetAgentInfo(-2, "X"), $l_f_HY = Agent_GetAgentInfo(-2, "Y")
+    Local $l_i_Foe = Msn_BwFoeNear($g_a_MsnBwToShrine[$l_i_Ahead][0], $g_a_MsnBwToShrine[$l_i_Ahead][1], 1000, $l_f_HX, $l_f_HY, $MSN_BW_PULL_SEEN)
+    If $l_i_Foe = 0 Then Return True
+    Local $l_i_Pack = Msn_FoesNear(Agent_GetAgentInfo($l_i_Foe, "X"), Agent_GetAgentInfo($l_i_Foe, "Y"), 800)
+    If $l_i_Pack < 3 Then Return True
+    Local $l_s_At = $g_s_MsnMAt
+    Msn_Log("A pack of " & $l_i_Pack & " ahead of " & $l_s_At & " — heroes held here, pulling it back.")
+    Msn_FormHold(False)
+    Party_CommandAll($l_f_HX, $l_f_HY)
+    Local $l_b_Ok = Msn_BwPull($g_a_MsnBwToShrine, $l_i_Here, $l_i_Ahead, $l_i_Foe, $l_f_HX, $l_f_HY, 0, 0)
+    Local $l_b_Came = $l_b_Ok And Msn_BwArrive($l_f_HX, $l_f_HY, $MSN_BW_APPROACH_RANGE)
+    Party_CancelAll()
+    If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+    If $l_b_Came Then
+        $g_f_MsnBwFightX = $l_f_HX
+        $g_f_MsnBwFightY = $l_f_HY
+        $g_i_MsnBwBreaks = 0
+        While Msn_FoesToFight($MSN_BW_APPROACH_RANGE) > 0 And Not (Msn_ShouldStop() Or Msn_BwDown() Or Msn_BwOver())
+            Msn_MissionFight($l_f_HX, $l_f_HY, $MSN_BW_APPROACH_RANGE)
+        WEnd
+        $g_i_MsnBwBreaks = -1
+        Msn_FormHold(False)
+    Else
+        $g_h_MsnBwNoPull = TimerInit()
+        Msn_Log("The pack didn't follow — on.")
+    EndIf
+    $g_s_MsnMAt = $l_s_At
+    Return Not (Msn_ShouldStop() Or Msn_BwDown())
+EndFunc
+
+; The foe nearest (FromX, FromY) within $a_f_From of it that also stands within $a_f_Area of (X, Y); 0 if none
+Func Msn_BwFoeNear($a_f_X, $a_f_Y, $a_f_Area, $a_f_FromX, $a_f_FromY, $a_f_From)
+    Local $l_a_Agents = Agent_GetAgentArray($GC_I_AGENT_TYPE_LIVING)
+    If Not IsArray($l_a_Agents) Then Return 0
+    Local $l_i_Best = 0, $l_f_Best = $a_f_From
+    For $l_i_Idx = 1 To $l_a_Agents[0]
+        If Not EnemyFilter($l_a_Agents[$l_i_Idx]) Then ContinueLoop
+        Local $l_i_Id = Agent_GetAgentInfo($l_a_Agents[$l_i_Idx], "ID")
+        If StringInStr($g_s_MsnGaveUpFoes, "|" & $l_i_Id & "|") Then ContinueLoop
+        Local $l_f_FX = Agent_GetAgentInfo($l_i_Id, "X"), $l_f_FY = Agent_GetAgentInfo($l_i_Id, "Y")
+        If ComputeDistance($a_f_X, $a_f_Y, $l_f_FX, $l_f_FY) > $a_f_Area Then ContinueLoop
+        Local $l_f_D = ComputeDistance($a_f_FromX, $a_f_FromY, $l_f_FX, $l_f_FY)
+        If $l_f_D <= $l_f_Best Then
+            $l_f_Best = $l_f_D
+            $l_i_Best = $l_i_Id
+        EndIf
+    Next
+    Return $l_i_Best
+EndFunc
+
+; Alone up the path from $a_i_From towards $a_i_To, then at most $a_f_Off straight at the foe, till it comes or
+; we're near it; back the same way to the hold. False if down or stopped.
+Func Msn_BwPull(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_i_Foe, $a_f_HX, $a_f_HY, $a_i_Fails, $a_f_Off)
+    Local $l_f_Near = $MSN_BW_PULL_NEAR - $MSN_BW_PULL_CLOSER * $a_i_Fails
+    If $l_f_Near < 550 Then $l_f_Near = 550
+    Local $l_f_Start = ComputeDistance(Agent_GetAgentInfo($a_i_Foe, "X"), Agent_GetAgentInfo($a_i_Foe, "Y"), $a_f_HX, $a_f_HY)
+    Local $l_i_Step = $a_i_To >= $a_i_From ? 1 : -1
+    Local $l_i_Idx = $a_i_From, $l_f_OX = $a_f_HX, $l_f_OY = $a_f_HY, $l_b_Off = False
+    Local $l_h_Walk = TimerInit()
+    While TimerDiff($l_h_Walk) < 15000
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+        If Agent_GetAgentPtr($a_i_Foe) = 0 Or GetIsDead($a_i_Foe) Then ExitLoop
+        Local $l_f_FX = Agent_GetAgentInfo($a_i_Foe, "X"), $l_f_FY = Agent_GetAgentInfo($a_i_Foe, "Y")
+        If $l_f_Start - ComputeDistance($l_f_FX, $l_f_FY, $a_f_HX, $a_f_HY) >= $MSN_BW_PULL_COMING Then ExitLoop
+        If Msn_FoesToFight($l_f_Near) > 0 Then ExitLoop
+        If Not $l_b_Off And $l_i_Idx <> $a_i_To Then
+            Local $l_i_Next = $l_i_Idx + $l_i_Step
+            Move($a_a_Path[$l_i_Next][0], $a_a_Path[$l_i_Next][1], 0)
+            If Agent_GetDistanceToXY($a_a_Path[$l_i_Next][0], $a_a_Path[$l_i_Next][1]) <= 150 Then
+                $l_i_Idx = $l_i_Next
+                $l_f_OX = $a_a_Path[$l_i_Idx][0]
+                $l_f_OY = $a_a_Path[$l_i_Idx][1]
+            EndIf
+        Else
+            If $a_f_Off <= 0 Or Agent_GetDistanceToXY($l_f_OX, $l_f_OY) >= $a_f_Off - 100 Then ExitLoop
+            $l_b_Off = True
+            Local $l_f_D = ComputeDistance($l_f_OX, $l_f_OY, $l_f_FX, $l_f_FY)
+            If $l_f_D > $a_f_Off Then
+                Move($l_f_OX + ($l_f_FX - $l_f_OX) * $a_f_Off / $l_f_D, $l_f_OY + ($l_f_FY - $l_f_OY) * $a_f_Off / $l_f_D, 0)
+            Else
+                Move($l_f_FX, $l_f_FY, 0)
+            EndIf
+        EndIf
+        Sleep(200)
+    WEnd
+    If $l_b_Off And Not Msn_BwStepTo($l_f_OX, $l_f_OY) Then Return False
+    While $l_i_Idx <> $a_i_From
+        If Not Msn_BwStepTo($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1]) Then Return False
+        $l_i_Idx -= $l_i_Step
+    WEnd
+    Return Msn_BwStepTo($a_f_HX, $a_f_HY)
+EndFunc
+
+; At the hold after a pull: True once a foe is within range of it
+Func Msn_BwArrive($a_f_HX, $a_f_HY, $a_f_Range)
+    Local $l_h_Wait = TimerInit()
+    While TimerDiff($l_h_Wait) < $MSN_BW_PULL_ARRIVE_MS
+        If Msn_ShouldStop() Or Msn_BwDown() Or Msn_BwOver() Then Return False
+        If Msn_BwFoeNear($a_f_HX, $a_f_HY, $a_f_Range, $a_f_HX, $a_f_HY, $a_f_Range) <> 0 Then Return True
+        If Agent_GetDistanceToXY($a_f_HX, $a_f_HY) > 150 Then Move($a_f_HX, $a_f_HY, 0)
+        Sleep(250)
+    WEnd
+    Return False
+EndFunc
+
+; Below the shrine, its Charr pulled one group at a time to a hold that moves up the corridor as they fall,
+; till the next objective shows
 Func Msn_BwShrineFight()
+    If Agent_GetAgentInfo(-2, "Y") < $g_a_MsnBwShrineHolds[0][1] And Msn_BwStretchDist($g_a_MsnBwShrineHolds) > 1500 Then _
+            Msn_BwApproach("On to the Shrine of the Bear Spirit")
     $g_s_MsnMAt = "the Shrine of the Bear Spirit"
-    $g_f_MsnLeashX = $MSN_BW_SHRINE_HOLD_X
-    $g_f_MsnLeashY = $MSN_BW_SHRINE_HOLD_Y
-    $g_i_MsnLeashR = $MSN_BW_SHRINE_RANGE
-    Local $l_h_Wait = TimerInit(), $l_b_Done = False
+    Local $l_i_Last = UBound($g_a_MsnBwShrineHolds) - 1
+    Local $l_i_Hold = Msn_NearestPoint($g_a_MsnBwShrineHolds, 0, $l_i_Last)
+    Local $l_h_Wait = TimerInit(), $l_b_Done = False, $l_i_Fails = 0, $l_i_Target = 0, $l_i_Round = 0
+    $g_i_MsnBwBreaks = -1
+    Msn_Log("Holding at (" & $g_a_MsnBwShrineHolds[$l_i_Hold][0] & ", " & $g_a_MsnBwShrineHolds[$l_i_Hold][1] & ") to pull the shrine's Charr.")
     While TimerDiff($l_h_Wait) < $MSN_BW_SHRINE_MS
-        If Msn_ShouldStop() Or Msn_MissionDown() Or Msn_BwOver() Then ExitLoop
+        If Msn_ShouldStop() Or Msn_BwDown() Or Msn_BwOver() Then ExitLoop
         If Msn_BwObjective($MSN_BW_QUEST, $MSN_BW_OBJ_BLESSING) Or Msn_BwObjective($MSN_BW_QUEST, $MSN_BW_OBJ_BARRICADES) Then
             $l_b_Done = True
             ExitLoop
         EndIf
-        If Msn_FoesNear($MSN_BW_SHRINE_HOLD_X, $MSN_BW_SHRINE_HOLD_Y, $MSN_BW_SHRINE_RANGE) > 0 Or Msn_FoesToFight(600) > 0 Then
-            Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $MSN_BW_SHRINE_RANGE)
+        Local $l_f_HX = $g_a_MsnBwShrineHolds[$l_i_Hold][0], $l_f_HY = $g_a_MsnBwShrineHolds[$l_i_Hold][1]
+        If $l_i_Round > 0 Then
+            $l_f_HX = $g_a_MsnBwShrineRound[$l_i_Round][0]
+            $l_f_HY = $g_a_MsnBwShrineRound[$l_i_Round][1]
+        EndIf
+        If Msn_BwFoeNear($l_f_HX, $l_f_HY, $MSN_BW_SHRINE_RANGE, $l_f_HX, $l_f_HY, $MSN_BW_SHRINE_RANGE) <> 0 Or Msn_FoesToFight(600) > 0 Then
+            If $g_i_MsnBwBreaks < 0 Then $g_i_MsnBwBreaks = 0
+            ; Caught on the way to the hold: fought where we are
+            If Agent_GetDistanceToXY($l_f_HX, $l_f_HY) > $MSN_BW_LEASH + 300 Then
+                Msn_BwHeldFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $MSN_BW_SHRINE_RANGE)
+            Else
+                Msn_BwHeldFight($l_f_HX, $l_f_HY, $MSN_BW_SHRINE_RANGE)
+            EndIf
+            $l_i_Fails = 0
             ContinueLoop
         EndIf
-        ; Nothing near and not done: the next Charr hunted down
-        Local $l_i_Foe = Msn_BwNearestFoe(3000)
-        If $l_i_Foe <> 0 Then
-            Msn_BwGoTo(Agent_GetAgentInfo($l_i_Foe, "X"), Agent_GetAgentInfo($l_i_Foe, "Y"), "the Charr round the shrine")
+        If $g_i_MsnBwBreaks >= 0 Then
+            $g_i_MsnBwBreaks = -1
+            Msn_BwLoot($MSN_BW_SHRINE_RANGE)
+        EndIf
+        If Agent_GetDistanceToXY($l_f_HX, $l_f_HY) > 200 Then
+            Msn_BwStepTo($l_f_HX, $l_f_HY, 1500)
             ContinueLoop
         EndIf
-        If Agent_GetDistanceToXY($MSN_BW_SHRINE_HOLD_X, $MSN_BW_SHRINE_HOLD_Y) > 300 Then Move($MSN_BW_SHRINE_HOLD_X, $MSN_BW_SHRINE_HOLD_Y, 0)
-        Sleep(500)
+        Local $l_i_Foe = Msn_BwFoeNear($MSN_BW_SHRINE_HOLD_X, $MSN_BW_SHRINE_HOLD_Y, $MSN_BW_SHRINE_AREA, $l_f_HX, $l_f_HY, $MSN_BW_PULL_SEEN)
+        If $l_i_Round > 0 Then
+            ; Going round the shrine: on to the next spot once this one's clear or its group won't come
+            If $l_i_Foe = 0 Or $l_i_Fails >= $MSN_BW_PULL_TRIES Then
+                Msn_FormHold(False)
+                $l_i_Fails = 0
+                $l_i_Round += 1
+                If $l_i_Round >= UBound($g_a_MsnBwShrineRound) - 1 Then $l_i_Round = 0
+                ContinueLoop
+            EndIf
+        ElseIf $l_i_Hold < $l_i_Last Then
+            Local $l_b_Up = $l_i_Foe = 0 Or $l_i_Fails >= $MSN_BW_PULL_TRIES
+            ; Nothing near the next stop: take that ground first
+            If Not $l_b_Up And $l_i_Fails = 0 And _
+                    Msn_FoesNear($g_a_MsnBwShrineHolds[$l_i_Hold + 1][0], $g_a_MsnBwShrineHolds[$l_i_Hold + 1][1], $MSN_BW_HOLD_GAP) = 0 Then $l_b_Up = True
+            If $l_b_Up Then
+                Msn_FormHold(False)
+                $l_i_Hold += 1
+                $l_i_Fails = 0
+                Msn_Log("Moving the hold up to (" & $g_a_MsnBwShrineHolds[$l_i_Hold][0] & ", " & $g_a_MsnBwShrineHolds[$l_i_Hold][1] & ").")
+                ContinueLoop
+            EndIf
+        ElseIf $l_i_Foe = 0 Or $l_i_Fails >= $MSN_BW_PULL_TRIES Then
+            If Msn_BwFoeNear($MSN_BW_SHRINE_HOLD_X, $MSN_BW_SHRINE_HOLD_Y, $MSN_BW_SHRINE_AREA, $l_f_HX, $l_f_HY, $MSN_BW_SHRINE_AREA) = 0 Then
+                Sleep(500)
+                ContinueLoop
+            EndIf
+            Msn_FormHold(False)
+            $l_i_Fails = 0
+            $l_i_Round = 1
+            Msn_Log("Charr left round the shrine — going round it a stop at a time.")
+            ContinueLoop
+        EndIf
+        Local $l_f_FX = Agent_GetAgentInfo($l_i_Foe, "X"), $l_f_FY = Agent_GetAgentInfo($l_i_Foe, "Y")
+        If $l_i_Foe <> $l_i_Target Then
+            $l_i_Target = $l_i_Foe
+            Msn_Log("Pulling the Charr at (" & Round($l_f_FX) & ", " & Round($l_f_FY) & ") back to the hold.")
+        EndIf
+        If Party_GetMyPartyInfo("ArrayHeroPartyMemberSize") > 0 And Not ($g_b_MsnFormed And $g_b_MsnFormHeld) Then
+            Msn_FormClear()
+            ; 654 has no Pathfinder map file; these spots were checked against Bjora Marches' mesh
+            $g_b_MsnFormNoCheck = True
+            $g_s_MsnFormShape = "Narrow"
+            Msn_FormSet($l_f_FX, $l_f_FY, 0, $l_f_HX, $l_f_HY, False)
+            $g_b_MsnFormNoCheck = False
+            $g_s_MsnFormShape = ""
+            Msn_FormHold(True)
+            Sleep(1500) ; to their spots
+            ContinueLoop
+        EndIf
+        Local $l_b_Pulled
+        If $l_i_Round > 0 Then
+            $l_b_Pulled = Msn_BwPull($g_a_MsnBwShrineRound, $l_i_Round, $l_i_Round, $l_i_Foe, $l_f_HX, $l_f_HY, $l_i_Fails, 350)
+        Else
+            ; Up the corridor to the stop nearest the foe, then a little way off it
+            Local $l_i_To = $l_i_Hold
+            For $l_i_K = $l_i_Hold + 1 To $l_i_Last
+                If ComputeDistance($g_a_MsnBwShrineHolds[$l_i_K][0], $g_a_MsnBwShrineHolds[$l_i_K][1], $l_f_FX, $l_f_FY) >= _
+                        ComputeDistance($g_a_MsnBwShrineHolds[$l_i_To][0], $g_a_MsnBwShrineHolds[$l_i_To][1], $l_f_FX, $l_f_FY) Then ExitLoop
+                $l_i_To = $l_i_K
+            Next
+            $l_b_Pulled = Msn_BwPull($g_a_MsnBwShrineHolds, $l_i_Hold, $l_i_To, $l_i_Foe, $l_f_HX, $l_f_HY, $l_i_Fails, 450)
+        EndIf
+        If Not $l_b_Pulled Then ExitLoop
+        If Not Msn_BwArrive($l_f_HX, $l_f_HY, $MSN_BW_SHRINE_RANGE) Then
+            $l_i_Fails += 1
+            Msn_Log("Nothing followed (" & $l_i_Fails & " of " & $MSN_BW_PULL_TRIES & ").")
+        EndIf
     WEnd
     $g_i_MsnLeashR = 0
+    $g_i_MsnBwBreaks = -1
+    Msn_FormHold(False)
     If $l_b_Done Then
         Msn_Log("The Charr round the shrine are dead.")
-    ElseIf Not (Msn_ShouldStop() Or Msn_MissionDown()) Then
+        Msn_BwLoot($MSN_BW_SHRINE_RANGE)
+    ElseIf Not (Msn_ShouldStop() Or Msn_BwDown()) Then
         Msn_Log("The Charr round the shrine weren't beaten in " & Round($MSN_BW_SHRINE_MS / 60000) & " min.")
     EndIf
     Return $l_b_Done
 EndFunc
 
+; To the shrine's hold along the corridor's stops, or back round the shrine
+Func Msn_BwUpToShrine()
+    If Msn_ShouldStop() Or Msn_BwDown() Or Msn_BwOver() Then Return
+    Local $l_f_D = Agent_GetDistanceToXY($MSN_BW_SHRINE_HOLD_X, $MSN_BW_SHRINE_HOLD_Y)
+    If $l_f_D < 1000 Or $l_f_D > 4000 Then Return
+    Local $l_i_Last = UBound($g_a_MsnBwShrineHolds) - 1
+    Local $l_i_End = UBound($g_a_MsnBwShrineRound) - 1
+    If Msn_BwStretchDist($g_a_MsnBwShrineRound) < Msn_BwStretchDist($g_a_MsnBwShrineHolds) Then
+        Msn_BwWalked(Msn_MissionWalk($g_a_MsnBwShrineRound, Msn_NearestPoint($g_a_MsnBwShrineRound, 1, $l_i_End), $l_i_End, "Back to the Shrine of the Bear Spirit"))
+    ElseIf Agent_GetAgentInfo(-2, "Y") < $MSN_BW_SHRINE_HOLD_Y And Agent_GetAgentInfo(-2, "X") < 3000 Then
+        Msn_BwWalked(Msn_MissionWalk($g_a_MsnBwShrineHolds, Msn_NearestPoint($g_a_MsnBwShrineHolds, 0, $l_i_Last), $l_i_Last, "Up to the Shrine of the Bear Spirit"))
+    EndIf
+EndFunc
+
 ; The shrine's Ursan Aura into slot 4 (slot sent as Skill_SkillForQuest does); talked to again till the bar has it
 Func Msn_BwTakeAura()
+    Msn_BwUpToShrine()
     $g_s_MsnMAt = "the Shrine of the Bear Spirit"
     If Skill_GetSkillbarInfo($MSN_BW_AURA_SLOT, "SkillID") = $MSN_BW_AURA Or Msn_BwIsBear() Then
         Msn_Log("Ursan Aura's in slot " & $MSN_BW_AURA_SLOT & " already.")
         Return True
     EndIf
     For $l_i_Try = 1 To $MSN_BW_TRIES
-        If Msn_ShouldStop() Or Msn_MissionDown() Or Msn_BwOver() Then Return False
+        If Msn_ShouldStop() Or Msn_BwDown() Or Msn_BwOver() Then Return False
         If Msn_FoesToFight($MSN_M_FIGHT_RANGE) > 0 Then Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"))
         If $l_i_Try > 1 Then
             Msn_Log("No Ursan Aura in slot " & $MSN_BW_AURA_SLOT & " (it holds skill " & Skill_GetSkillbarInfo($MSN_BW_AURA_SLOT, "SkillID") & ") — the shrine again (try " & $l_i_Try & " of " & $MSN_BW_TRIES & ").")
             Msn_WalkUpTo($MSN_BW_SHRINE_X, $MSN_BW_SHRINE_Y, $l_i_Try)
         EndIf
-        If Msn_TalkToNpc($MSN_BW_SHRINE, $MSN_BW_SHRINE_X, $MSN_BW_SHRINE_Y, "the Shrine of the Bear Spirit") Then
+        If Msn_BwTalkAt($MSN_BW_SHRINE, $MSN_BW_SHRINE_X, $MSN_BW_SHRINE_Y, "the Shrine of the Bear Spirit") Then
             Sleep(1000)
             If $l_i_Try > 1 Then
                 Ui_Dialog(0x1) ; "Receive Skill", in case it asks
@@ -544,28 +960,28 @@ Func Msn_BwWalkBreaking(Const ByRef $a_a_Path, $a_s_Name)
     Local $l_i_Last = UBound($a_a_Path) - 1
     Local $l_i_Idx = Msn_NearestPoint($a_a_Path, 0, $l_i_Last)
     While $l_i_Idx <= $l_i_Last
-        If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         If Msn_BwOver() Then Return True
         ; At a recorded barricade: through it, then on from the nearest point
         Local $l_i_B = Msn_BwBarricadeHere()
         If $l_i_B >= 0 Then
             $g_ab_MsnBwBroken[$l_i_B] = Msn_BwCharge($g_a_MsnBwBarricades[$l_i_B][2], $g_a_MsnBwBarricades[$l_i_B][3], "barricade " & ($l_i_B + 1) & " of 4")
-            If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+            If Msn_ShouldStop() Or Msn_BwDown() Then Return False
             If $g_ab_MsnBwBroken[$l_i_B] Then
                 Local $l_i_On = Msn_NearestPoint($a_a_Path, $l_i_Idx, $l_i_Last)
                 If $l_i_On > $l_i_Idx Then $l_i_Idx = $l_i_On
             EndIf
         EndIf
         Local $l_f_X = $a_a_Path[$l_i_Idx][0], $l_f_Y = $a_a_Path[$l_i_Idx][1]
-        Msn_MissionWalk($a_a_Path, $l_i_Idx, $l_i_Idx, $a_s_Name, $MSN_M_FIGHT_RANGE)
-        If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+        Msn_BwWalked(Msn_MissionWalk($a_a_Path, $l_i_Idx, $l_i_Idx, $a_s_Name, $MSN_M_FIGHT_RANGE))
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         ; Blocked short of the point: a barricade (recorded and unbroken, or unknown)
         Local $l_i_Try = 0
         While Agent_GetDistanceToXY($l_f_X, $l_f_Y) > 300 And $l_i_Try < 3 And Not Msn_BwOver()
             $l_i_Try += 1
             Msn_Log("Blocked " & Round(Agent_GetDistanceToXY($l_f_X, $l_f_Y)) & " short of " & $a_s_Name & " waypoint " & ($l_i_Idx + 1) & " — Bear Form, Ursan Force, run through (try " & $l_i_Try & " of 3).")
             Msn_BwCharge($l_f_X, $l_f_Y, $a_s_Name & " waypoint " & ($l_i_Idx + 1))
-            If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+            If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         WEnd
         $l_i_Idx += 1
     WEnd
@@ -586,13 +1002,13 @@ EndFunc
 Func Msn_BwCharge($a_f_X, $a_f_Y, $a_s_What)
     $g_s_MsnMAt = "the barricade"
     While Msn_FoesToFight($MSN_M_FIGHT_RANGE) > 0
-        If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"))
     WEnd
     If Not Msn_BwIsBear() Then
         Local $l_h_Aura = TimerInit()
         While Not Msn_BwIsBear() And TimerDiff($l_h_Aura) < 45000
-            If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+            If Msn_ShouldStop() Or Msn_BwDown() Then Return False
             If Skill_GetSkillbarInfo($MSN_BW_AURA_SLOT, "SkillID") = $MSN_BW_AURA Then Skill_UseSkill($MSN_BW_AURA_SLOT)
             Sleep(1500)
         WEnd
@@ -605,7 +1021,7 @@ Func Msn_BwCharge($a_f_X, $a_f_Y, $a_s_What)
     $g_b_Vanquisher_CombatAIReady = False
     If $g_h_MsnBwForce <> 0 Then
         While TimerDiff($g_h_MsnBwForce) < 13000
-            If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+            If Msn_ShouldStop() Or Msn_BwDown() Then Return False
             Sleep(250)
         WEnd
     EndIf
@@ -620,7 +1036,7 @@ Func Msn_BwCharge($a_f_X, $a_f_Y, $a_s_What)
     Sleep(500)
     Local $l_h_Walk = TimerInit()
     While Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 150 And TimerDiff($l_h_Walk) < 10000
-        If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         If Not Agent_GetAgentInfo(-2, "IsMoving") Then Map_Move($a_f_X, $a_f_Y)
         Sleep(250)
     WEnd
@@ -652,9 +1068,10 @@ EndFunc
 ; True once the quest's done.
 Func Msn_BwFinish()
     $g_s_MsnMAt = "Jora's homestead"
+    If Msn_ShouldStop() Or Msn_BwDown() Then Return False
     Local $l_h_Wait = TimerInit()
     While TimerDiff($l_h_Wait) < $MSN_BW_FINISH_MS And Quest_GetQuestInfo($MSN_BW_QUEST, "HasQuest") And Map_GetMapID() = $MSN_BW_BJORA
-        If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         If Game_GetGameInfo("IsCinematic") Then ExitLoop
         If Msn_FoesToFight($MSN_M_FIGHT_RANGE) > 0 Then
             Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"))
@@ -667,14 +1084,27 @@ Func Msn_BwFinish()
         EndIf
         Sleep(500)
     WEnd
+    If $g_b_MsnBwWiped Or $g_b_MsnBwFailed Then Return False
     Local $l_h_End = TimerInit()
     While TimerDiff($l_h_End) < 15000 And Quest_GetQuestInfo($MSN_BW_QUEST, "HasQuest") And Map_GetMapID() = $MSN_BW_BJORA And Not Game_GetGameInfo("IsCinematic")
-        If Msn_ShouldStop() Then Return False
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         Sleep(500)
     WEnd
     If Quest_GetQuestInfo($MSN_BW_QUEST, "HasQuest") And Map_GetMapID() = $MSN_BW_BJORA And Not Game_GetGameInfo("IsCinematic") Then
         Msn_Log("Jora's homestead isn't clear, or the quest didn't end.")
         Return False
+    EndIf
+    ; Moved out of Bjora Marches with the quest still held: the game ended it as failed
+    If Map_GetMapID() <> $MSN_BW_BJORA Or Map_GetInstanceInfo("IsLoading") Then
+        $l_h_End = TimerInit()
+        While (Map_GetInstanceInfo("IsLoading") Or Agent_GetAgentPtr(-2) = 0) And TimerDiff($l_h_End) < 30000
+            Sleep(500)
+        WEnd
+        If Map_GetMapID() <> $MSN_BW_BJORA And Map_GetMapID() <> $MSN_BW_END And Quest_GetQuestInfo($MSN_BW_QUEST, "HasQuest") _
+                And Not Quest_GetQuestInfo($MSN_BW_QUEST, "IsCompleted") Then
+            Msn_BwFail("The game moved us out of Bjora Marches with Blood Washes Blood still in the log — the quest failed.")
+            Return False
+        EndIf
     EndIf
     Msn_Log("Blood Washes Blood is done.")
     ; The cinematic, then the game takes the party to Gunnar's Hold (recorded)
@@ -694,7 +1124,185 @@ EndFunc
 
 ; A step failed: True only if the quest got done anyway
 Func Msn_BwEnded()
-    If Msn_ShouldStop() Or Msn_PartyWiped() Then Return False
+    If Msn_ShouldStop() Or Msn_BwDown() Then Return False
     If Not Quest_GetQuestInfo($MSN_BW_QUEST, "HasQuest") Or Game_GetGameInfo("IsCinematic") Then Return Msn_BwFinish()
     Return False
+EndFunc
+
+; ---- Wipes and failure ----
+
+Func Msn_BwResetWipe()
+    $g_i_MsnBwMap = Map_GetMapID()
+    $g_b_MsnBwWiped = False
+    $g_b_MsnBwFailed = False
+    $g_b_MsnBwRaised = False
+    $g_b_MsnBwAltarTaken = False
+    $g_i_MsnBwStep = 0
+    $g_i_MsnBwRejoin = 0
+EndFunc
+
+; Msn_MissionDown for this quest: a wipe is remembered till Msn_BwBackFromWipe; True also once the quest has failed
+Func Msn_BwDown()
+    If $g_b_MsnBwFailed Or $g_b_MsnBwWiped Then Return True
+    If Map_GetInstanceInfo("IsLoading") Then Return False
+    If Msn_BwFailed() Then Return True
+    If Not GetIsDead(-2) And Not Msn_PartyWiped() Then Return False
+    Local $l_f_X = Agent_GetAgentInfo(-2, "X"), $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+    If Not Msn_PartyWiped() Then
+        Msn_Log("Dead — waiting for a hero to resurrect us.")
+        Local $l_h_Dead = TimerInit()
+        While GetIsDead(-2) And Not Msn_PartyWiped() And TimerDiff($l_h_Dead) < 120000
+            If Msn_ShouldStop() Then Return True
+            If Msn_BwFailed() Then Return True
+            Sleep(500)
+        WEnd
+        If Not GetIsDead(-2) And Not Msn_PartyWiped() And Agent_GetDistanceToXY($l_f_X, $l_f_Y) < 2000 Then
+            Msn_Log("Resurrected after " & Round(TimerDiff($l_h_Dead) / 1000) & " s — carrying on.")
+            Return False
+        EndIf
+    EndIf
+    $g_b_MsnBwWiped = True
+    Return True
+EndFunc
+
+Func Msn_BwFail($a_s_Why)
+    If Not $g_b_MsnBwFailed Then Msn_Log($a_s_Why)
+    $g_b_MsnBwFailed = True
+    Return True
+EndFunc
+
+; The game ended the quest: the party defeated for good, or moved out of Bjora Marches with the quest still held
+Func Msn_BwFailed()
+    If $g_b_MsnBwFailed Then Return True
+    If $g_i_MsnBwMap = 0 Or Map_GetInstanceInfo("IsLoading") Or Game_GetGameInfo("IsCinematic") Then Return False
+    If Map_GetMapID() <> $g_i_MsnBwMap Then
+        If $g_i_MsnBwMap = $MSN_BW_BJORA And Map_GetMapID() <> $MSN_BW_END And Quest_GetQuestInfo($MSN_BW_QUEST, "HasQuest") _
+                And Not Quest_GetQuestInfo($MSN_BW_QUEST, "IsCompleted") Then
+            Return Msn_BwFail("The game moved us out of Bjora Marches with Blood Washes Blood still in the log — the quest failed.")
+        EndIf
+        Return False
+    EndIf
+    If $g_i_MsnBwMap = $MSN_BW_BJORA And Not Quest_GetQuestInfo($MSN_BW_QUEST, "HasQuest") Then Return False
+    If GetPartyDefeated() Then Return Msn_BwFail("The party is defeated for good — the quest failed.")
+    Return False
+EndFunc
+
+; After a wipe: waits to be raised at the resurrection shrine, then walks the recorded route back to where we were.
+; False when there's no wipe to come back from, the quest has failed, or we were never raised.
+Func Msn_BwBackFromWipe($a_i_Map)
+    If Msn_ShouldStop() Or Msn_BwFailed() Then Return False
+    If Not $g_b_MsnBwWiped And Not (Msn_PartyWiped() Or GetIsDead(-2)) Then Return False
+    $g_b_MsnBwWiped = True
+    While 1
+        Local $l_h_Load = TimerInit()
+        While Map_GetInstanceInfo("IsLoading") And TimerDiff($l_h_Load) < 30000
+            Sleep(500)
+        WEnd
+        If Msn_BwFailed() Or Map_GetMapID() <> $a_i_Map Or Not Map_GetInstanceInfo("IsExplorable") Then Return False
+        Msn_Log("The party wiped — waiting to be raised at the resurrection shrine.")
+        $g_i_MsnLeashR = 0
+        Local $l_h_Wait = TimerInit()
+        While TimerDiff($l_h_Wait) < 180000
+            If Msn_ShouldStop() Then Return False
+            If Not Map_GetInstanceInfo("IsLoading") Then
+                If Msn_BwFailed() Then Return False
+                If Map_GetMapID() <> $a_i_Map Then Return False
+                If Agent_GetAgentPtr(-2) <> 0 And Not GetIsDead(-2) And Not Msn_PartyWiped() Then ExitLoop
+            EndIf
+            Sleep(500)
+        WEnd
+        If GetIsDead(-2) Or Msn_PartyWiped() Then
+            Msn_Log("Not raised after 3 min.")
+            Return False
+        EndIf
+        $g_b_MsnBwWiped = False
+        $g_b_MsnBwRaised = True
+        Msn_FormHold(False)
+        Party_CancelAll()
+        Sleep(3000) ; let the party gather
+        $g_b_Vanquisher_CombatAIReady = False ; recache the bar
+        $g_b_MsnBwBear = Msn_BwIsBear()
+        $g_s_MsnFightTick = "Msn_BwBearTick"
+        $g_h_MsnBwAsked = 0
+        Msn_Log("Raised at the shrine — back along the route from the nearest point.")
+        If Msn_BwRejoin($a_i_Map) Then Return True
+        If Msn_ShouldStop() Or Msn_BwFailed() Or Not $g_b_MsnBwWiped Then Return False
+    WEnd
+EndFunc
+
+; From the stretch nearest us, through each stretch up to $g_i_MsnBwRejoin, so the bot doesn't cut across the map
+Func Msn_BwRejoin($a_i_Map)
+    If Msn_BwDown() Then Return False
+    Local $l_i_From = Msn_BwNearestStretch($a_i_Map)
+    If $a_i_Map = $MSN_BW_JAGA Then
+        ; Up by Egil's house: down that spur first, unless Egil's still to be seen
+        Local $l_a_Near = Msn_BwStretch($a_i_Map, $l_i_From)
+        If Msn_BwStretchDist($g_a_MsnBwToEgil) < Msn_BwStretchDist($l_a_Near) Then
+            If $g_i_MsnBwRejoin = 1 And Not Quest_GetQuestInfo($MSN_BW_QUEST, "HasQuest") And Not Quest_GetQuestInfo($MSN_BW_PRE_QUEST, "HasQuest") Then Return True
+            Msn_BwWalkBack($g_a_MsnBwToEgil, "Back down from Egil's house")
+            $l_i_From = 2
+        EndIf
+    EndIf
+    For $l_i_S = $l_i_From To $g_i_MsnBwRejoin
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+        If $a_i_Map = $MSN_BW_BJORA And Msn_BwOver() Then Return True
+        Local $l_a_Path = Msn_BwStretch($a_i_Map, $l_i_S)
+        If $a_i_Map = $MSN_BW_BJORA And $l_i_S > 1 Then
+            Msn_BwWalkBreaking($l_a_Path, "Back along the route")
+        ElseIf $a_i_Map = $MSN_BW_BJORA Then
+            If Msn_BwStretchDist($g_a_MsnBwShrineHolds) >= Msn_BwStretchDist($g_a_MsnBwToShrine) Then Msn_BwApproach("Back along the route")
+            If $g_i_MsnBwStep > 1 Then Msn_BwUpToShrine()
+        Else
+            Msn_BwWalk($l_a_Path, "Back along the route")
+        EndIf
+    Next
+    Return Not (Msn_ShouldStop() Or Msn_BwDown())
+EndFunc
+
+; The route's stretches in order on each map
+Func Msn_BwStretch($a_i_Map, $a_i_S)
+    If $a_i_Map = $MSN_BW_JAGA Then
+        Switch $a_i_S
+            Case 1
+                Return $g_a_MsnBwToMiddle
+            Case 2
+                Return $g_a_MsnBwToAltar
+            Case 3
+                Return $g_a_MsnBwAltarIn
+            Case Else
+                Return $g_a_MsnBwToBjora
+        EndSwitch
+    EndIf
+    Switch $a_i_S
+        Case 1
+            Return $g_a_MsnBwToShrine
+        Case 2
+            Return $g_a_MsnBwToBarricade
+        Case 3
+            Return $g_a_MsnBwThrough
+        Case Else
+            Return $g_a_MsnBwHomestead
+    EndSwitch
+EndFunc
+
+Func Msn_BwStretchDist(Const ByRef $a_a_Path)
+    Local $l_i_Idx = Msn_NearestPoint($a_a_Path, 0, UBound($a_a_Path) - 1)
+    Return Agent_GetDistanceToXY($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1])
+EndFunc
+
+; The stretch nearest us, of those reached so far and the one in progress
+Func Msn_BwNearestStretch($a_i_Map)
+    Local $l_i_Upto = $g_i_MsnBwRejoin + 1
+    If $l_i_Upto > 4 Then $l_i_Upto = 4
+    Local $l_i_Best = 1, $l_f_Best = -1
+    For $l_i_S = 1 To $l_i_Upto
+        Local $l_a_Path = Msn_BwStretch($a_i_Map, $l_i_S)
+        Local $l_f_D = Msn_BwStretchDist($l_a_Path)
+        If $a_i_Map = $MSN_BW_BJORA And $l_i_S = 1 And Msn_BwStretchDist($g_a_MsnBwShrineHolds) < $l_f_D Then $l_f_D = Msn_BwStretchDist($g_a_MsnBwShrineHolds)
+        If $l_f_Best < 0 Or $l_f_D < $l_f_Best Then
+            $l_f_Best = $l_f_D
+            $l_i_Best = $l_i_S
+        EndIf
+    Next
+    Return $l_i_Best
 EndFunc

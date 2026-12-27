@@ -7,6 +7,7 @@
 ;   Level 2: beacon, keg on the wall, Skelk, portal. Level 3: beacon, kegs on two walls, Cyndr the Mountain Heart.
 ; - Cyndr's carapace: kegs from Budger dropped next to him till his health starts falling (it sat at 100% through the
 ;   first three, then fell to 0 in ~9 s); more kegs once it stops falling (the shell grows back).
+;   He burrows and comes up again elsewhere with his shell back: kegs again. Only the hammer coming off proves he's dead.
 ; - The hammer off the Stone Pedestal (quest done: LogState 0x41 -> 0x43), the Mountain Heart Chest opened and looted,
 ;   then the 3 min countdown takes us back to Jalis in Battledepths: hand-in (0x833107) adds Destruction's Depths.
 ; A kegged wall isn't an agent: it counts as gone once we can walk through where it stood.
@@ -27,11 +28,14 @@ Global Const $MSN_HS_KEG_NEAR = 120 ; a keg dropped this near Cyndr
 Global Const $MSN_HS_KEG_FUSE_MS = 8000 ; dropped keg to blast, stood back
 Global Const $MSN_HS_SHELL_MS = 6000 ; Cyndr's health not falling this long: his shell's up
 Global Const $MSN_HS_KEGS_MAX = 6 ; kegs in a row with no damage before fighting a while and trying again
-Global Const $MSN_HS_CYNDR_MS = 12 * 60000
+Global Const $MSN_HS_CYNDR_MS = 20 * 60000
+Global Const $MSN_HS_SHOW_MS = 30000 ; Cyndr not shown yet this long: the pedestal's tried
+Global Const $MSN_HS_BURROW_MS = 20000 ; Cyndr under this long: the pedestal's tried
+Global Const $MSN_HS_JUMP = 600 ; Cyndr this far from where he stood: he's come up somewhere new
 Global Const $MSN_HS_TELEPORT_MS = 5 * 60000 ; the chest's 3 min countdown back to Jalis
 
-; Eye of the North out into Ice Cliff Chasms
-Global Const $g_a_MsnHsToIcc[2][2] = [[-1247, 3358], [-1008, 2796]]
+; Eye of the North out into Ice Cliff Chasms, ending at its portal (787, 1053)
+Global Const $g_a_MsnHsToIcc[4][2] = [[-1247, 3358], [-1008, 2796], [-115, 1677], [718, 1060]]
 ; Ice Cliff Chasms to the Battledepths portal
 Global Const $g_a_MsnHsIcc[29][2] = [[2301, -482], [1925, -757], [1553, -1029], [1180, -1302], [806, -1576], [437, -1846], _
         [65, -2118], [-308, -2391], [-688, -2669], [-1068, -2947], [-1541, -2971], [-1996, -2951], [-2452, -3008], [-2909, -3064], _
@@ -45,19 +49,20 @@ Global Const $g_a_MsnHsToJalis[61][2] = [[20356, 15399], [20306, 15851], [19985,
         [9059, 19693], [8567, 19722], [8106, 19740], [7646, 19757], [7187, 19760], [6726, 19760], [6235, 19776], [5774, 19781], _
         [5316, 19687], [4866, 19576], [4413, 19557], [3936, 19581], [3481, 19586], [3025, 19509], [2572, 19433], [2115, 19357], _
         [1663, 19282], [1210, 19187], [779, 19054], [470, 18685], [169, 18336], [-142, 17990], [-470, 17665], [-918, 17571], _
-        [-1380, 17592], [-1842, 17623], [-2300, 17571], [-2725, 17391], [-3147, 17211], [-3570, 17031], [-3986, 17270], [-4385, 17525]]
+        [-1380, 17592], [-1842, 17623], [-2300, 17571], [-2725, 17391], [-3147, 17211], [-3600, 16900], [-3986, 17270], [-4500, 17750]]
 ; Battledepths: Jalis to the dungeon's way in
-Global Const $g_a_MsnHsToDungeon[36][2] = [[-3986, 17270], [-3570, 17031], [-3073, 16664], [-2770, 16300], [-2509, 15882], _
+Global Const $g_a_MsnHsToDungeon[42][2] = [[-3986, 17270], [-3600, 16900], [-3073, 16664], [-2770, 16300], [-2509, 15882], _
         [-2287, 15479], [-1965, 15122], [-1658, 14774], [-1363, 14423], [-1060, 14062], [-764, 13710], [-460, 13348], [-155, 12972], _
         [54, 12557], [405, 12271], [810, 12004], [1255, 11847], [1713, 11880], [2174, 11920], [2635, 11936], [3198, 11982], _
         [3654, 11944], [4129, 11996], [4585, 12064], [5045, 12078], [5516, 12090], [5968, 12092], [6456, 12098], [6904, 12006], _
-        [7262, 11675], [7434, 11248], [7616, 10824], [7763, 10386], [7785, 9932], [7654, 9464], [7559, 9279]]
+        [7262, 11675], [7434, 11248], [7616, 10824], [7763, 10386], [7785, 9932], [7654, 9464], [7559, 9279], _
+        [7100, 8650], [6850, 7950], [6300, 7400], [6086, 7057], [6025, 7355], [6000, 7850]]
 ; Level 1: in to Budger (beacon by (11681, 5374))
-Global Const $g_a_MsnHsL1ToBudger[56][2] = [[17786, 15380], [17653, 14917], [17512, 14471], [17480, 13989], [17314, 13565], _
-        [17217, 13086], [17222, 12631], [17248, 12138], [17211, 11666], [16885, 11337], [16521, 11056], [16323, 10637], [15998, 10306], _
+Global Const $g_a_MsnHsL1ToBudger[56][2] = [[17786, 15380], [17628, 14917], [17512, 14471], [17480, 13989], [17314, 13565], _
+        [17217, 13086], [17222, 12631], [17248, 12138], [17211, 11666], [16885, 11337], [16521, 11056], [16323, 10637], [16023, 10281], _
         [15902, 9843], [15679, 9418], [15497, 8995], [15499, 8533], [15515, 8074], [15646, 7602], [15613, 7153], [15523, 6707], _
         [15190, 6375], [14867, 6053], [14412, 6005], [14045, 6305], [13686, 6611], [13335, 6909], [12989, 7211], [12613, 7502], _
-        [12218, 7761], [11794, 7997], [11333, 7833], [10990, 7534], [10635, 7202], [10803, 6779], [11066, 6402], [11326, 6009], _
+        [12218, 7761], [11844, 8072], [11333, 7833], [10990, 7534], [10635, 7202], [10803, 6779], [11066, 6402], [11326, 6009], _
         [11557, 5597], [11789, 5205], [12001, 4769], [12205, 4349], [12201, 3869], [12078, 3432], [11953, 2986], [11529, 2764], _
         [11063, 2807], [10573, 2808], [10084, 2810], [9629, 2774], [9224, 2506], [8905, 2171], [8584, 1841], [8250, 1500], _
         [7887, 1187], [7580, 813], [7695, 727]]
@@ -94,6 +99,8 @@ Global Const $g_a_MsnHsWalls[4][6] = [[12264, -3016, 11697, -2766, 12775, -3627]
 
 Global $g_a_MsnHsWallDone[4] = [False, False, False, False]
 Global $g_b_MsnHsBeacon = False ; this map's beacon asked
+Global $g_i_MsnHsCyndrId = 0, $g_f_MsnHsCyndrX = 0, $g_f_MsnHsCyndrY = 0, $g_f_MsnHsCyndrHP = 1
+Global $g_h_MsnHsFalling = 0, $g_h_MsnHsRest = 0, $g_h_MsnHsTick = 0, $g_s_MsnHsObjectives = "", $g_i_MsnHsRestMs = 20000
 
 ; ---- Quest state ----
 
@@ -115,7 +122,7 @@ EndFunc
 Func Msn_HsHeart()
     If Msn_HsHandedIn() Then Return True
     If Not Msn_HsHave() Then
-        If Not Quest_GetQuestInfo($MSN_HS_DESTROYERS, "HasQuest") Or Quest_GetQuestInfo($MSN_HS_DESTROYERS, "MapTo") <> $MSN_HS_BATTLEDEPTHS Then
+        If Story_DestroyersAt() <> 1 Then
             Msn_Log("Destruction's Depths needs Heart of the Shiverpeaks from King Jalis first, and Against the Destroyers isn't at him yet.")
             Return False
         EndIf
@@ -146,6 +153,7 @@ Func Msn_HsHeart()
         $g_b_Vanquisher_TransitOnly = False
         If $l_b_Done Then Return True
         If Msn_ShouldStop() Then Return False
+        If Msn_HsHandedIn() Then Return True
         If Map_GetInstanceInfo("IsExplorable") Then Msn_LeaveMission($MSN_HS_EOTN)
     Next
     Msn_Log("Heart of the Shiverpeaks not done after " & $MSN_HS_GOES & " goes.")
@@ -153,19 +161,24 @@ Func Msn_HsHeart()
 EndFunc
 
 ; Eye of the North, then out through Ice Cliff Chasms into Battledepths
-Func Msn_HsToBattledepths($a_i_Go)
-    If Not Msn_TravelInto($MSN_HS_EOTN, "Eye of the North") Then Return False
-    If Not Msn_SetMissionMode() Then Return False
-    Msn_Log("Heart of the Shiverpeaks (go " & $a_i_Go & " of " & $MSN_HS_GOES & "): out to Ice Cliff Chasms.")
-    Sleep(3000)
-    If Not Msn_AtcWalkInto($g_a_MsnHsToIcc, $MSN_HS_ICC) Then
-        Msn_Log("Didn't get out into Ice Cliff Chasms.")
-        Return False
+Func Msn_HsToBattledepths($a_i_Go, $a_s_For = "")
+    Local $l_i_Last = UBound($g_a_MsnHsIcc) - 1, $l_i_From = 0
+    If Map_GetMapID() = $MSN_HS_ICC And Map_GetInstanceInfo("IsExplorable") Then
+        $l_i_From = Msn_NearestPoint($g_a_MsnHsIcc, 0, $l_i_Last - 2)
+        Msn_Log("Already in Ice Cliff Chasms — on to Battledepths.")
+    Else
+        If Not Msn_TravelInto($MSN_HS_EOTN, "Eye of the North") Then Return False
+        If Not Msn_SetMissionMode() Then Return False
+        Msn_Log(($a_s_For <> "" ? $a_s_For : "Heart of the Shiverpeaks (go " & $a_i_Go & " of " & $MSN_HS_GOES & ")") & ": out to Ice Cliff Chasms.")
+        Sleep(3000)
+        If Not Msn_AtcWalkInto($g_a_MsnHsToIcc, $MSN_HS_ICC) Then
+            Msn_Log("Didn't get out into Ice Cliff Chasms.")
+            Return False
+        EndIf
+        Sleep(2000)
     EndIf
-    Sleep(2000)
     Msn_MissionStart()
-    Local $l_i_Last = UBound($g_a_MsnHsIcc) - 1
-    If Not Msn_MissionWalk($g_a_MsnHsIcc, 0, $l_i_Last - 2, "Ice Cliff Chasms") Then Return False
+    If Not Msn_MissionWalk($g_a_MsnHsIcc, $l_i_From, $l_i_Last - 2, "Ice Cliff Chasms") Then Return False
     Local $l_a_Exit[2][2] = [[$g_a_MsnHsIcc[$l_i_Last - 1][0], $g_a_MsnHsIcc[$l_i_Last - 1][1]], [$g_a_MsnHsIcc[$l_i_Last][0], $g_a_MsnHsIcc[$l_i_Last][1]]]
     Msn_Log("Into Battledepths.")
     If Not Msn_AtcWalkInto($l_a_Exit, $MSN_HS_BATTLEDEPTHS) Then
@@ -206,9 +219,9 @@ Func Msn_HsBattledepths()
     If Not Msn_HsHave() Or Msn_HsDone() Then
         $g_s_MsnMAt = "King Jalis"
         If Agent_GetDistanceToXY($MSN_HS_JALIS_X, $MSN_HS_JALIS_Y) > 1500 Then
-            If Not Msn_MissionWalk($g_a_MsnHsToJalis, Msn_NearestPoint($g_a_MsnHsToJalis, 0, UBound($g_a_MsnHsToJalis) - 1), _
-                    UBound($g_a_MsnHsToJalis) - 1, "To King Jalis") Then Return False
+            If Not Msn_DdpWalkToJalis() Then Return False
         EndIf
+        Story_SettleCinematics(2000, 120000)
         If Msn_HsDone() Then Return Msn_HsHandIn()
         If Not Msn_HsAccept() Then Return False
     EndIf
@@ -217,7 +230,11 @@ Func Msn_HsBattledepths()
     ; Far off the way to the dungeon (in from Ice Cliff Chasms with the quest already held): by Jalis's camp first, as recorded
     Local $l_i_Near = Msn_NearestPoint($g_a_MsnHsToDungeon, 0, $l_i_Last - 2)
     If Agent_GetDistanceToXY($g_a_MsnHsToDungeon[$l_i_Near][0], $g_a_MsnHsToDungeon[$l_i_Near][1]) > 1500 Then
-        If Not Msn_MissionWalk($g_a_MsnHsToJalis, Msn_NearestPoint($g_a_MsnHsToJalis, 0, 58), 58, "To Jalis's camp") Then Return False
+        If Msn_DdpByCtcWay() Then
+            If Not Msn_DdpWalkToJalis() Then Return False
+        ElseIf Not Msn_MissionWalk($g_a_MsnHsToJalis, Msn_NearestPoint($g_a_MsnHsToJalis, 0, 58), 58, "To Jalis's camp") Then
+            Return False
+        EndIf
     EndIf
     If Not Msn_MissionWalk($g_a_MsnHsToDungeon, Msn_NearestPoint($g_a_MsnHsToDungeon, 0, $l_i_Last - 2), $l_i_Last - 2, "To the Heart of the Shiverpeaks") Then Return False
     Local $l_a_In[2][2] = [[$g_a_MsnHsToDungeon[$l_i_Last - 1][0], $g_a_MsnHsToDungeon[$l_i_Last - 1][1]], [$g_a_MsnHsToDungeon[$l_i_Last][0], $g_a_MsnHsToDungeon[$l_i_Last][1]]]
@@ -233,7 +250,7 @@ Func Msn_HsAccept()
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
         If Game_GetGameInfo("IsCinematic") Then Msn_MissionSkipCinematic()
         Msn_Log("King Jalis: taking Heart of the Shiverpeaks (try " & $l_i_Try & " of " & $MSN_HS_TRIES & ").")
-        If Msn_TalkToNpc($MSN_HS_JALIS, $MSN_HS_JALIS_X, $MSN_HS_JALIS_Y, "King Jalis") Then
+        If Msn_TalkToNpc(Msn_DdpJalisNpc(), $MSN_HS_JALIS_X, $MSN_HS_JALIS_Y, "King Jalis") Then
             Sleep(1000)
             If Game_GetGameInfo("IsCinematic") Then ContinueLoop
             Ui_Dialog($MSN_HS_JALIS_ACCEPT)
@@ -256,16 +273,21 @@ Func Msn_HsHandIn()
     For $l_i_Try = 1 To $MSN_HS_TRIES
         If Msn_HsHandedIn() Then ExitLoop
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
-        If Game_GetGameInfo("IsCinematic") Then Msn_MissionSkipCinematic()
+        If Game_GetGameInfo("IsCinematic") Or Story_OnCinematicMap() Then Story_SettleCinematics(2000, 120000)
         Msn_Log("King Jalis: handing in Heart of the Shiverpeaks (try " & $l_i_Try & " of " & $MSN_HS_TRIES & ").")
-        If Msn_TalkToNpc($MSN_HS_JALIS, $MSN_HS_JALIS_X, $MSN_HS_JALIS_Y, "King Jalis") Then
+        If Msn_TalkToNpc(Msn_DdpJalisNpc(), $MSN_HS_JALIS_X, $MSN_HS_JALIS_Y, "King Jalis") Then
             Sleep(1000)
             If Game_GetGameInfo("IsCinematic") Then ContinueLoop
-            Ui_Dialog($MSN_HS_JALIS_REWARD)
+            If Msn_HsHave() Then
+                Ui_Dialog($MSN_HS_JALIS_REWARD)
+            Else
+                Ui_Dialog($DIALOG_DEPTHS_ACCEPT) ; handed in, but the next quest wasn't added
+            EndIf
             Local $l_h_Wait = TimerInit()
             While Not Msn_HsHandedIn() And TimerDiff($l_h_Wait) < 5000
                 Sleep(250)
             WEnd
+            If Game_GetGameInfo("IsCinematic") Or Map_GetInstanceInfo("IsLoading") Or Story_OnCinematicMap() Then Story_SettleCinematics(2000, 120000)
         EndIf
     Next
     If Not Msn_HsHandedIn() Then
@@ -280,13 +302,18 @@ EndFunc
 
 ; Level 1: Budger met, his keg on the wall, the portal
 Func Msn_HsLevel1()
+    Story_QuestMapTo($MSN_HS_QUEST)
+    Local $l_b_Meet = Quest_GetQuestInfo($MSN_HS_QUEST, "MapTo") = $MSN_HS_L1
+    ; Back at a shrine after meeting Budger: the same way down again
+    If $l_b_Meet Or Msn_HsNearer($g_a_MsnHsL1ToBudger, $g_a_MsnHsL1ToWall, $g_a_MsnHsL1ToPortal) Then
+        If Not Msn_HsWalk($g_a_MsnHsL1ToBudger, "Level 1 to Budger", "Msn_HsL1BeaconTick") Then Return False
+    EndIf
+    If $l_b_Meet And Not Msn_HsMeetBudger() Then Return False
     If Not $g_a_MsnHsWallDone[0] Then
-        If Quest_GetQuestInfo($MSN_HS_QUEST, "MapTo") = $MSN_HS_L1 Then
-            If Not Msn_HsWalk($g_a_MsnHsL1ToBudger, "Level 1 to Budger", "Msn_HsL1BeaconTick") Then Return False
-            If Not Msn_HsMeetBudger() Then Return False
-        EndIf
         If Not Msn_HsWalk($g_a_MsnHsL1ToWall, "Level 1 to the cracked wall") Then Return False
         If Not Msn_HsWall(0, "level 1's cracked wall") Then Return False
+    ElseIf Msn_HsNearer($g_a_MsnHsL1ToWall, $g_a_MsnHsL1ToPortal, $g_a_MsnHsL1ToPortal) Then
+        If Not Msn_HsWalk($g_a_MsnHsL1ToWall, "Level 1 back to the cracked wall") Then Return False
     EndIf
     Local $l_i_Last = UBound($g_a_MsnHsL1ToPortal) - 1
     If Not Msn_HsWalk($g_a_MsnHsL1ToPortal, "Level 1 to the portal", "", $l_i_Last - 2) Then Return False
@@ -307,6 +334,8 @@ Func Msn_HsLevel2()
         If Not $g_b_MsnHsBeacon And Agent_GetDistanceToXY($g_a_MsnHsL2ToWall[0][0], $g_a_MsnHsL2ToWall[0][1]) < 1500 Then Msn_HsBeacon(-16870, -11480)
         If Not Msn_HsWalk($g_a_MsnHsL2ToWall, "Level 2 to the cracked wall") Then Return False
         If Not Msn_HsWall(1, "level 2's cracked wall") Then Return False
+    ElseIf Msn_HsNearer($g_a_MsnHsL2ToWall, $g_a_MsnHsL2ToPortal, $g_a_MsnHsL2ToPortal) Then
+        If Not Msn_HsWalk($g_a_MsnHsL2ToWall, "Level 2 back to the cracked wall") Then Return False
     EndIf
     Local $l_i_Last = UBound($g_a_MsnHsL2ToPortal) - 1
     If Not Msn_HsWalk($g_a_MsnHsL2ToPortal, "Level 2 to the portal", "", $l_i_Last - 2) Then Return False
@@ -322,17 +351,31 @@ Func Msn_HsLevel3()
             If Not $g_b_MsnHsBeacon And Agent_GetDistanceToXY($g_a_MsnHsL3ToWallA[0][0], $g_a_MsnHsL3ToWallA[0][1]) < 1500 Then Msn_HsBeacon(4463, -18795)
             If Not Msn_HsWalk($g_a_MsnHsL3ToWallA, "Level 3 to the first cracked wall") Then Return False
             If Not Msn_HsWall(2, "level 3's first cracked wall") Then Return False
+        ElseIf Msn_HsNearer($g_a_MsnHsL3ToWallA, $g_a_MsnHsL3ToWallB, $g_a_MsnHsL3ToCyndr) Then
+            If Not Msn_HsWalk($g_a_MsnHsL3ToWallA, "Level 3 back to the first cracked wall") Then Return False
         EndIf
         If Not $g_a_MsnHsWallDone[3] Then
             If Not Msn_HsWalk($g_a_MsnHsL3ToWallB, "Level 3 to the second cracked wall") Then Return False
             If Not Msn_HsWall(3, "level 3's second cracked wall") Then Return False
+        ElseIf Msn_HsNearer($g_a_MsnHsL3ToWallB, $g_a_MsnHsL3ToCyndr, $g_a_MsnHsL3ToCyndr) Then
+            If Not Msn_HsWalk($g_a_MsnHsL3ToWallB, "Level 3 back to the second cracked wall") Then Return False
         EndIf
         If Not Msn_HsWalk($g_a_MsnHsL3ToCyndr, "Level 3 to Cyndr's chamber") Then Return False
         If Not Msn_HsCyndr() Then Return False
-        If Not Msn_HsHammer() Then Return False
     EndIf
     Msn_HsChest()
     Return Msn_HsAwaitTeleport()
+EndFunc
+
+; Whether we're nearer $a_a_Path than either of the two paths after it
+Func Msn_HsNearer(Const ByRef $a_a_Path, Const ByRef $a_a_Next, Const ByRef $a_a_Last)
+    Local $l_f_Here = Msn_HsPathDist($a_a_Path)
+    Return $l_f_Here < Msn_HsPathDist($a_a_Next) And $l_f_Here < Msn_HsPathDist($a_a_Last)
+EndFunc
+
+Func Msn_HsPathDist(Const ByRef $a_a_Path)
+    Local $l_i_Near = Msn_NearestPoint($a_a_Path, 0, UBound($a_a_Path) - 1)
+    Return Agent_GetDistanceToXY($a_a_Path[$l_i_Near][0], $a_a_Path[$l_i_Near][1])
 EndFunc
 
 ; Walks a level's path from the point nearest us (after a wipe we're back at a shrine) to its point $a_i_To
@@ -384,6 +427,13 @@ Func Msn_HsMeetBudger()
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
         If Msn_FoesToFight($MSN_M_FIGHT_RANGE) > 0 Then Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $MSN_M_FIGHT_RANGE)
         Msn_Log("Talking to Budger Blackpowder (try " & $l_i_Try & " of " & $MSN_HS_TRIES & ").")
+        ; He has more than one place to wait: the quest's marker shows which
+        If Msn_FindNpc($MSN_HS_BUDGER, 0, 0) = 0 And Quest_GetQuestInfo($MSN_HS_QUEST, "MapFrom") = $MSN_HS_L1 Then
+            Local $l_a_Mark[1][2] = [[Number(Quest_GetQuestInfo($MSN_HS_QUEST, "MarkerX")), Number(Quest_GetQuestInfo($MSN_HS_QUEST, "MarkerY"))]]
+            If ($l_a_Mark[0][0] <> 0 Or $l_a_Mark[0][1] <> 0) And Agent_GetDistanceToXY($l_a_Mark[0][0], $l_a_Mark[0][1]) > 300 Then
+                If Not Msn_MissionWalk($l_a_Mark, 0, 0, "To Budger's marker") Then Return False
+            EndIf
+        EndIf
         If Msn_HsTalkBudger() Then
             Sleep(1000)
             Ui_Dialog($MSN_HS_BUDGER_TALK)
@@ -499,107 +549,264 @@ EndFunc
 ; ---- Cyndr the Mountain Heart ----
 
 ; Kegs on Cyndr till his health falls, then fought; once it stops falling ($MSN_HS_SHELL_MS) his shell's back: kegs
-; again. $MSN_HS_KEGS_MAX kegs with no damage: fought a while (20 s) before more. Done when he's dead.
+; again. $MSN_HS_KEGS_MAX kegs with no damage: fought a while (20 s) before more. Cyndr burrows and comes up again
+; elsewhere with his shell back, so his going out of sight isn't his death: we wait for him, then try the Stone
+; Pedestal, whose hammer only comes off once he's dead. Done once the hammer's taken.
 Func Msn_HsCyndr()
     Msn_Log("Cyndr the Mountain Heart — powder kegs on him till his shell breaks, then everything on him.")
     $g_s_MsnMAt = "Cyndr"
-    Local $l_h_All = TimerInit(), $l_b_Seen = False, $l_i_Kegs = 0
-    Local $l_f_LastHP = 1, $l_h_Falling = 0, $l_h_Rest = 0
+    $g_b_MsnNoLoot = True
+    Local $l_a_Cyndr[1] = [$MSN_HS_CYNDR]
+    $g_a_MsnPriorityModels = $l_a_Cyndr
+    Local $l_b_Done = Msn_HsCyndrFight()
+    $g_s_MsnFightTick = ""
+    $g_b_MsnNoLoot = False
+    Local $l_a_None[0]
+    $g_a_MsnPriorityModels = $l_a_None
+    $g_s_MsnGaveUpFoes = "|"
+    If Msn_HsHoldingKeg() And Not Msn_ShouldStop() And Not GetIsDead(-2) Then Msn_HsDropKeg()
+    Return $l_b_Done
+EndFunc
+
+Func Msn_HsCyndrFight()
+    Local $l_h_All = TimerInit(), $l_i_Kegs = 0, $l_i_Spawns = 0, $l_i_Probes = 0
+    Local $l_h_Gone = TimerInit(), $l_b_Gone = True, $l_b_Moved = False
+    $g_i_MsnHsCyndrId = 0
+    $g_f_MsnHsCyndrHP = 1
+    $g_h_MsnHsFalling = 0
+    $g_h_MsnHsRest = 0
+    $g_s_MsnHsObjectives = ""
     While TimerDiff($l_h_All) < $MSN_HS_CYNDR_MS
+        If Msn_HsDone() Then
+            Msn_Log("Got the Hammer of the Great Dwarf — the quest goes to King Jalis.")
+            Return True
+        EndIf
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
         If Game_GetGameInfo("IsCinematic") Then Msn_MissionSkipCinematic()
         Local $l_i_Cyndr = Msn_LivingModel($MSN_HS_CYNDR)
         If $l_i_Cyndr = 0 Then
-            If $l_b_Seen Or Msn_DeadModelNear($MSN_HS_CYNDR, $MSN_HS_CYNDR_X, $MSN_HS_CYNDR_Y, 3000) Then
-                Msn_Log("Cyndr is dead (" & Round(TimerDiff($l_h_All) / 1000) & " s).")
-                Return True
+            If Not $l_b_Gone Then
+                $l_b_Gone = True
+                $l_b_Moved = False
+                $l_h_Gone = TimerInit()
+                Msn_Log("Cyndr is out of sight (last health " & Round($g_f_MsnHsCyndrHP * 100) & "%" & _
+                        (Msn_DeadModelNear($MSN_HS_CYNDR, $g_f_MsnHsCyndrX, $g_f_MsnHsCyndrY, 1500) ? ", a body where he stood" : "") & _
+                        ") — waiting to see if he comes up again.")
+                Msn_HsLogObjectives()
             EndIf
-            ; Not up yet: into the chamber, he shows himself
-            Msn_HsGoTo($MSN_HS_CYNDR_X, $MSN_HS_CYNDR_Y + 400, 200)
-            Sleep(500)
-            ContinueLoop
-        EndIf
-        $l_b_Seen = True
-        Local $l_f_HP = Agent_GetAgentInfo($l_i_Cyndr, "HP")
-        If $l_f_HP < $l_f_LastHP - 0.002 Then
-            If $l_h_Falling = 0 Then Msn_Log("Cyndr's shell is down (health " & Round($l_f_HP * 100) & "%) — no more kegs, everything on him.")
-            $l_h_Falling = TimerInit()
-            $l_i_Kegs = 0
-        EndIf
-        $l_f_LastHP = $l_f_HP
-        Local $l_b_Shell = ($l_h_Falling = 0 Or TimerDiff($l_h_Falling) > $MSN_HS_SHELL_MS)
-        If $l_b_Shell And $l_h_Falling <> 0 Then
-            Msn_Log("Cyndr's health has stopped falling (" & Round($l_f_HP * 100) & "%) — his shell's back, more kegs.")
-            $l_h_Falling = 0
-        EndIf
-        If $l_b_Shell And $l_h_Rest <> 0 And TimerDiff($l_h_Rest) > 20000 Then $l_h_Rest = 0
-        If $l_b_Shell And $l_h_Rest = 0 Then
-            If $l_i_Kegs >= $MSN_HS_KEGS_MAX Then
-                Msn_Log($MSN_HS_KEGS_MAX & " kegs on Cyndr and his health hasn't moved — fighting a while before more.")
-                $l_h_Rest = TimerInit()
-                $l_i_Kegs = 0
-            ElseIf Msn_HsKegOnCyndr($l_i_Cyndr) Then
-                $l_i_Kegs += 1
-                Msn_Log("Keg " & $l_i_Kegs & " on Cyndr (health " & Round(Agent_GetAgentInfo($l_i_Cyndr, "HP") * 100) & "%).")
+            Local $l_i_Wait = ($l_i_Spawns = 0 ? $MSN_HS_SHOW_MS : $MSN_HS_BURROW_MS)
+            If TimerDiff($l_h_Gone) < $l_i_Wait Then
+                If Not $l_b_Moved Then
+                    $l_b_Moved = True
+                    Msn_HsWaitForCyndr($MSN_HS_CYNDR_X, $MSN_HS_CYNDR_Y + 400)
+                    $l_h_Gone = TimerInit()
+                EndIf
+                Sleep(250)
                 ContinueLoop
             EndIf
+            If $l_i_Probes >= $MSN_HS_TRIES Then
+                Msn_Log("Cyndr hasn't come back and the hammer didn't come off the pedestal after " & $MSN_HS_TRIES & " tries.")
+                Msn_HsLogObjectives()
+                Return False
+            EndIf
+            $l_i_Probes += 1
+            Msn_HsHammer($l_i_Probes)
+            If Msn_HsDone() Then ContinueLoop
+            If Msn_LivingModel($MSN_HS_CYNDR) = 0 Then
+                Msn_Log("The hammer is still on the pedestal — back into the chamber for Cyndr.")
+                Msn_HsWaitForCyndr($MSN_HS_CYNDR_X, $MSN_HS_CYNDR_Y + 400)
+                $l_h_Gone = TimerInit()
+                $l_b_Moved = True
+            EndIf
+            ContinueLoop
         EndIf
+
+        Local $l_i_Id = Agent_GetAgentInfo($l_i_Cyndr, "ID")
+        Local $l_f_X = Agent_GetAgentInfo($l_i_Cyndr, "X"), $l_f_Y = Agent_GetAgentInfo($l_i_Cyndr, "Y")
+        Local $l_f_HP = Agent_GetAgentInfo($l_i_Cyndr, "HP")
+        If $l_b_Gone Or $l_i_Id <> $g_i_MsnHsCyndrId Or ComputeDistance($l_f_X, $l_f_Y, $g_f_MsnHsCyndrX, $g_f_MsnHsCyndrY) > $MSN_HS_JUMP Then
+            $l_i_Spawns += 1
+            If $l_i_Spawns > 1 Then Msn_Log("Cyndr is up again at " & Round($l_f_X) & ", " & Round($l_f_Y) & " (health " & Round($l_f_HP * 100) & "%) — kegs on him again.")
+            $l_b_Gone = False
+            $l_i_Kegs = 0
+            $l_i_Probes = 0
+            $g_i_MsnHsCyndrId = $l_i_Id
+            $g_f_MsnHsCyndrHP = $l_f_HP
+            $g_h_MsnHsFalling = 0
+            $g_h_MsnHsRest = 0
+            $g_s_MsnGaveUpFoes = "|"
+            $g_s_MsnMAt = "Cyndr"
+            If $l_i_Spawns = 1 Then Msn_HsLogObjectives()
+        EndIf
+        $g_f_MsnHsCyndrX = $l_f_X
+        $g_f_MsnHsCyndrY = $l_f_Y
+        Msn_HsCyndrHealth($l_f_HP)
+        Local $l_b_Shell = ($g_h_MsnHsFalling = 0 Or TimerDiff($g_h_MsnHsFalling) > $MSN_HS_SHELL_MS)
+        If $l_b_Shell And $g_h_MsnHsFalling <> 0 Then
+            Msn_Log("Cyndr's health has stopped falling (" & Round($l_f_HP * 100) & "%) — his shell's back, more kegs.")
+            $g_h_MsnHsFalling = 0
+        EndIf
+        If Not $l_b_Shell Then $l_i_Kegs = 0
+        If $l_b_Shell And $g_h_MsnHsRest <> 0 And TimerDiff($g_h_MsnHsRest) > $g_i_MsnHsRestMs Then $g_h_MsnHsRest = 0
+        If $l_b_Shell And $g_h_MsnHsRest = 0 Then
+            If $l_i_Kegs >= $MSN_HS_KEGS_MAX Then
+                Msn_Log($MSN_HS_KEGS_MAX & " kegs on Cyndr and his health hasn't moved — fighting a while before more.")
+                $g_h_MsnHsRest = TimerInit()
+                $g_i_MsnHsRestMs = 20000
+                $l_i_Kegs = 0
+                $g_s_MsnGaveUpFoes = "|"
+            Else
+                Local $l_i_Keg = Msn_HsKegOnCyndr()
+                If $l_i_Keg < 0 Then ContinueLoop
+                If $l_i_Keg > 0 Then
+                    $l_i_Kegs += 1
+                    $l_i_Cyndr = Msn_LivingModel($MSN_HS_CYNDR)
+                    If $l_i_Cyndr = 0 Then
+                        Msn_Log("Keg " & $l_i_Kegs & " on Cyndr.")
+                        ContinueLoop
+                    EndIf
+                    Msn_Log("Keg " & $l_i_Kegs & " on Cyndr (health " & Round(Agent_GetAgentInfo($l_i_Cyndr, "HP") * 100) & "%).")
+                    If $l_i_Kegs >= 3 Then
+                        ; Give the third keg's blast time to break the shell before fetching another
+                        Local $l_h_Blast = TimerInit()
+                        While TimerDiff($l_h_Blast) < 4000 And Not Msn_ShouldStop() And Not GetIsDead(-2)
+                            $l_i_Cyndr = Msn_LivingModel($MSN_HS_CYNDR)
+                            If $l_i_Cyndr = 0 Or Agent_GetAgentInfo($l_i_Cyndr, "HP") < $g_f_MsnHsCyndrHP - 0.002 Then ExitLoop
+                            Sleep(250)
+                        WEnd
+                    EndIf
+                    ContinueLoop
+                EndIf
+                $l_i_Cyndr = Msn_LivingModel($MSN_HS_CYNDR)
+                If $l_i_Cyndr = 0 Then ContinueLoop
+                ; No keg: fight a few seconds, then ask again
+                $g_h_MsnHsRest = TimerInit()
+                $g_i_MsnHsRestMs = 5000
+            EndIf
+        EndIf
+        If Msn_HsHoldingKeg() Then Msn_HsDropKeg()
         If Msn_FoesToFight($MSN_M_FIGHT_RANGE) > 0 Then
+            $g_h_MsnHsTick = 0
+            $g_s_MsnFightTick = "Msn_HsCyndrTick"
             Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $MSN_M_FIGHT_RANGE)
+            $g_s_MsnFightTick = ""
         Else
-            Msn_HsGoTo(Agent_GetAgentInfo($l_i_Cyndr, "X"), Agent_GetAgentInfo($l_i_Cyndr, "Y"), 600)
+            $g_s_MsnGaveUpFoes = "|"
+            Local $l_h_Near = TimerInit()
+            While TimerDiff($l_h_Near) < 3000 And Not Msn_ShouldStop() And Not GetIsDead(-2)
+                $l_i_Cyndr = Msn_LivingModel($MSN_HS_CYNDR)
+                If $l_i_Cyndr = 0 Or Agent_GetDistance($l_i_Cyndr) <= 600 Then ExitLoop
+                Move(Agent_GetAgentInfo($l_i_Cyndr, "X"), Agent_GetAgentInfo($l_i_Cyndr, "Y"), 0)
+                Sleep(250)
+            WEnd
             Sleep(250)
         EndIf
     WEnd
-    Msn_Log("Couldn't kill Cyndr in " & Round($MSN_HS_CYNDR_MS / 60000) & " min.")
+    Msn_Log("Couldn't finish Cyndr and take the hammer in " & Round($MSN_HS_CYNDR_MS / 60000) & " min.")
     Return False
 EndFunc
 
-; One keg from Budger put down right by Cyndr (at his live position), then back towards Budger. True once dropped.
-Func Msn_HsKegOnCyndr($a_i_Cyndr)
-    If Not Msn_HsGetKeg() Then Return False
+; Notes Cyndr's health; a fall marks his shell down, a clear rise marks it back
+Func Msn_HsCyndrHealth($a_f_HP)
+    If $a_f_HP < $g_f_MsnHsCyndrHP - 0.002 Then
+        If $g_h_MsnHsFalling = 0 Then Msn_Log("Cyndr's shell is down (health " & Round($a_f_HP * 100) & "%) — no more kegs, everything on him.")
+        $g_h_MsnHsFalling = TimerInit()
+        $g_f_MsnHsCyndrHP = $a_f_HP
+        $g_h_MsnHsRest = 0
+    ElseIf $a_f_HP > $g_f_MsnHsCyndrHP + 0.05 Then
+        If $g_h_MsnHsFalling <> 0 Then Msn_Log("Cyndr's health is rising (" & Round($a_f_HP * 100) & "%) — his shell's back, more kegs.")
+        $g_h_MsnHsFalling = 0
+        $g_f_MsnHsCyndrHP = $a_f_HP
+    EndIf
+EndFunc
+
+; Ends the fight once Cyndr burrows, comes up elsewhere, or needs kegs again
+Func Msn_HsCyndrTick()
+    If $g_h_MsnHsTick <> 0 And TimerDiff($g_h_MsnHsTick) < 500 Then Return False
+    $g_h_MsnHsTick = TimerInit()
+    Local $l_i_Cyndr = Msn_LivingModel($MSN_HS_CYNDR)
+    If $l_i_Cyndr = 0 Or Agent_GetAgentInfo($l_i_Cyndr, "ID") <> $g_i_MsnHsCyndrId Then Return True
+    Local $l_f_X = Agent_GetAgentInfo($l_i_Cyndr, "X"), $l_f_Y = Agent_GetAgentInfo($l_i_Cyndr, "Y")
+    If ComputeDistance($l_f_X, $l_f_Y, $g_f_MsnHsCyndrX, $g_f_MsnHsCyndrY) > $MSN_HS_JUMP Then Return True
+    $g_f_MsnHsCyndrX = $l_f_X
+    $g_f_MsnHsCyndrY = $l_f_Y
+    Msn_HsCyndrHealth(Agent_GetAgentInfo($l_i_Cyndr, "HP"))
+    If $g_h_MsnHsRest <> 0 Then Return TimerDiff($g_h_MsnHsRest) > $g_i_MsnHsRestMs
+    Return $g_h_MsnHsFalling = 0 Or TimerDiff($g_h_MsnHsFalling) > $MSN_HS_SHELL_MS
+EndFunc
+
+; Walks to a spot in the chamber, stopping as soon as Cyndr shows
+Func Msn_HsWaitForCyndr($a_f_X, $a_f_Y)
     Local $l_h_Walk = TimerInit()
-    While TimerDiff($l_h_Walk) < 15000 And Agent_GetDistance($a_i_Cyndr) > $MSN_HS_KEG_NEAR
-        If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
-        If Msn_LivingModel($MSN_HS_CYNDR) = 0 Then ExitLoop
-        Move(Agent_GetAgentInfo($a_i_Cyndr, "X"), Agent_GetAgentInfo($a_i_Cyndr, "Y"), 0)
+    While Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 250 And TimerDiff($l_h_Walk) < 10000
+        If Msn_ShouldStop() Or Msn_MissionDown() Or Msn_LivingModel($MSN_HS_CYNDR) <> 0 Then Return
+        Move($a_f_X, $a_f_Y, 0)
+        Sleep(250)
+    WEnd
+EndFunc
+
+; One keg from Budger put down right by Cyndr (at his live position), then back towards Budger.
+; 1 once dropped, 0 if no keg came, -1 if Cyndr went under or his shell broke first (the keg stays in hand).
+Func Msn_HsKegOnCyndr()
+    If Not Msn_HsGetKeg() Then Return 0
+    Local $l_h_Walk = TimerInit()
+    While True
+        If Msn_ShouldStop() Or Msn_MissionDown() Then Return -1
+        Local $l_i_Cyndr = Msn_LivingModel($MSN_HS_CYNDR)
+        If $l_i_Cyndr = 0 Or Agent_GetAgentInfo($l_i_Cyndr, "ID") <> $g_i_MsnHsCyndrId Then Return -1
+        If Agent_GetAgentInfo($l_i_Cyndr, "HP") < $g_f_MsnHsCyndrHP - 0.002 Then Return -1
+        If Agent_GetDistance($l_i_Cyndr) <= $MSN_HS_KEG_NEAR Or TimerDiff($l_h_Walk) > 15000 Then ExitLoop
+        Move(Agent_GetAgentInfo($l_i_Cyndr, "X"), Agent_GetAgentInfo($l_i_Cyndr, "Y"), 0)
         Sleep(200)
     WEnd
     If Not Msn_HsDropKeg() Then
         Msn_Log("The keg won't leave our hands.")
-        Return False
+        Return 0
     EndIf
     ; Out of the blast, back to where Budger is
     Local $l_i_Budger = Msn_FindNpc($MSN_HS_BUDGER, Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"))
     If $l_i_Budger <> 0 Then Msn_HsGoTo(Agent_GetAgentInfo($l_i_Budger, "X"), Agent_GetAgentInfo($l_i_Budger, "Y"), 250)
-    Return True
+    Return 1
 EndFunc
 
-; The Hammer of the Great Dwarf off the Stone Pedestal, checked by the quest's done bit
-Func Msn_HsHammer()
+; One try at the Hammer of the Great Dwarf on the Stone Pedestal, given up as soon as Cyndr shows again
+Func Msn_HsHammer($a_i_Try)
     $g_s_MsnMAt = "the Stone Pedestal"
-    For $l_i_Try = 1 To $MSN_HS_TRIES
-        If Msn_HsDone() Then ExitLoop
-        If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
-        If Msn_FoesToFight($MSN_M_FIGHT_RANGE) > 0 Then Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $MSN_M_FIGHT_RANGE)
-        Local $l_i_Pedestal = Msn_MissionGadget($MSN_HS_PEDESTAL, $MSN_HS_PEDESTAL_X, $MSN_HS_PEDESTAL_Y)
-        Msn_Log("Taking the Hammer of the Great Dwarf from the Stone Pedestal (try " & $l_i_Try & " of " & $MSN_HS_TRIES & ").")
-        If $l_i_Pedestal = 0 Then
-            Msn_HsGoTo($MSN_HS_PEDESTAL_X, $MSN_HS_PEDESTAL_Y, 200)
-            ContinueLoop
-        EndIf
-        Agent_GoSignpost($l_i_Pedestal)
-        Local $l_h_Wait = TimerInit()
-        While Not Msn_HsDone() And TimerDiff($l_h_Wait) < 10000
-            Sleep(250)
-        WEnd
-    Next
-    If Not Msn_HsDone() Then
-        Msn_Log("The hammer didn't come off the pedestal after " & $MSN_HS_TRIES & " tries.")
-        Return False
+    If Msn_HsHoldingKeg() Then Msn_HsDropKeg()
+    Local $l_i_Pedestal = Msn_MissionGadget($MSN_HS_PEDESTAL, $MSN_HS_PEDESTAL_X, $MSN_HS_PEDESTAL_Y)
+    Local $l_f_X = $MSN_HS_PEDESTAL_X, $l_f_Y = $MSN_HS_PEDESTAL_Y
+    If $l_i_Pedestal <> 0 Then
+        $l_f_X = Agent_GetAgentInfo($l_i_Pedestal, "X")
+        $l_f_Y = Agent_GetAgentInfo($l_i_Pedestal, "Y")
     EndIf
-    Msn_Log("Got the Hammer of the Great Dwarf — the quest goes to King Jalis.")
-    Return True
+    Msn_Log("Taking the Hammer of the Great Dwarf from the Stone Pedestal (try " & $a_i_Try & " of " & $MSN_HS_TRIES & ").")
+    Msn_HsWaitForCyndr($l_f_X, $l_f_Y)
+    If Msn_ShouldStop() Or Msn_MissionDown() Or Msn_LivingModel($MSN_HS_CYNDR) <> 0 Then Return
+    $l_i_Pedestal = Msn_MissionGadget($MSN_HS_PEDESTAL, $MSN_HS_PEDESTAL_X, $MSN_HS_PEDESTAL_Y)
+    If $l_i_Pedestal = 0 Then
+        Msn_Log("Can't see the Stone Pedestal.")
+        Return
+    EndIf
+    Agent_GoSignpost($l_i_Pedestal)
+    Local $l_h_Wait = TimerInit()
+    While Not Msn_HsDone() And TimerDiff($l_h_Wait) < 8000
+        If Msn_ShouldStop() Or GetIsDead(-2) Or Msn_LivingModel($MSN_HS_CYNDR) <> 0 Then Return
+        Sleep(250)
+    WEnd
+    If Not Msn_HsDone() Then Msn_Log("No hammer yet (" & Round(Agent_GetDistance($l_i_Pedestal)) & " from the pedestal).")
+EndFunc
+
+; The quest's objectives as stored, written out when they change
+Func Msn_HsLogObjectives()
+    Local $l_s_Codes = Story_ObjectiveCodes($MSN_HS_QUEST)
+    If $l_s_Codes = "" Then
+        Quest_RequestInfos($MSN_HS_QUEST)
+        Return
+    EndIf
+    Local $l_s = StringReplace(StringStripWS(StringReplace(Story_ParseObjectives($l_s_Codes, $MSN_HS_QUEST), @LF, " "), 3), "string ", "")
+    If $l_s = "" Or $l_s = $g_s_MsnHsObjectives Then Return
+    $g_s_MsnHsObjectives = $l_s
+    Msn_Log("Heart of the Shiverpeaks objectives: " & $l_s)
 EndFunc
 
 ; The Mountain Heart Chest opened and its drops picked up; checked by something dropping by it (3 tries). Missing it

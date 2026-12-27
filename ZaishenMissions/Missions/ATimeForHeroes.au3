@@ -14,6 +14,7 @@ Global Const $MSN_ATFH_QUEST = 869
 Global Const $MSN_ATFH_POOL_QUEST = 0x365
 Global Const $MSN_ATFH_OUTPOST = 652 ; Central Transfer Chamber
 Global Const $MSN_ATFH_MAP = 673
+Global Const $MSN_ATFH_EPILOGUE = 710
 Global Const $MSN_ATFH_ATTEMPTS = 2
 Global Const $MSN_ATFH_ALKAR = 6227, $MSN_ATFH_ALKAR_X = -5, $MSN_ATFH_ALKAR_Y = -911
 Global Const $MSN_ATFH_GD = 6132, $MSN_ATFH_GD_X = -14574, $MSN_ATFH_GD_Y = 14698
@@ -47,6 +48,11 @@ Global Const $g_a_MsnAtfhPath[22][2] = [ _
     [-14657, 15891]]
 
 Global $g_i_MsnAtfhPiSlot = 0, $g_i_MsnAtfhPiCasts = 0
+; Central Transfer Chamber: from where the party arrives to High Priest Alkar, and from the chamber's way out to him
+Global Const $g_a_MsnAtfhToAlkar[8][2] = [[-1858, 2863], [-1400, 2250], [-900, 1700], [-850, 950], [-1150, 250], [-950, -50], _
+        [-400, -600], [17, -820]]
+Global Const $g_a_MsnAtfhOutToAlkar[13][2] = [[45, 4049], [250, 4050], [1000, 4050], [1550, 4000], [1550, 3450], [1550, 2700], _
+        [1150, 2300], [900, 1600], [1250, 1200], [1250, 450], [1000, 100], [550, -250], [17, -820]]
 
 ; True once completed; False when out of attempts or stopped
 Func Msn_RunATimeForHeroes()
@@ -58,15 +64,21 @@ Func Msn_RunATimeForHeroes()
             Sleep(500)
         WEnd
         Sleep(2000)
-        If Not Msn_PoolQuest($MSN_ATFH_QUEST, $MSN_ATFH_POOL_QUEST, "A Time for Heroes") Then Return False
-        If Not Msn_TravelInto($MSN_ATFH_OUTPOST, "Central Transfer Chamber") Then Return False
-        If Not Msn_SetMissionMode() Then Return False
-        Msn_Log("A Time for Heroes (go " & $l_i_Attempt & " of " & Msn_Attempts($MSN_ATFH_ATTEMPTS) & "): to High Priest Alkar.")
-        Sleep(3000)
-        If Msn_AtfhEnter() Then
-            If Msn_AtfhInside() Then Return True
+        If Map_GetMapID() = $MSN_ATFH_EPILOGUE Then Return Msn_AtfhFinish()
+        If Map_GetMapID() = $MSN_ATFH_MAP And Map_GetInstanceInfo("IsExplorable") And Quest_GetQuestInfo($MSN_ATFH_QUEST, "HasQuest") Then
+            Msn_Log("Already in A Time for Heroes — carrying on from here.")
+            If Msn_AtfhInside(True) Then Return True
         Else
-            Msn_Log("High Priest Alkar didn't take us in.")
+            If Not Msn_PoolQuest($MSN_ATFH_QUEST, $MSN_ATFH_POOL_QUEST, "A Time for Heroes") Then Return False
+            If Not Msn_TravelInto($MSN_ATFH_OUTPOST, "Central Transfer Chamber") Then Return False
+            If Not Msn_SetMissionMode() Then Return False
+            Msn_Log("A Time for Heroes (go " & $l_i_Attempt & " of " & Msn_Attempts($MSN_ATFH_ATTEMPTS) & "): to High Priest Alkar.")
+            Sleep(3000)
+            If Msn_AtfhEnter() Then
+                If Msn_AtfhInside() Then Return True
+            Else
+                Msn_Log("High Priest Alkar didn't take us in.")
+            EndIf
         EndIf
         If Msn_ShouldStop() Then Return False
         If Map_GetInstanceInfo("IsExplorable") Then Msn_LeaveMission($MSN_ATFH_OUTPOST)
@@ -77,6 +89,13 @@ EndFunc
 ; Alkar 0x86, 0x84; asked again from beside him till the mission loads. True once in.
 Func Msn_AtfhEnter()
     Msn_SaveStep(0)
+    If Agent_GetDistanceToXY($MSN_ATFH_ALKAR_X, $MSN_ATFH_ALKAR_Y) > 800 Then
+        If Msn_HsPathDist($g_a_MsnAtfhOutToAlkar) < Msn_HsPathDist($g_a_MsnAtfhToAlkar) Then
+            If Not Msn_DdpOutpostWalk($g_a_MsnAtfhOutToAlkar) Then Return False
+        ElseIf Not Msn_DdpOutpostWalk($g_a_MsnAtfhToAlkar) Then
+            Return False
+        EndIf
+    EndIf
     For $l_i_Try = 1 To 4
         If Msn_ShouldStop() Then Return False
         If $l_i_Try > 1 Then
@@ -96,16 +115,18 @@ Func Msn_AtfhEnter()
 EndFunc
 
 ; In the mission. True once the Great Destroyer's dead and the quest's done.
-Func Msn_AtfhInside()
+Func Msn_AtfhInside($a_b_Resume = False)
     Msn_MissionStart()
     ; Settled: loaded, near the spawn and the quest back in the log (it reads empty mid-load, which looks like "done")
     Local $l_h_Settle = TimerInit()
     While TimerDiff($l_h_Settle) < 30000
+        If Game_GetGameInfo("IsCinematic") Then Cinematic_SkipCinematic()
         If Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 And Quest_GetQuestInfo($MSN_ATFH_QUEST, "HasQuest") _
-                And Agent_GetDistanceToXY($g_a_MsnAtfhPath[0][0], $g_a_MsnAtfhPath[0][1]) < 2000 Then ExitLoop
+                And ($a_b_Resume Or Agent_GetDistanceToXY($g_a_MsnAtfhPath[0][0], $g_a_MsnAtfhPath[0][1]) < 2000) Then ExitLoop
         Sleep(250)
     WEnd
     Sleep(1000)
+    Story_SettleCinematics(2000, 120000)
     $g_b_MsnFormations = False ; fanned out only against the boss (Msn_AtfhSteps), not the pool Destroyers
     $g_i_MsnAtfhPiCasts = 0
     $g_i_MsnAtfhPiSlot = Msn_AtfhPiSlot()
@@ -255,7 +276,6 @@ EndFunc
 
 ; The quest's reward given (it leaves the log), his end cinematic, or the Epilogue. Not just "out of 673": a wipe
 ; also leaves it (back to the Central Transfer Chamber, the go's lost).
-Global Const $MSN_ATFH_EPILOGUE = 710
 Func Msn_AtfhOver()
     If Map_GetInstanceInfo("IsLoading") Then Return False
     If Map_GetMapID() = $MSN_ATFH_EPILOGUE Then Return True
@@ -263,19 +283,26 @@ Func Msn_AtfhOver()
     Return Not Quest_GetQuestInfo($MSN_ATFH_QUEST, "HasQuest") Or Game_GetGameInfo("IsCinematic")
 EndFunc
 
-; Done: past the cinematic and the Epilogue, travelled out. True once the quest's done.
+; Done: past the cinematic into the Epilogue, where the party stays for Droknar's reward (Story_DroknarReward).
+; True once the quest's done.
 Func Msn_AtfhFinish()
     If Not Msn_AtfhOver() Then Return False
     Msn_Log("A Time for Heroes is done.")
     Local $l_h_Wait = TimerInit()
-    While TimerDiff($l_h_Wait) < 30000 And (Game_GetGameInfo("IsCinematic") Or Map_GetMapID() = $MSN_ATFH_MAP Or Map_GetInstanceInfo("IsLoading"))
-        If Game_GetGameInfo("IsCinematic") Then Cinematic_SkipCinematic()
+    While TimerDiff($l_h_Wait) < 180000
+        If Msn_ShouldStop() Then Return False
+        If Map_GetMapID() = $MSN_ATFH_EPILOGUE And Not Map_GetInstanceInfo("IsLoading") And Not Game_GetGameInfo("IsCinematic") Then ExitLoop
+        If Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") Then ExitLoop
+        If Game_GetGameInfo("IsCinematic") Or Story_OnCinematicMap() Then Cinematic_SkipCinematic()
         Sleep(1000)
     WEnd
-    ; Droknar gives the Against the Destroyers reward here and nowhere else
-    If Map_GetMapID() = $MSN_ATFH_EPILOGUE Then Story_DroknarReward()
-    If Not Map_GetInstanceInfo("IsOutpost") Then Msn_AtcMapOut()
-    Return True
+    If Map_GetMapID() = $MSN_ATFH_EPILOGUE Then
+        Msn_Log("In the Epilogue.")
+        Sleep(2000)
+        Return True
+    EndIf
+    Msn_Log("The Epilogue didn't load (map " & Map_GetMapID() & ").")
+    Return Not Quest_GetQuestInfo($MSN_ATFH_QUEST, "HasQuest")
 EndFunc
 
 ; A step failed: True only if the quest got done anyway (over for 5 s running). A wipe ends the go: the game sends

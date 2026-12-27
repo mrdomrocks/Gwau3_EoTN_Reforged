@@ -36,16 +36,16 @@ Global $g_h_MsnGtAsked = 0 ; last time a quest was made active (so its objective
 
 ; Olafstead spawn to the Varajar Fells portal
 Global Const $g_a_MsnGtToFells[3][2] = [[-620, 1158], [-1099, 1244], [-1600, 1180]]
-; Varajar Fells, west to Olaf at Raven's Point
-Global Const $g_a_MsnGtToOlaf[56][2] = [ _
+; Varajar Fells, west to Olaf at Raven's Point. Each hop is walked straight, so it stays on the walkable ground.
+Global Const $g_a_MsnGtToOlaf[58][2] = [ _
         [-2252, 831], [-2484, 427], [-2706, 23], [-2930, -383], [-3147, -788], [-3364, -1200], [-3391, -1677], [-3253, -2111], _
-        [-3081, -2539], [-2909, -2966], [-2749, -3389], [-2895, -3837], [-3140, -4223], [-3358, -4574], [-3817, -4525], _
+        [-3081, -2539], [-2909, -2966], [-2620, -3389], [-2895, -3837], [-3140, -4223], [-3358, -4574], [-3817, -4525], _
         [-4120, -4147], [-4185, -3691], [-4249, -3236], [-4314, -2777], [-4379, -2323], [-4265, -1873], [-4362, -1392], _
-        [-4428, -913], [-4541, -468], [-4655, -20], [-4768, 426], [-4880, 867], [-4996, 1323], [-4785, 1738], [-4747, 2190], _
+        [-4428, -913], [-4541, -468], [-4655, -20], [-4768, 426], [-4880, 867], [-4996, 1323], [-4650, 1738], [-4747, 2190], _
         [-4966, 2607], [-5191, 3025], [-5409, 3429], [-5628, 3836], [-6019, 4120], [-6153, 4552], [-6594, 4711], [-7029, 4868], _
         [-7466, 5040], [-7892, 5207], [-8315, 5384], [-8752, 5259], [-9198, 5147], [-9652, 5083], [-10117, 5089], _
         [-10577, 5097], [-11030, 5208], [-11392, 5524], [-11740, 5828], [-12075, 6144], [-12409, 6460], [-12745, 6778], _
-        [-13080, 7094], [-13405, 7446], [-13763, 7736], [-15322, 8714]]
+        [-13080, 7094], [-13405, 7446], [-13763, 7736], [-14200, 8100], [-14750, 8400], [-15322, 8714]]
 ; Level 1, start north to the shrine
 Global Const $g_a_MsnGtL1ToShrine[38][2] = [ _
         [-7511, -7587], [-7898, -7301], [-8150, -6897], [-8304, -6465], [-8315, -6006], [-8326, -5543], [-8337, -5084], _
@@ -96,8 +96,10 @@ Func Msn_RunAGateTooFar()
     If Not Msn_GtHaveQuest() Then
         If Not Msn_PoolQuest($MSN_GT_QUEST, $MSN_GT_POOL_QUEST, "A Gate Too Far") Then Return False
     EndIf
-    If Map_GetMapID() <> $MSN_GT_OUTPOST And Not Msn_TravelInto($MSN_GT_OUTPOST, "Olafstead") Then Return False
-    If Not Msn_SetMissionMode() Then Return False
+    If Not Msn_GtAtRavensPoint() Then
+        If Map_GetMapID() <> $MSN_GT_OUTPOST And Not Msn_TravelInto($MSN_GT_OUTPOST, "Olafstead") Then Return False
+        If Not Msn_SetMissionMode() Then Return False
+    EndIf
 
     For $l_i_Attempt = 1 To Msn_Attempts($MSN_GT_ATTEMPTS)
         Msn_NowAttempt($l_i_Attempt, Msn_Attempts($MSN_GT_ATTEMPTS))
@@ -107,8 +109,13 @@ Func Msn_RunAGateTooFar()
             If Map_GetMapID() <> $MSN_GT_OUTPOST And Not Msn_TravelInto($MSN_GT_OUTPOST, "Olafstead") Then Return False
         EndIf
         Msn_Log("A Gate Too Far (go " & $l_i_Attempt & " of " & Msn_Attempts($MSN_GT_ATTEMPTS) & "): to Olaf Olafson.")
-        Msn_Log("Waiting 3 s for the outpost to settle.")
-        Sleep(3000)
+        If Map_GetMapID() = $MSN_GT_FELLS Then
+            Msn_Log("Still at Raven's Point — Olaf takes us in from here.")
+            Sleep(1000)
+        Else
+            Msn_Log("Waiting 3 s for the outpost to settle.")
+            Sleep(3000)
+        EndIf
         If Msn_GtEnter() Then
             If Msn_GtInside() Then Return True
         Else
@@ -130,6 +137,14 @@ Func Msn_GtHaveQuest()
         Return True
     EndIf
     Return False
+EndFunc
+
+; In Varajar Fells with A Gate Too Far and Olaf at Raven's Point (right after Vision of the Raven Spirit)
+Func Msn_GtAtRavensPoint()
+    If Map_GetMapID() <> $MSN_GT_FELLS Or Map_GetInstanceInfo("IsLoading") Then Return False
+    If Not Quest_GetQuestInfo($MSN_GT_QUEST, "HasQuest") Then Return False
+    If Agent_GetDistanceToXY($MSN_GT_OLAF_X, $MSN_GT_OLAF_Y) > 3000 Then Return False
+    Return Msn_FindNpc($MSN_GT_OLAF, $MSN_GT_OLAF_X, $MSN_GT_OLAF_Y) <> 0
 EndFunc
 
 ; Quest objectives contain this line. Made the active quest every 5 s so the game sends them.

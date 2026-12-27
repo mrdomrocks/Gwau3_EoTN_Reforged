@@ -1,19 +1,16 @@
 #include-once
 #include "Teams.au3"
-#include "Presets.au3"
 
 ; The Team tab, shared by every bot (built inside the host's tab); edits Teams.ini (Teams.au3).
 
 Global $g_h_TeamCmbChar, $g_h_TeamCmbWhat, $g_h_TeamLblNotice, $g_h_TeamLblSaved, $g_h_TeamInpPlayer, $g_h_TeamBtnTip
-Global $g_h_TeamLblStandIn, $g_h_TeamCmbStandIn ; Razah stand-in
 Global $g_h_TeamCmbWeapons
 Global Const $TEAM_WEAPONS_ASIS = "As it is"
 Global Const $TEAM_NOTE_COLOR = 0xC00000
 Global $g_ah_TeamHero[$TEAM_HEROES + 1], $g_ah_TeamBuild[$TEAM_HEROES + 1], $g_ah_TeamLabel[$TEAM_HEROES + 1]
 Global $g_ah_TeamBehav[$TEAM_HEROES + 1]
-Global $g_h_TeamCmbPreset ; dungeon teams, then saved presets
 
-; At ($a_i_X, $a_i_Y), $a_i_W wide (~420 high). $a_s_Whats: team targets, "|" between.
+; At ($a_i_X, $a_i_Y), $a_i_W wide (~340 high). $a_s_Whats: team targets, "|" between.
 Func TeamGui_Create($a_i_X, $a_i_Y, $a_i_W, $a_s_Whats, $a_s_Char)
     Local $l_i_BtnX = $a_i_X + $a_i_W - 100, $l_i_BuildX = $a_i_X + 300, $l_i_BuildW = $a_i_W - 300 - 110
     GUICtrlCreateLabel("Character", $a_i_X, $a_i_Y + 3, 55, 18)
@@ -57,21 +54,7 @@ Func TeamGui_Create($a_i_X, $a_i_Y, $a_i_W, $a_s_Whats, $a_s_Char)
     GUICtrlSetOnEvent(-1, "TeamGui_OnLoad")
     $g_h_TeamBtnTip = GUICtrlCreateButton("Suggested build", $l_i_BtnX, $a_i_Y + 236, 100, 25)
     GUICtrlSetOnEvent(-1, "TeamGui_OnTip")
-    $g_h_TeamLblStandIn = GUICtrlCreateLabel("Razah's place", $l_i_BtnX, $a_i_Y + 270, 100, 16)
-    $g_h_TeamCmbStandIn = GUICtrlCreateCombo("", $l_i_BtnX, $a_i_Y + 288, 100, 25, BitOR($CBS_DROPDOWNLIST, $WS_VSCROLL))
-    GUICtrlSetData(-1, TeamGui_StandIns(), Team_HeroName($GC_I_HERO_ID_RAZAH))
-    GUICtrlSetTip(-1, "Without Razah: a mercenary hero made from a Mesmer character.")
-    GUICtrlSetOnEvent(-1, "TeamGui_OnStandIn")
 
-    GUICtrlCreateLabel("Preset", $a_i_X, $a_i_Y + 352, 55, 18)
-    $g_h_TeamCmbPreset = GUICtrlCreateCombo("", $a_i_X + 60, $a_i_Y + 348, 250, 25, BitOR($CBS_DROPDOWNLIST, $WS_VSCROLL))
-    GUICtrlCreateButton("Load", $a_i_X + 320, $a_i_Y + 347, 70, 25)
-    GUICtrlSetOnEvent(-1, "TeamGui_OnPresetLoad")
-    GUICtrlCreateButton("Save as...", $a_i_X + 395, $a_i_Y + 347, 80, 25)
-    GUICtrlSetOnEvent(-1, "TeamGui_OnPresetSave")
-    GUICtrlCreateButton("Delete", $a_i_X + 480, $a_i_Y + 347, 70, 25)
-    GUICtrlSetOnEvent(-1, "TeamGui_OnPresetDelete")
-    TeamGui_FillPresets()
     TeamGui_SetChar($a_s_Char)
 EndFunc
 
@@ -88,23 +71,15 @@ Func TeamGui_OnPick()
     Local $l_s_Char = StringStripWS(GUICtrlRead($g_h_TeamCmbChar), 3), $l_s_What = GUICtrlRead($g_h_TeamCmbWhat)
     Local $l_s_Mission = Team_MissionOf($l_s_What)
     Local $l_b_Solo = $l_s_Mission <> "" And Msn_IsSolo($l_s_Mission)
-    Local $l_i_Dungeon = Team_DungeonOf($l_s_What)
     Local $l_a_Team = Team_Get($l_s_Char, $l_s_What)
     Local $l_a_Behav = Team_GetBehaviours($l_s_Char, $l_s_What)
     GUICtrlSetData($g_h_TeamLblNotice, Team_Notice($l_s_What))
-    GUICtrlSetData($g_h_TeamBtnTip, $l_i_Dungeon >= 0 ? "Recommended team" : ($l_s_Mission = "Imperial Sanctum" ? "Shiro builds" : "Suggested build"))
-    GUICtrlSetState($g_h_TeamBtnTip, ($l_i_Dungeon >= 0 Or $l_s_Mission = "Imperial Sanctum" Or ($l_s_Mission <> "" And Team_Tip($l_s_Mission, 2) <> "")) ? $GUI_SHOW : $GUI_HIDE)
-    GUICtrlSetState($g_h_TeamLblStandIn, $l_i_Dungeon >= 0 ? $GUI_SHOW : $GUI_HIDE)
-    GUICtrlSetState($g_h_TeamCmbStandIn, $l_i_Dungeon >= 0 ? $GUI_SHOW : $GUI_HIDE)
-    If $l_i_Dungeon >= 0 Then GUICtrlSetData($g_h_TeamCmbStandIn, Team_HeroName(Team_RazahStandIn($l_s_Char)))
+    GUICtrlSetData($g_h_TeamBtnTip, $l_s_Mission = "Imperial Sanctum" ? "Shiro builds" : "Suggested build")
+    GUICtrlSetState($g_h_TeamBtnTip, ($l_s_Mission = "Imperial Sanctum" Or ($l_s_Mission <> "" And Team_Tip($l_s_Mission, 2) <> "")) ? $GUI_SHOW : $GUI_HIDE)
     Local $l_s_Saved = ""
     If StringLeft($l_s_What, 8) <> "Default " Then
         If $l_s_Char = "" Then
             $l_s_Saved = "Pick or type the character first."
-        ElseIf $l_i_Dungeon >= 0 And Not Team_IsSaved($l_s_Char, $l_s_What) Then
-            $l_s_Saved = "Nothing saved: using the recommended team."
-        ElseIf $l_i_Dungeon >= 0 And Not Team_IsDungeonTeam($l_a_Team, $l_i_Dungeon) Then
-            $l_s_Saved = "Saved (not the recommended team)."
         ElseIf Team_IsSaved($l_s_Char, $l_s_What) Then
             $l_s_Saved = "Saved."
         ElseIf $l_b_Solo Then
@@ -232,20 +207,8 @@ Func TeamGui_OnLoad()
             "Team loaded, but not every hero joined (see above).")
 EndFunc
 
-; Fills the suggested build into the last used hero slot; for dungeons and Imperial Sanctum, the whole team
+; Fills the suggested build into the last used hero slot; for Imperial Sanctum, the whole team
 Func TeamGui_OnTip()
-    Local $l_i_Dungeon = Team_DungeonOf(GUICtrlRead($g_h_TeamCmbWhat))
-    If $l_i_Dungeon >= 0 Then
-        Local $l_a_Team = Team_DungeonTeam(StringStripWS(GUICtrlRead($g_h_TeamCmbChar), 3), $l_i_Dungeon)
-        GUICtrlSetData($g_h_TeamInpPlayer, $l_a_Team[0][1])
-        For $l_i_Slot = 1 To $TEAM_HEROES
-            GUICtrlSetData($g_ah_TeamHero[$l_i_Slot], Team_HeroName($l_a_Team[$l_i_Slot][0]))
-            GUICtrlSetData($g_ah_TeamBuild[$l_i_Slot], $l_a_Team[$l_i_Slot][1])
-        Next
-        TeamGui_BehavioursAsIs()
-        Msn_Log("Put the recommended " & $g_a_DgTeamDungeons[$l_i_Dungeon][0] & " team in the rows — Save team to keep it, or ""Use default"" to go by it without saving.")
-        Return
-    EndIf
     ; Imperial Sanctum: Shiro runner plus two bonders, or (clicked again) the Celestial Storm build (ImperialSanctum.au3)
     If Team_MissionOf(GUICtrlRead($g_h_TeamCmbWhat)) = "Imperial Sanctum" Then
         If StringStripWS(GUICtrlRead($g_h_TeamInpPlayer), 3) = $TEAM_SHIRO_RUNNER Then
@@ -282,122 +245,6 @@ Func TeamGui_OnClear()
     If $l_s_Char = "" Then Return
     Team_Clear($l_s_Char, $l_s_What)
     Msn_Log(StringLeft($l_s_What, 8) = "Default " ? "Cleared " & $l_s_Char & "'s " & StringLower($l_s_What) & " team." : _
-            $l_s_Char & "'s " & $l_s_What & " goes back to the " & (Team_DungeonOf($l_s_What) >= 0 ? "recommended" : "default") & " team.")
-    TeamGui_OnPick()
-EndFunc
-
-; ---- Presets ----
-Global Const $TEAM_PRESET_DUNGEON = "Dungeon: " ; built-in name: this & dungeon & $PRESET_BUILTIN
-
-; Dungeon teams, then preset files ($a_s_Pick selected, else the first)
-Func TeamGui_FillPresets($a_s_Pick = "")
-    Local $l_s_List = ""
-    For $l_i_Row = 0 To UBound($g_a_DgTeamDungeons) - 1
-        $l_s_List &= ($l_s_List = "" ? "" : "|") & $TEAM_PRESET_DUNGEON & $g_a_DgTeamDungeons[$l_i_Row][0] & $PRESET_BUILTIN
-    Next
-    Local $l_s_Files = Preset_Names("Teams")
-    If $l_s_Files <> "" Then $l_s_List &= "|" & $l_s_Files
-    GUICtrlSetData($g_h_TeamCmbPreset, "")
-    GUICtrlSetData($g_h_TeamCmbPreset, $l_s_List, $a_s_Pick <> "" ? $a_s_Pick : StringSplit($l_s_List, "|")[1])
-EndFunc
-
-; $g_a_DgTeamDungeons row of a built-in preset; -1 otherwise
-Func TeamGui_PresetDungeon($a_s_Name)
-    For $l_i_Row = 0 To UBound($g_a_DgTeamDungeons) - 1
-        If $a_s_Name = $TEAM_PRESET_DUNGEON & $g_a_DgTeamDungeons[$l_i_Row][0] & $PRESET_BUILTIN Then Return $l_i_Row
-    Next
-    Return -1
-EndFunc
-
-; Owner window for preset prompts
-Func TeamGui_Window()
-    Local $l_a_Call = DllCall("user32.dll", "hwnd", "GetAncestor", "hwnd", GUICtrlGetHandle($g_h_TeamCmbPreset), "uint", 2) ; GA_ROOT
-    Return @error ? 0 : $l_a_Call[0]
-EndFunc
-
-; Loads the picked preset into the rows (not saved)
-Func TeamGui_OnPresetLoad()
-    Local $l_s_Name = GUICtrlRead($g_h_TeamCmbPreset)
-    If $l_s_Name = "" Then Return
-    Local $l_a_Team[$TEAM_HEROES + 1][2], $l_a_Behav[$TEAM_HEROES + 1]
-    Local $l_i_Dungeon = TeamGui_PresetDungeon($l_s_Name)
-    If $l_i_Dungeon >= 0 Then
-        $l_a_Team = Team_DungeonTeam(StringStripWS(GUICtrlRead($g_h_TeamCmbChar), 3), $l_i_Dungeon)
-    Else
-        Local $l_s_File = Preset_File("Teams", $l_s_Name)
-        If $l_s_File = "" Then
-            Msn_Log("The preset """ & $l_s_Name & """ isn't there any more.")
-            TeamGui_FillPresets()
-            Return
-        EndIf
-        $l_a_Team[0][0] = Number(Preset_Read($l_s_File, "WeaponSet", 0))
-        $l_a_Team[0][1] = Preset_Read($l_s_File, "Player")
-        For $l_i_Slot = 1 To $TEAM_HEROES
-            $l_a_Team[$l_i_Slot][0] = Team_HeroID(Preset_Read($l_s_File, "Hero" & $l_i_Slot))
-            $l_a_Team[$l_i_Slot][1] = Preset_Read($l_s_File, "Build" & $l_i_Slot)
-            $l_a_Behav[$l_i_Slot] = Preset_Read($l_s_File, "Behaviour" & $l_i_Slot)
-            If Team_BehaviourNumber($l_a_Behav[$l_i_Slot]) < 0 Then $l_a_Behav[$l_i_Slot] = ""
-        Next
-    EndIf
-    GUICtrlSetData($g_h_TeamInpPlayer, $l_a_Team[0][1])
-    GUICtrlSetData($g_h_TeamCmbWeapons, Number($l_a_Team[0][0]) >= 1 ? String(Number($l_a_Team[0][0])) : $TEAM_WEAPONS_ASIS)
-    Local $l_i_Left = 0
-    For $l_i_Slot = 1 To $TEAM_HEROES
-        Local $l_s_Hero = Team_HeroName($l_a_Team[$l_i_Slot][0])
-        GUICtrlSetData($g_ah_TeamHero[$l_i_Slot], $l_s_Hero = "" ? "(none)" : $l_s_Hero)
-        GUICtrlSetData($g_ah_TeamBuild[$l_i_Slot], $l_a_Team[$l_i_Slot][1])
-        GUICtrlSetData($g_ah_TeamBehav[$l_i_Slot], $l_a_Behav[$l_i_Slot] = "" ? $TEAM_BEHAVIOUR_ASIS : $l_a_Behav[$l_i_Slot])
-        If $l_s_Hero <> "" And BitAND(GUICtrlGetState($g_ah_TeamHero[$l_i_Slot]), $GUI_ENABLE) <> $GUI_ENABLE Then $l_i_Left += 1
-    Next
-    Msn_Log("Put the preset """ & $l_s_Name & """ in the rows — Save team to keep it for " & GUICtrlRead($g_h_TeamCmbWhat) & "." & _
-            ($l_i_Left > 0 ? " " & $l_i_Left & " of its heroes are past this party's size and won't be saved." : ""))
-EndFunc
-
-; Saves the rows as a named preset (no character name stored)
-Func TeamGui_OnPresetSave()
-    Local $l_s_Name = Preset_AskName("Teams", "team", TeamGui_Window())
-    If $l_s_Name = "" Then Return
-    Local $l_s_File = Preset_NewFile("Teams", $l_s_Name)
-    Local $l_i_Weapons = Number(GUICtrlRead($g_h_TeamCmbWeapons)) ; "As it is": 0
-    If $l_i_Weapons >= 1 Then Preset_Write($l_s_File, "WeaponSet", $l_i_Weapons)
-    Preset_Write($l_s_File, "Player", StringStripWS(GUICtrlRead($g_h_TeamInpPlayer), 3))
-    Local $l_a_Behav = TeamGui_ReadBehaviours()
-    For $l_i_Slot = 1 To $TEAM_HEROES
-        If BitAND(GUICtrlGetState($g_ah_TeamHero[$l_i_Slot]), $GUI_ENABLE) <> $GUI_ENABLE Then ContinueLoop
-        Local $l_i_Hero = Team_HeroID(GUICtrlRead($g_ah_TeamHero[$l_i_Slot]))
-        If $l_i_Hero <= 0 Then ContinueLoop
-        Preset_Write($l_s_File, "Hero" & $l_i_Slot, Team_HeroName($l_i_Hero))
-        Preset_Write($l_s_File, "Build" & $l_i_Slot, StringStripWS(GUICtrlRead($g_ah_TeamBuild[$l_i_Slot]), 3))
-        If $l_a_Behav[$l_i_Slot] <> "" Then Preset_Write($l_s_File, "Behaviour" & $l_i_Slot, $l_a_Behav[$l_i_Slot])
-    Next
-    TeamGui_FillPresets($l_s_Name)
-    Msn_Log("Saved the team in the rows as the preset """ & $l_s_Name & """ (Presets\Saved\Teams).")
-EndFunc
-
-Func TeamGui_OnPresetDelete()
-    Local $l_s_Name = GUICtrlRead($g_h_TeamCmbPreset)
-    If Not Preset_Delete("Teams", $l_s_Name, TeamGui_Window()) Then Return
-    TeamGui_FillPresets()
-    Msn_Log("Deleted the team preset """ & $l_s_Name & """.")
-EndFunc
-
-; Razah and the mercenary heroes, "|" between
-Func TeamGui_StandIns()
-    Local $l_s_List = Team_HeroName($GC_I_HERO_ID_RAZAH)
-    For $l_i_Idx = 1 To $GC_AM2_HERO_DATA[0][0]
-        If StringLeft($GC_AM2_HERO_DATA[$l_i_Idx][1], 10) = "Mercenary " Then $l_s_List &= "|" & $GC_AM2_HERO_DATA[$l_i_Idx][1]
-    Next
-    Return $l_s_List
-EndFunc
-
-Func TeamGui_OnStandIn()
-    Local $l_s_Char = StringStripWS(GUICtrlRead($g_h_TeamCmbChar), 3)
-    If $l_s_Char = "" Then
-        Msn_Log("Pick or type the character first.")
-        Return
-    EndIf
-    Local $l_s_Hero = GUICtrlRead($g_h_TeamCmbStandIn)
-    Team_SetRazahStandIn($l_s_Char, Team_HeroID($l_s_Hero))
-    Msn_Log($l_s_Hero & " takes Razah's place in " & $l_s_Char & "'s dungeon teams (it must be a Mesmer).")
+            $l_s_Char & "'s " & $l_s_What & " goes back to the default team.")
     TeamGui_OnPick()
 EndFunc

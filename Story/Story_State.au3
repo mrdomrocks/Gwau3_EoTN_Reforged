@@ -132,12 +132,38 @@ Func Story_OrderObjectiveText($a_i_Quest, $a_as_Text, $a_i_Count)
 		Case $QUEST_MISSING_VANGUARD
 			$l_as_Wiki = $g_as_VanguardObjectives
 		Case $QUEST_NORTHERN_ALLIES
-			If $a_i_Count = 9 Then
-				$l_as_Wiki = $g_as_NornObjectivesSif
-			Else
-				$l_as_Wiki = $g_as_NornObjectives
-			EndIf
+			If $a_i_Count < 1 Then Return $a_as_Text
+			Local $l_i_Line, $l_i_Id
+			For $l_i_Line = 0 To $a_i_Count - 1
+				For $l_i_Id = 0 To UBound($g_ai_NornObjectiveIds) - 1
+					If $a_as_Text[$l_i_Line] = "string " & $g_ai_NornObjectiveIds[$l_i_Id] Then
+						$a_as_Text[$l_i_Line] = $g_as_NornObjectives[$l_i_Id]
+						ExitLoop
+					EndIf
+				Next
+			Next
+			Return $a_as_Text
 		Case $QUEST_AGAINST_DESTROYERS
+			If $a_i_Count < 1 Then Return $a_as_Text
+			Local $l_i_At, $l_i_Known, $l_i_Next = 0, $l_b_Known = False
+			For $l_i_At = 0 To $a_i_Count - 1
+				For $l_i_Known = 0 To UBound($g_ai_DestroyerObjectiveIds) - 1
+					If $a_as_Text[$l_i_At] = "string " & $g_ai_DestroyerObjectiveIds[$l_i_Known] Then $l_b_Known = True
+				Next
+			Next
+			If $l_b_Known Then
+				For $l_i_At = 0 To $a_i_Count - 1
+					Local $l_i_Found = -1
+					For $l_i_Known = 0 To UBound($g_ai_DestroyerObjectiveIds) - 1
+						If $a_as_Text[$l_i_At] = "string " & $g_ai_DestroyerObjectiveIds[$l_i_Known] Then $l_i_Found = $l_i_Known
+					Next
+					If $l_i_Found < 0 And $l_i_Next > $STORY_DESTROYER_POOL_LINE And $l_i_Next < UBound($g_as_DestroyerObjectives) Then $l_i_Found = $l_i_Next
+					If $l_i_Found < 0 Then ContinueLoop
+					$a_as_Text[$l_i_At] = $g_as_DestroyerObjectives[$l_i_Found]
+					If $l_i_Found >= $l_i_Next Then $l_i_Next = $l_i_Found + 1
+				Next
+				Return $a_as_Text
+			EndIf
 			$l_as_Wiki = $g_as_DestroyerObjectives
 		Case $QUEST_LITTLE_HELP
 			$l_as_Wiki = $g_as_LittleHelpObjectives
@@ -256,12 +282,22 @@ EndFunc
 ; Where Against the Destroyers points once the arcs are over: 1 at King Jalis, 2 at the Great Destroyer, 0 anywhere else.
 Func Story_DestroyersAt()
 	If Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) Then Return 0
-	Switch Number(Quest_GetQuestInfo($QUEST_AGAINST_DESTROYERS, "MapTo"))
-		Case $MAP_BATTLEDEPTHS
+	Local $l_i_To = Story_QuestMapTo($QUEST_AGAINST_DESTROYERS)
+	If Story_QuestReady($QUEST_AGAINST_DESTROYERS) Then Return 2
+	Switch $l_i_To
+		Case $MAP_BATTLEDEPTHS, $MAP_HEART_1 To $MAP_HEART_1 + 2
 			Return 1
-		Case $MAP_CTC, $MAP_HEROES, $MAP_HEROES_END
+		Case $MAP_CTC, $MAP_HEROES, $MAP_HEROES_END, $MAP_DEPTHS_1 To $MAP_DEPTHS_1 + 2
 			Return 2
+		Case $MAP_HOM, $MAP_EOTN, $MAP_EOTN_EVENT
+			Return 0
 	EndSwitch
+	; The Final Vision finishes the scrying pool line and adds the one about King Jalis.
+	If Story_ObjectiveState($QUEST_AGAINST_DESTROYERS, "scrying pool") = 1 And _
+			(Story_ObjectiveState($QUEST_AGAINST_DESTROYERS, "Great Dwarf") >= 0 Or Story_ObjectiveState($QUEST_AGAINST_DESTROYERS, "Eliminate the Destroyers") >= 0) Then
+		If Story_ObjectiveState($QUEST_AGAINST_DESTROYERS, "Great Dwarf") = 0 Then Return 1
+		Return 2
+	EndIf
 	Return 0
 EndFunc
 
@@ -273,8 +309,18 @@ Func Story_LooksFinished()
 EndFunc
 
 Func Story_Finished()
+	If Map_GetMapID() = $MAP_HEROES_END And Not Map_GetInstanceInfo("IsLoading") And Not Story_AnyStoryQuestInLog() Then Return True
 	If Not $g_ab_StepDone[$STORY_STEP_HEROES] And Not $g_ab_StepDone[$STORY_STEP_DESTROYERS_REWARD] Then Return False
 	Return Story_LooksFinished()
+EndFunc
+
+; The Great Destroyer is dead and only Droknar's reward is left.
+Func Story_HeroesOver()
+	If Map_GetMapID() = $MAP_HEROES_END Then Return True
+	If Story_HasQuest($QUEST_HEROES) Then Return False
+	If Not Story_HasQuest($QUEST_AGAINST_DESTROYERS) Then Return False
+	Local $l_i_To = Story_QuestMapTo($QUEST_AGAINST_DESTROYERS)
+	Return Story_QuestReady($QUEST_AGAINST_DESTROYERS) Or $l_i_To = $MAP_HEROES_END
 EndFunc
 
 Func Story_ArcRewardStep($a_i_Umbrella)
@@ -319,6 +365,8 @@ Func Story_PlanState($a_i_Row)
 	If Story_HasQuest($g_a_StoryPlan[$a_i_Row][$STORY_PLAN_QUEST]) Then Return 0
 	If Story_IdInLog($g_a_StoryPlan[$a_i_Row][$STORY_PLAN_EARLIER]) Then Return 0
 	If Story_IdInLog($g_a_StoryPlan[$a_i_Row][$STORY_PLAN_LATER]) Then Return 1
+	; Curse of the Nornbear leaves the log when it is rewarded. Jora on the hero roster means the quest is done.
+	If $g_a_StoryPlan[$a_i_Row][$STORY_PLAN_QUEST] = $QUEST_CURSE And Story_HeroUnlocked($HERO_Jora) Then Return 1
 	If Not Story_HasQuest($l_i_Umbrella) Then
 		If Story_ArcState($l_i_Umbrella) = 1 Then Return 1
 		Return -1
@@ -385,19 +433,57 @@ Func Story_HeartState()
 	If Story_HasQuest($QUEST_DEPTHS) Or Story_HasQuest($QUEST_HEROES) Then Return 1
 	If Story_HasQuest($QUEST_HEART) Then Return 0
 	If Story_Finished() Then Return 1
+	If Story_HeroesOver() Then Return 1
 	If Not Story_FinaleReached() Then Return 0
-	If Story_ObjectiveState($QUEST_AGAINST_DESTROYERS, "Great Dwarf") = 1 Then Return 1
-	If Story_DestroyersAt() = 2 Then Return 1
-	If Story_DestroyersAt() = 1 Then Return 0
+	Local $l_i_At = Story_DestroyersAt()
+	If $l_i_At = 2 Then Return 1
+	If $l_i_At = 1 Then Return 0
 	Return -1
 EndFunc
 
 Func Story_DepthsState()
 	If Story_HasQuest($QUEST_DEPTHS) Then Return 0
-	If Story_Finished() Then Return 1
+	If Story_Finished() Or Story_HeroesOver() Then Return 1
 	If Story_HeartState() = 0 Then Return 0
 	If Story_HasQuest($QUEST_HEROES) Then Return 1
+	; Heart of the Shiverpeaks is handed in and neither quest after it is held. Destruction's Depths is asked for again.
+	If Story_HeartState() = 1 And Not $g_ab_StepDone[$STORY_STEP_DEPTHS] Then Return 0
 	Return -1
+EndFunc
+
+; The outpost an unlock step opens, or 0 for any other step.
+Func Story_UnlockMap($a_i_Step)
+	Switch $a_i_Step
+		Case $STORY_STEP_GUNNAR
+			Return $MAP_GUNNAR
+		Case $STORY_STEP_LONGEYE
+			Return $MAP_LONGEYE
+		Case $STORY_STEP_DOOMLORE
+			Return $MAP_DOOMLORE
+		Case $STORY_STEP_SIFHALLA
+			Return $MAP_SIFHALLA
+		Case $STORY_STEP_OLAFSTEAD
+			Return $MAP_OLAFSTEAD
+		Case $STORY_STEP_UMBRAL
+			Return $MAP_UMBRAL
+		Case $STORY_STEP_VLOX
+			Return $MAP_VLOX
+		Case $STORY_STEP_GADDS
+			Return $MAP_GADDS
+		Case $STORY_STEP_TARNISHED
+			Return $MAP_TARNISHED
+		Case $STORY_STEP_RATA
+			Return $MAP_RATA
+	EndSwitch
+	Return 0
+EndFunc
+
+Func Story_UnlockState($a_i_Step)
+	If Story_OutpostOpen(Story_UnlockMap($a_i_Step)) Then Return 1
+	If Story_Finished() Or Map_GetMapID() = $MAP_HEROES_END Then Return 1
+	; The unlock bit can stay clear after an outpost is open, so a finished unlock step is kept.
+	If $g_ab_StepDone[$a_i_Step] Then Return 1
+	Return 0
 EndFunc
 
 Func Story_StepState($a_i_Step)
@@ -409,6 +495,8 @@ Func Story_StepState($a_i_Step)
 			Return 0
 		Case $STORY_STEP_HUB
 			Return Story_HubState()
+		Case $STORY_STEP_GUNNAR To $STORY_STEP_TARNISHED, $STORY_STEP_DOOMLORE
+			Return Story_UnlockState($a_i_Step)
 		Case $STORY_STEP_RENK
 			Return Story_RenkState()
 		Case $STORY_STEP_ASURA_REWARD
@@ -424,7 +512,10 @@ Func Story_StepState($a_i_Step)
 			Return Story_HeartState()
 		Case $STORY_STEP_DEPTHS
 			Return Story_DepthsState()
-		Case $STORY_STEP_HEROES, $STORY_STEP_DESTROYERS_REWARD
+		Case $STORY_STEP_HEROES
+			If Story_Finished() Or Story_HeroesOver() Then Return 1
+			Return 0
+		Case $STORY_STEP_DESTROYERS_REWARD
 			; Droknar gives the reward in the Epilogue, which only the end of A Time for Heroes leads to.
 			If Story_Finished() Then Return 1
 			Return 0
@@ -438,7 +529,19 @@ Func Story_QuestSettled($a_i_Quest)
 	Return Story_PlanState($l_i_Row) = 1
 EndFunc
 
-; Name of a story quest, or the quest id when the story does not use that quest.
+; True when this hero id is on the character's hero roster.
+Func Story_HeroUnlocked($a_i_HeroId)
+	Local $l_p_Info = World_GetWorldInfo("HeroInfoArray")
+	Local $l_i_Size = World_GetWorldInfo("HeroInfoArraySize")
+	If $l_p_Info = 0 Or $l_i_Size <= 0 Then Return False
+	Local $i
+	For $i = 0 To $l_i_Size - 1
+		If Memory_Read($l_p_Info + 0x9C * $i, "dword") = $a_i_HeroId Then Return True
+	Next
+	Return False
+EndFunc
+
+; Name of a story quest, or empty when the story does not use that quest.
 Func Story_QuestTitle($a_i_Quest)
 	Switch $a_i_Quest
 		Case $QUEST_EARTH_MOVE
@@ -500,7 +603,7 @@ Func Story_QuestTitle($a_i_Quest)
 		Case $QUEST_HEROES
 			Return "A Time for Heroes"
 	EndSwitch
-	Return "Quest " & $a_i_Quest
+	Return ""
 EndFunc
 
 ; Every quest id in the log, the same walk the Zaishen runner uses: entries 0x34 apart, quest id first.
@@ -585,13 +688,18 @@ Func Story_InferStep()
 	Story_LogOpenQuests()
 	Story_LogObjectives($QUEST_KNOWLEDGEABLE_ASURA, "The Knowledgeable Asura")
 	Story_LogObjectives($QUEST_MISSING_VANGUARD, "The Missing Vanguard")
+	Story_LogObjectives($QUEST_NORTHERN_ALLIES, "Northern Allies")
+	If Story_HasQuest($QUEST_AGAINST_DESTROYERS) And Not Story_AnyUmbrellaInLog() And Not Story_ArcChildInLog() Then
+		Story_LogObjectives($QUEST_AGAINST_DESTROYERS, "Against the Destroyers")
+		Out("[Quest] Against the Destroyers points at map " & Story_QuestMapTo($QUEST_AGAINST_DESTROYERS) & ".")
+	EndIf
 	Local $l_ab[$STORY_STEP_COUNT]
-	For $i = 0 To $STORY_STEP_VANGUARD_REWARD
+	For $i = 0 To $STORY_STEP_RUN_END - 1
 		Local $l_i_State = Story_StepState($i)
 		$l_ab[$i] = $g_ab_StepDone[$i]
 		If $l_i_State >= 0 Then $l_ab[$i] = ($l_i_State = 1)
 	Next
-	; Access and the hall are only used when neither umbrella quest is in the log yet.
+	; Access and the hall are only used when no umbrella quest is in the log yet.
 	If Story_HasQuest($QUEST_KNOWLEDGEABLE_ASURA) Or Story_ArcChildInLog($QUEST_KNOWLEDGEABLE_ASURA) Or Story_ArcState($QUEST_KNOWLEDGEABLE_ASURA) = 1 Then
 		$l_ab[$STORY_STEP_ACCESS] = True
 		$l_ab[$STORY_STEP_HUB] = True
@@ -600,20 +708,23 @@ Func Story_InferStep()
 		$l_ab[$STORY_STEP_ACCESS] = True
 		$l_ab[$STORY_STEP_HUB] = True
 	EndIf
-	For $i = 0 To $STORY_STEP_VANGUARD_REWARD
+	If Story_HasQuest($QUEST_NORTHERN_ALLIES) Or Story_ArcChildInLog($QUEST_NORTHERN_ALLIES) Or Story_ArcState($QUEST_NORTHERN_ALLIES) = 1 Then
+		$l_ab[$STORY_STEP_ACCESS] = True
+		$l_ab[$STORY_STEP_HUB] = True
+	EndIf
+	For $i = 0 To $STORY_STEP_RUN_END - 1
 		$g_ab_StepDone[$i] = $l_ab[$i]
 	Next
 	$g_i_Step = $STORY_STEP_RUN_END
-	For $i = $STORY_STEP_VANGUARD_REWARD To 0 Step -1
+	For $i = $STORY_STEP_RUN_END - 1 To 0 Step -1
 		If Not $g_ab_StepDone[$i] Then $g_i_Step = $i
 	Next
-	If $g_i_Step >= $STORY_STEP_ASURA_FIRST And $g_i_Step <= $STORY_STEP_VANGUARD_REWARD Then
+	If $g_i_Step >= $STORY_STEP_ASURA_FIRST And $g_i_Step <= $STORY_STEP_ALLIES_REWARD Then
 		$g_i_Step = Story_PreferHeldQuest($g_i_Step)
-		If $g_i_Step > $STORY_STEP_VANGUARD_REWARD Then $g_i_Step = $STORY_STEP_RUN_END
 	EndIf
 	Story_SaveProgress()
 	If $g_i_Step >= $STORY_STEP_RUN_END Then
-		Out("[Step] The Asura and Ebon Vanguard quest lines are complete.")
+		Out("[Step] The Eye of the North story is complete.")
 	Else
 		Out("[Step] Next step: " & $g_as_StepNames[$g_i_Step])
 	EndIf

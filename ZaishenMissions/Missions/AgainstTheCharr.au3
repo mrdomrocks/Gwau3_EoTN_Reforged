@@ -257,7 +257,7 @@ Func Msn_AtcGetQuest()
     EndIf
     Msn_Log("Against the Charr isn't in the quest log — getting it from the Scrying Pool in the Hall of Monuments.")
     If Map_GetMapID() <> $MSN_ATC_HOM Then
-        If Map_GetMapID() <> $MSN_ATC_EOTN Or Not Map_GetInstanceInfo("IsOutpost") Then
+        If Not Msn_InMap($MSN_ATC_EOTN) Or Not Map_GetInstanceInfo("IsOutpost") Then
             Msn_Log("Travelling to Eye of the North.")
             Travel_To($MSN_ATC_EOTN)
             If Not Msn_AtcAwaitMap($MSN_ATC_EOTN, 30000) Then
@@ -391,7 +391,7 @@ EndFunc
 Func Msn_AtcAwaitMap($a_i_Map, $a_i_WaitMs)
     Local $l_h_Wait = TimerInit()
     While TimerDiff($l_h_Wait) < $a_i_WaitMs
-        If Map_GetMapID() = $a_i_Map And Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 Then Return True
+        If Msn_InMap($a_i_Map) And Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 Then Return True
         Sleep(250)
     WEnd
     Return False

@@ -30,7 +30,12 @@ Global Const $MSN_DDP_CLEAR_MS = 12 * 60000
 
 ; Central Transfer Chamber out to Battledepths, and on to Jalis (the ported dungeon script's way out)
 Global Const $g_a_MsnDdpCtcOut[3][2] = [[45, 4049], [-26, 4298], [-28, 5000]]
-Global Const $g_a_MsnDdpToJalis[3][2] = [[-2717, 13840], [-3574, 16702], [-4385, 17525]]
+Global Const $g_a_MsnDdpToJalis[10][2] = [[-2712, 11808], [-2550, 12550], [-2550, 13300], [-2550, 14050], [-2650, 14800], _
+        [-2950, 15500], [-3300, 16200], [-3600, 16900], [-3986, 17270], [-4500, 17750]]
+; Inside Central Transfer Chamber: from where the party arrives to its way out, and from High Priest Alkar to that way out
+Global Const $g_a_MsnDdpCtcToOut[6][2] = [[-1858, 2863], [-1600, 3600], [-1550, 4000], [-1200, 4050], [-450, 4050], [45, 4049]]
+Global Const $g_a_MsnDdpAlkarToOut[13][2] = [[17, -820], [550, -250], [1000, 100], [1250, 450], [1250, 1200], [900, 1600], _
+        [1150, 2300], [1550, 2700], [1550, 3450], [1550, 4000], [1000, 4050], [250, 4050], [45, 4049]]
 ; Level 1: past the golems, east to west, then south to the portal
 Global Const $g_a_MsnDdpL1[86][2] = [[14343, -535], [14002, -834], [13574, -1003], [13090, -1022], [12605, -1016], [12163, -835], _
         [11713, -897], [11244, -1005], [10778, -950], [10335, -856], [9890, -738], [9445, -619], [9002, -502], [8563, -384], _
@@ -63,7 +68,7 @@ Global Const $g_a_MsnDdpL2ToGate[37][2] = [[11175, -4163], [11635, -4130], [1209
         [15455, -17345], [15427, -17816], [15435, -18099]]
 Global Const $MSN_DDP_L2_GATE_X = 15435, $MSN_DDP_L2_GATE_Y = -18099 ; wait here, then 200 south
 ; Level 3: the chamber, with the recorded stand spots (holds) along it
-Global Const $g_a_MsnDdpL3[14][2] = [[182, 4015], [649, 4155], [1119, 4160], [1518, 3897], [1835, 3533], [2107, 3137], [1812, 2792], _
+Global Const $g_a_MsnDdpL3[14][2] = [[182, 4015], [649, 4155], [1119, 4160], [1543, 3922], [1835, 3533], [2107, 3137], [1812, 2792], _
         [1625, 2367], [1252, 2053], [886, 1762], [1113, 1354], [650, 1299], [206, 1398], [-267, 1364]]
 Global $g_b_MsnDdpEastDone = False ; level 2's hold east of the Norn done (this go)
 Global Const $MSN_DDP_L3_STAIRS_WP = 5 ; last chamber waypoint walked (and held at); the room is pulled from the stairs after it
@@ -91,7 +96,7 @@ Func Msn_RunDestructionsDepths()
         If Not Quest_GetQuestInfo($MSN_DDP_QUEST, "HasQuest") And Not Msn_DdpGetQuest() Then Return False
         If Not Msn_DdpIn() Then
             If Msn_ShouldStop() Then Return False
-            If Map_GetInstanceInfo("IsExplorable") Then Msn_LeaveMission($MSN_DDP_CTC)
+            If Map_GetInstanceInfo("IsExplorable") Then Msn_LeaveMission(Msn_DdpHome())
             ContinueLoop
         EndIf
         Msn_MissionStart()
@@ -112,7 +117,7 @@ Func Msn_RunDestructionsDepths()
             Return True
         EndIf
         If Msn_ShouldStop() Then Return False
-        If Map_GetInstanceInfo("IsExplorable") Then Msn_LeaveMission($MSN_DDP_CTC)
+        If Map_GetInstanceInfo("IsExplorable") Then Msn_LeaveMission(Msn_DdpHome())
     Next
     Return False
 EndFunc
@@ -121,12 +126,13 @@ EndFunc
 Func Msn_DdpGetQuest()
     Local $l_b_Have = Quest_GetQuestInfo($MSN_DDP_QUEST, "HasQuest")
     If $l_b_Have And Msn_PartyQuestLacking($MSN_DDP_QUEST) = 0 Then Return True
-    If Not $l_b_Have And Quest_GetQuestInfo($MSN_HS_QUEST, "HasQuest") Or (Quest_GetQuestInfo($MSN_HS_DESTROYERS, "HasQuest") And _
-            Quest_GetQuestInfo($MSN_HS_DESTROYERS, "MapTo") = $MSN_HS_BATTLEDEPTHS) Then Return Msn_HsHeart()
+    If Not $l_b_Have And (Quest_GetQuestInfo($MSN_HS_QUEST, "HasQuest") Or Story_DestroyersAt() = 1) Then Return Msn_HsHeart()
+    ; Handed in Heart of the Shiverpeaks without being given this one: King Jalis is asked for it
+    If Not $l_b_Have And Story_DestroyersAt() = 2 And Map_GetMapID() = $MSN_DDP_BATTLEDEPTHS And Msn_DdpAskJalis() Then Return True
     Msn_Log(($l_b_Have ? "A follower doesn't have Destruction's Depths" : "Destruction's Depths isn't in the quest log") & _
             " — getting it from the Scrying Pool in the Hall of Monuments.")
     If Map_GetMapID() <> $MSN_GL_HOM Then
-        If Map_GetMapID() <> $MSN_GL_EOTN Or Not Map_GetInstanceInfo("IsOutpost") Then
+        If Not Msn_InMap($MSN_GL_EOTN) Or Not Map_GetInstanceInfo("IsOutpost") Then
             Travel_To($MSN_GL_EOTN)
             If Not Msn_GlAwaitMap($MSN_GL_EOTN, 30000) Then
                 Msn_Log("Couldn't travel to Eye of the North.")
@@ -166,11 +172,21 @@ EndFunc
 ; To King Jalis in Battledepths (already there after the Heart of the Shiverpeaks hand-in; else out of Central Transfer
 ; Chamber, or through Ice Cliff Chasms if that isn't open yet), then 0x86, 0x84 into level 1. True once in.
 Func Msn_DdpIn()
+    Local $l_i_Map = Map_GetMapID()
+    If ($l_i_Map = $MSN_DDP_L1 Or $l_i_Map = $MSN_DDP_L2 Or $l_i_Map = $MSN_DDP_L3) And Map_GetInstanceInfo("IsExplorable") Then
+        Msn_Log("Already in Destruction's Depths — carrying on from here.")
+        Return True
+    EndIf
     If Map_GetMapID() <> $MSN_DDP_BATTLEDEPTHS Or Not Map_GetInstanceInfo("IsExplorable") Then
         If Msn_TravelInto($MSN_DDP_CTC, "Central Transfer Chamber") Then
             If Not Msn_SetMissionMode() Then Return False
             Sleep(3000)
             Msn_Log("Out to Battledepths.")
+            If Msn_HsPathDist($g_a_MsnDdpAlkarToOut) < Msn_HsPathDist($g_a_MsnDdpCtcToOut) Then
+                If Not Msn_DdpOutpostWalk($g_a_MsnDdpAlkarToOut) Then Return False
+            ElseIf Not Msn_DdpOutpostWalk($g_a_MsnDdpCtcToOut) Then
+                Return False
+            EndIf
             If Not Msn_AtcWalkInto($g_a_MsnDdpCtcOut, $MSN_DDP_BATTLEDEPTHS) Then
                 Msn_Log("Didn't get out into Battledepths.")
                 Return False
@@ -179,25 +195,19 @@ Func Msn_DdpIn()
         Else
             If Msn_ShouldStop() Then Return False
             Msn_Log("Central Transfer Chamber isn't open — the long way through Ice Cliff Chasms.")
-            If Not Msn_HsToBattledepths(1) Then Return False
+            If Not Msn_HsToBattledepths(1, "Destruction's Depths") Then Return False
         EndIf
     EndIf
     Msn_MissionStart()
-    If Agent_GetDistanceToXY($MSN_DDP_JALIS_X, $MSN_DDP_JALIS_Y) > 1500 Then
-        If Agent_GetDistanceToXY($g_a_MsnHsToJalis[1][0], $g_a_MsnHsToJalis[1][1]) < 5000 Then
-            If Not Msn_MissionWalk($g_a_MsnHsToJalis, Msn_NearestPoint($g_a_MsnHsToJalis, 0, UBound($g_a_MsnHsToJalis) - 1), _
-                    UBound($g_a_MsnHsToJalis) - 1, "To King Jalis") Then Return False
-        Else
-            If Not Msn_MissionWalk($g_a_MsnDdpToJalis, Msn_NearestPoint($g_a_MsnDdpToJalis, 0, UBound($g_a_MsnDdpToJalis) - 1), _
-                    UBound($g_a_MsnDdpToJalis) - 1, "To King Jalis") Then Return False
-        EndIf
-    EndIf
+    If Agent_GetDistanceToXY($MSN_DDP_JALIS_X, $MSN_DDP_JALIS_Y) > 1500 And Not Msn_DdpWalkToJalis() Then Return False
+    Story_SettleCinematics(2000, 120000)
     For $l_i_Try = 1 To 4
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
-        If Game_GetGameInfo("IsCinematic") Then Msn_MissionSkipCinematic()
+        If Game_GetGameInfo("IsCinematic") Or Story_OnCinematicMap() Then Story_SettleCinematics(2000, 120000)
         Msn_Log("King Jalis: into Destruction's Depths (try " & $l_i_Try & " of 4).")
         If Msn_TalkToNpc(Msn_DdpJalisNpc(), $MSN_DDP_JALIS_X, $MSN_DDP_JALIS_Y, "King Jalis") Then
             Sleep(1000)
+            If Game_GetGameInfo("IsCinematic") Then ContinueLoop
             Ui_Dialog(0x86) ; "Our forces stand at the ready..."
             Sleep(1500)
             Ui_Dialog(0x84)
@@ -208,6 +218,59 @@ Func Msn_DdpIn()
         EndIf
     Next
     Msn_Log("King Jalis didn't take us in after 4 tries.")
+    Return False
+EndFunc
+
+; Where a failed go goes back to: Central Transfer Chamber once it's open, else Eye of the North
+Func Msn_DdpHome()
+    Return Map_IsMapUnlocked($MSN_DDP_CTC) ? $MSN_DDP_CTC : $MSN_HS_EOTN
+EndFunc
+
+; Whether we're on the way from Central Transfer Chamber to King Jalis rather than the way from Ice Cliff Chasms
+Func Msn_DdpByCtcWay()
+    Return Msn_HsPathDist($g_a_MsnDdpToJalis) < Msn_HsPathDist($g_a_MsnHsToJalis)
+EndFunc
+
+Func Msn_DdpWalkToJalis()
+    Local $l_i_Last
+    If Msn_DdpByCtcWay() Then
+        $l_i_Last = UBound($g_a_MsnDdpToJalis) - 1
+        Return Msn_MissionWalk($g_a_MsnDdpToJalis, Msn_NearestPoint($g_a_MsnDdpToJalis, 0, $l_i_Last), $l_i_Last, "To King Jalis")
+    EndIf
+    $l_i_Last = UBound($g_a_MsnHsToJalis) - 1
+    Return Msn_MissionWalk($g_a_MsnHsToJalis, Msn_NearestPoint($g_a_MsnHsToJalis, 0, $l_i_Last), $l_i_Last, "To King Jalis")
+EndFunc
+
+; Walks an outpost's path from its nearest point to its end (Msn_MissionWalk only walks explorables)
+Func Msn_DdpOutpostWalk(Const ByRef $a_a_Path)
+    Local $l_i_Map = Map_GetMapID(), $l_i_Last = UBound($a_a_Path) - 1
+    For $l_i_Idx = Msn_NearestPoint($a_a_Path, 0, $l_i_Last) To $l_i_Last
+        Local $l_h_Walk = TimerInit()
+        While Agent_GetDistanceToXY($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1]) > 150 And TimerDiff($l_h_Walk) < 20000
+            If Msn_ShouldStop() Or Map_GetMapID() <> $l_i_Map Or Map_GetInstanceInfo("IsLoading") Then Return False
+            Msn_PathStep($a_a_Path[$l_i_Idx][0], $a_a_Path[$l_i_Idx][1])
+            Sleep(250)
+        WEnd
+    Next
+    Return True
+EndFunc
+
+; Destruction's Depths asked of King Jalis in Battledepths. True once it's in the log.
+Func Msn_DdpAskJalis()
+    Msn_MissionStart()
+    If Agent_GetDistanceToXY($MSN_DDP_JALIS_X, $MSN_DDP_JALIS_Y) > 1500 And Not Msn_DdpWalkToJalis() Then Return False
+    For $l_i_Try = 1 To 2
+        If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+        Msn_Log("King Jalis: asking for Destruction's Depths (try " & $l_i_Try & " of 2).")
+        If Not Msn_TalkToNpc(Msn_DdpJalisNpc(), $MSN_DDP_JALIS_X, $MSN_DDP_JALIS_Y, "King Jalis") Then ContinueLoop
+        Sleep(1000)
+        Ui_Dialog($DIALOG_DEPTHS_ACCEPT)
+        Local $l_h_Wait = TimerInit()
+        While Not Quest_GetQuestInfo($MSN_DDP_QUEST, "HasQuest") And TimerDiff($l_h_Wait) < 5000
+            Sleep(250)
+        WEnd
+        If Quest_GetQuestInfo($MSN_DDP_QUEST, "HasQuest") Then Return True
+    Next
     Return False
 EndFunc
 
@@ -280,6 +343,7 @@ Func Msn_DdpSettle($a_i_Map)
 EndFunc
 
 Func Msn_DdpLevel2()
+    Story_QuestMapTo($MSN_DDP_QUEST)
     ; Before the Norn fight (the quest marker isn't yet at the Asura Gate)
     If Not Msn_DdpNornDone() Then
         Msn_DdpGolems(2500)
@@ -288,11 +352,25 @@ Func Msn_DdpLevel2()
         If Not Msn_DdpNorn() Then Return False
         Msn_DdpGolems(2500)
     EndIf
+    If Not $g_b_MsnDdpEastDone And Msn_HsPathDist($g_a_MsnDdpL2ToGate) < Msn_HsPathDist($g_a_MsnDdpL2ToEast) Then $g_b_MsnDdpEastDone = True
     If Not $g_b_MsnDdpEastDone Then
+        ; Raised back at the level's start after the Norn fight: the way to the Norn again
+        If Msn_HsNearer($g_a_MsnDdpL2ToNorn, $g_a_MsnDdpL2ToEast, $g_a_MsnDdpL2ToGate) Then
+            Local $l_i_Back = UBound($g_a_MsnDdpL2ToNorn) - 1
+            If Not Msn_MissionWalk($g_a_MsnDdpL2ToNorn, Msn_NearestPoint($g_a_MsnDdpL2ToNorn, 0, $l_i_Back), $l_i_Back, "Level 2 back to the Norn") Then Return False
+        EndIf
         Local $l_i_E = UBound($g_a_MsnDdpL2ToEast) - 1
         If Not Msn_MissionWalk($g_a_MsnDdpL2ToEast, Msn_NearestPoint($g_a_MsnDdpL2ToEast, 0, $l_i_E), $l_i_E, "Level 2 east") Then Return False
         If Not Msn_DdpHold($g_a_MsnDdpL2ToEast[$l_i_E][0], $g_a_MsnDdpL2ToEast[$l_i_E][1], "east of the Norn") Then Return False
         $g_b_MsnDdpEastDone = True
+    EndIf
+    If Msn_HsNearer($g_a_MsnDdpL2ToNorn, $g_a_MsnDdpL2ToEast, $g_a_MsnDdpL2ToGate) Then
+        Local $l_i_N2 = UBound($g_a_MsnDdpL2ToNorn) - 1
+        If Not Msn_MissionWalk($g_a_MsnDdpL2ToNorn, Msn_NearestPoint($g_a_MsnDdpL2ToNorn, 0, $l_i_N2), $l_i_N2, "Level 2 back to the Norn") Then Return False
+    EndIf
+    If Msn_HsNearer($g_a_MsnDdpL2ToEast, $g_a_MsnDdpL2ToGate, $g_a_MsnDdpL2ToGate) Then
+        Local $l_i_E2 = UBound($g_a_MsnDdpL2ToEast) - 1
+        If Not Msn_MissionWalk($g_a_MsnDdpL2ToEast, Msn_NearestPoint($g_a_MsnDdpL2ToEast, 0, $l_i_E2), $l_i_E2, "Level 2 east again") Then Return False
     EndIf
     Local $l_i_G = UBound($g_a_MsnDdpL2ToGate) - 1
     If Not Msn_MissionWalk($g_a_MsnDdpL2ToGate, Msn_NearestPoint($g_a_MsnDdpL2ToGate, 0, $l_i_G), $l_i_G, "Level 2 to the Asura Gate") Then Return False

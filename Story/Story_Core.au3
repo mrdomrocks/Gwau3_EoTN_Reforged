@@ -120,6 +120,34 @@ Func Story_WaitCinematic($a_i_Start = 8000, $a_i_Play = 180000)
 	Return Story_WaitReady()
 EndFunc
 
+Func Story_OnCinematicMap()
+	Local $l_i_Map = Map_GetMapID()
+	If $l_i_Map >= 679 And $l_i_Map <= 685 Then Return True
+	Return $l_i_Map = 689 Or $l_i_Map = 694
+EndFunc
+
+; Skips cinematics, including the ones played on a map of their own, until the game has been quiet for $a_i_Quiet ms.
+Func Story_SettleCinematics($a_i_Quiet = 3000, $a_i_Play = 180000)
+	Local $l_h = TimerInit()
+	Local $l_h_Quiet = TimerInit()
+	While TimerDiff($l_h) < $a_i_Play
+		If $g_b_StoryPaused Or Story_ClientGone() Then Return False
+		If Story_PlayingCinematic() Or Map_GetInstanceInfo("IsLoading") Or Story_OnCinematicMap() Or Agent_GetAgentPtr(-2) = 0 Then
+			If Story_PlayingCinematic() Then
+				Story_SkipCinematic()
+			ElseIf Story_OnCinematicMap() And Not Map_GetInstanceInfo("IsLoading") Then
+				Cinematic_SkipCinematic()
+			EndIf
+			$l_h_Quiet = TimerInit()
+		ElseIf TimerDiff($l_h_Quiet) >= $a_i_Quiet Then
+			Return Story_WaitReady()
+		EndIf
+		Sleep(250)
+	WEnd
+	Out("[Move] Cinematic skip timed out on map " & Map_GetMapID())
+	Return False
+EndFunc
+
 Func Story_WaitReady($a_i_Timeout = 45000)
 	Local $l_h = TimerInit()
 	While TimerDiff($l_h) < $a_i_Timeout
@@ -418,6 +446,7 @@ Func Story_MoveDirect($a_f_X, $a_f_Y, $a_i_Timeout = 90000)
 			If Agent_GetDistanceToXY($a_f_X, $a_f_Y) < $STORY_ARRIVE Then Return True
 		Else
 			Story_PickGold()
+			Story_TakeNearbyNornBlessing()
 		EndIf
 		Local $l_i_Plane = Agent_GetAgentInfo(-2, "Plane")
 		Story_SendMove($a_f_X, $a_f_Y, $l_i_Plane)
@@ -567,7 +596,8 @@ Func Story_LogOutpostCheck($a_i_Map)
 	Return False
 EndFunc
 
-Func Story_Travel($a_i_Map, $a_s_What = "")
+; $a_b_Walk False: only map travel is tried, and the caller decides about walking.
+Func Story_Travel($a_i_Map, $a_s_What = "", $a_b_Walk = True)
 	$a_i_Map = Story_ResolveMap($a_i_Map)
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
 	; The unlock bit can stay clear after the outpost is open, so travel is tried before any walk.
@@ -616,7 +646,7 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 		Else
 			Out("[Move] Map " & $a_i_Map & " is still locked, and travel did not leave.")
 		EndIf
-		If Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
+		If $a_b_Walk And Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
 		Return False
 	EndIf
 	; The client travel command, in case the party travel packet was ignored.
@@ -630,7 +660,7 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 	If $g_b_StoryPaused Then Return False
 	Out("[Move] Travel to map " & $a_i_Map & " failed")
 	; A story outpost can still be reached on foot when the map travel does not leave.
-	If Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
+	If $a_b_Walk And Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
 	Return False
 EndFunc
 
@@ -748,6 +778,240 @@ Func Story_TakeVanguardBlessing()
 	Else
 		Out("[Blessing] Vanguard Patrol is not on.")
 	EndIf
+EndFunc
+
+; Asuran Bodyguard and its ranks.
+Func Story_AsuraBlessingOn()
+	Local $l_ai[5] = [2481, 2434, 2435, 2436, 2548]
+	Local $i
+	For $i = 0 To 4
+		If Agent_GetAgentEffectInfo(-2, $l_ai[$i]) <> 0 Then Return True
+	Next
+	Return False
+EndFunc
+
+; The Krewe Member nearest a spot, by model or by name.
+Func Story_FindKrewe($a_f_X, $a_f_Y, $a_f_Range = 1500)
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "Allegiance") <> $GC_I_ALLEGIANCE_NPC Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistanceToXY($a_f_X, $a_f_Y, $i)
+		If $l_f_Dist >= $l_f_Best Then ContinueLoop
+		Switch Number(Agent_GetAgentInfo($i, "PlayerNumber"))
+			Case 6806, 6807, 6826
+			Case Else
+				If Not StringInStr(Story_Fold(Agent_GetAgentInfo($i, "Name")), "krewemember") Then ContinueLoop
+		EndSwitch
+		$l_f_Best = $l_f_Dist
+		$l_i_Best = $i
+	Next
+	Return $l_i_Best
+EndFunc
+
+; Takes the Asuran Bodyguard blessing from the Krewe Member at a spot. The walk goes on without it if it cannot be had.
+Func Story_TakeKreweBlessing($a_s_Name, $a_f_X, $a_f_Y)
+	If Story_AsuraBlessingOn() Then
+		Out("[Blessing] Asuran Bodyguard is on.")
+		Return True
+	EndIf
+	Local $l_i_Npc = Story_FindKrewe($a_f_X, $a_f_Y)
+	If $l_i_Npc = 0 Then
+		Story_MoveTo($a_f_X, $a_f_Y, True)
+		$l_i_Npc = Story_FindKrewe($a_f_X, $a_f_Y)
+	EndIf
+	If $g_b_StoryPaused Then Return False
+	If $l_i_Npc = 0 Then
+		Out("[Blessing] The " & $a_s_Name & " was not nearby. Going on without the blessing.")
+		Return True
+	EndIf
+	Local $l_i_Try, $l_i_Wait
+	For $l_i_Try = 1 To 2
+		If $g_b_StoryPaused Then Return False
+		If Story_AsuraBlessingOn() Or Story_IsWiped() Or Agent_GetAgentPtr($l_i_Npc) = 0 Then ExitLoop
+		Out("[Blessing] Asking the " & $a_s_Name & " for Asuran Bodyguard.")
+		Story_MoveTo(Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), True)
+		If Story_Interact($l_i_Npc) Then
+			Sleep(1000)
+			Out("[Dialog] 0x84")
+			Ui_Dialog(0x84)
+			For $l_i_Wait = 1 To 8
+				Sleep(400)
+				If Story_AsuraBlessingOn() Then ExitLoop
+			Next
+		EndIf
+	Next
+	If Story_AsuraBlessingOn() Then
+		Out("[Blessing] Asuran Bodyguard is on.")
+	Else
+		Out("[Blessing] Asuran Bodyguard is not on. Going on without it.")
+	EndIf
+	Return Not $g_b_StoryPaused
+EndFunc
+
+; Norn quests: in any explorable, the shrine Norn gives Norn Hunting Party after a duel.
+Func Story_NornQuestNow()
+	Return $g_i_Step >= $STORY_STEP_TRACKING And $g_i_Step <= $STORY_STEP_ALLIES_REWARD
+EndFunc
+
+Func Story_NornBlessingTalked($a_i_Id)
+	Local $i
+	For $i = 0 To UBound($g_ai_StoryBlessTalked) - 1
+		If $g_ai_StoryBlessTalked[$i] = $a_i_Id Then Return True
+	Next
+	Return False
+EndFunc
+
+Func Story_MarkNornBlessing($a_i_Id)
+	If Story_NornBlessingTalked($a_i_Id) Then Return
+	Local $l_i_Size = UBound($g_ai_StoryBlessTalked)
+	ReDim $g_ai_StoryBlessTalked[$l_i_Size + 1]
+	$g_ai_StoryBlessTalked[$l_i_Size] = $a_i_Id
+EndFunc
+
+Func Story_NornBlessingOn()
+	Local $l_ai[9] = [2469, 2470, 2471, 2472, 2551, 2591, 2592, 2593, 2594]
+	Local $i
+	For $i = 0 To 8
+		If Agent_GetAgentEffectInfo(-2, $l_ai[$i]) <> 0 Then Return True
+	Next
+	Return False
+EndFunc
+
+; The game's chat log: 512 messages in a ring from +0xC, the next slot at +0x0.
+Func Story_ChatLog()
+	If $g_p_StoryChatLog = 0 Then
+		Local $l_p_Start = Memory_GetValue("ChatLogStart")
+		If $l_p_Start = -1 Or $l_p_Start = 0 Then Return 0
+		; mov ebx, [chat log] sits just before the scanned bytes.
+		If Memory_Read($l_p_Start + 0x1A, "ushort") <> 0x1D8B Then Return 0
+		$g_p_StoryChatLog = Memory_Read($l_p_Start + 0x1C, "ptr")
+		If $g_p_StoryChatLog = 0 Then Return 0
+	EndIf
+	Return Memory_Read($g_p_StoryChatLog, "ptr")
+EndFunc
+
+; The last "N enemies slain." the game reported on this map. It reports every 5 kills.
+Func Story_EnemiesSlain()
+	Local $l_p_Log = Story_ChatLog()
+	If $l_p_Log = 0 Then Return 0
+	Local $l_i_Next = Memory_Read($l_p_Log, "dword")
+	If $l_i_Next < 0 Or $l_i_Next > 0x1FF Then Return 0
+	Local $l_d_Now = DllStructCreate("int64")
+	DllCall($g_h_Kernel32, "none", "GetSystemTimeAsFileTime", "ptr", DllStructGetPtr($l_d_Now))
+	Local $l_i_Since = DllStructGetData($l_d_Now, 1) - Int(Map_GetInstanceUpTime(), 2) * 10000
+	Local $l_d_Msg = DllStructCreate("dword;dword;int64;dword;ushort;ushort;ushort")
+	Local $i
+	For $i = 1 To 0x200
+		Local $l_p_Msg = Memory_Read($l_p_Log + 0xC + BitAND($l_i_Next - $i, 0x1FF) * 4, "ptr")
+		If $l_p_Msg = 0 Then ExitLoop
+		If Not Memory_ReadToStruct($l_p_Msg, $l_d_Msg) Then ExitLoop
+		If DllStructGetData($l_d_Msg, 3) < $l_i_Since Then ExitLoop
+		If DllStructGetData($l_d_Msg, 4) <> $STORY_CHAT_SLAIN Or DllStructGetData($l_d_Msg, 5) <> 0x101 Then ContinueLoop
+		Local $l_i_Word = DllStructGetData($l_d_Msg, 6)
+		Local $l_i_Count = BitAND($l_i_Word, 0x7FFF) - 0x100
+		If BitAND($l_i_Word, 0x8000) Then $l_i_Count = $l_i_Count * 0x7F00 + BitAND(DllStructGetData($l_d_Msg, 7), 0x7FFF) - 0x100
+		Return $l_i_Count
+	Next
+	Return 0
+EndFunc
+
+Func Story_FindNornBlessing($a_f_Range)
+	Local $l_i_Up = Map_GetInstanceUpTime()
+	If Map_GetMapID() <> $g_i_StoryBlessMap Or $l_i_Up < $g_i_StoryBlessUp Then
+		$g_i_StoryBlessMap = Map_GetMapID()
+		ReDim $g_ai_StoryBlessTalked[0]
+		$g_i_StoryBlessSlainAt = 0
+	EndIf
+	$g_i_StoryBlessUp = $l_i_Up
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		Local $l_i_Model = Number(Agent_GetAgentInfo($i, "PlayerNumber"))
+		If $l_i_Model <> 6425 And $l_i_Model <> 6431 Then ContinueLoop
+		If Agent_GetAgentInfo($i, "Allegiance") <> $GC_I_ALLEGIANCE_NPC Then ContinueLoop
+		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
+		Local $l_i_Id = Story_AgentId($i)
+		If Story_NornBlessingTalked($l_i_Id) Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistance($i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+Func Story_WaitNornAllegiance($a_i_Id, $a_i_Allegiance, $a_i_Timeout)
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < $a_i_Timeout
+		If $g_b_StoryPaused Or Story_IsWiped() Then Return False
+		If Agent_GetAgentPtr($a_i_Id) = 0 Then Return False
+		If Agent_GetAgentInfo($a_i_Id, "Allegiance") = $a_i_Allegiance Then Return True
+		Sleep(200)
+	WEnd
+	Return Agent_GetAgentPtr($a_i_Id) <> 0 And Agent_GetAgentInfo($a_i_Id, "Allegiance") = $a_i_Allegiance
+EndFunc
+
+; True when a nearby shrine Norn was visited. The walk that called this then carries on.
+Func Story_TakeNearbyNornBlessing()
+	If $g_b_StoryBlessing Or $g_b_StoryPaused Then Return False
+	If Not Story_NornQuestNow() Then Return False
+	If Not Map_GetInstanceInfo("IsExplorable") Then Return False
+	If Story_IsWiped() Or Agent_GetAgentInfo(-2, "IsDead") Then Return False
+	If $g_h_StoryBlessScan <> 0 And TimerDiff($g_h_StoryBlessScan) < 2000 Then Return False
+	$g_h_StoryBlessScan = TimerInit()
+	Local $l_i_Npc = Story_FindNornBlessing(2500)
+	If $l_i_Npc = 0 Then Return False
+	Local $l_b_On = Story_NornBlessingOn()
+	Local $l_i_Slain = 0
+	If $l_b_On Then
+		$l_i_Slain = Story_EnemiesSlain()
+		If $l_i_Slain - $g_i_StoryBlessSlainAt < $STORY_BLESS_SLAIN Then Return False
+	EndIf
+	Local $l_i_Id = Story_AgentId($l_i_Npc)
+	Story_MarkNornBlessing($l_i_Id)
+	$g_i_StoryBlessSlainAt = $l_i_Slain
+	$g_b_StoryBlessing = True
+	If $l_b_On Then
+		Out("[Blessing] " & $l_i_Slain & " enemies slain. Speaking to the shrine Norn again.")
+	Else
+		Out("[Blessing] Shrine Norn nearby. Taking Norn Hunting Party.")
+	EndIf
+	Story_MoveTo(Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), True)
+	If Story_Interact($l_i_Npc) Then
+		Sleep(800)
+		Ui_Dialog(0x84)
+	EndIf
+	If Story_WaitNornAllegiance($l_i_Id, $GC_I_ALLEGIANCE_ENEMY, 4000) Then
+		Out("[Blessing] The shrine Norn wants a fight first.")
+		Local $l_h_Duel = TimerInit()
+		While Agent_GetAgentPtr($l_i_Id) <> 0 And Agent_GetAgentInfo($l_i_Id, "Allegiance") = $GC_I_ALLEGIANCE_ENEMY And TimerDiff($l_h_Duel) < 60000
+			If $g_b_StoryPaused Or Story_IsWiped() Then ExitLoop
+			Story_CombatTick()
+			Sleep(250)
+		WEnd
+		If Story_WaitNornAllegiance($l_i_Id, $GC_I_ALLEGIANCE_NPC, 5000) Then
+			Story_MoveTo(Agent_GetAgentInfo($l_i_Id, "X"), Agent_GetAgentInfo($l_i_Id, "Y"), True)
+			If Story_Interact($l_i_Id) Then
+				Sleep(800)
+				Ui_Dialog(0x84)
+			EndIf
+		EndIf
+	EndIf
+	If Agent_GetAgentPtr($l_i_Id) <> 0 And Agent_GetAgentInfo($l_i_Id, "Allegiance") = $GC_I_ALLEGIANCE_NPC Then
+		Story_Interact($l_i_Id)
+		Sleep(600)
+	EndIf
+	$g_b_StoryBlessing = False
+	Return True
 EndFunc
 
 Func Story_FindByName($a_s_Name, $a_f_Range = 6000)
@@ -925,6 +1189,8 @@ Func Story_ResolveNamed($a_s_Name)
 	If Story_Fold($a_s_Name) = Story_Fold("Ogden Stonehealer") Then $l_i = Story_FindByModel($MODEL_OGDEN)
 	If Story_Fold($a_s_Name) = Story_Fold("Vekk") Then $l_i = Story_FindByModel($MODEL_VEKK)
 	If Story_Fold($a_s_Name) = Story_Fold("Scrying Pool") Then $l_i = Story_FindByModel($MODEL_POOL)
+	If $l_i = 0 And Story_Fold($a_s_Name) = Story_Fold("Siege Devourer") Then $l_i = Story_FindByModel($MODEL_SIEGE_DEVOURER)
+	If $l_i = 0 And Story_Fold($a_s_Name) = Story_Fold("Jalis Ironhammer") Then $l_i = Story_FindByModel($MODEL_JALIS)
 	If $l_i = 0 Then $l_i = Story_FindQuestNpc(1800)
 	Return $l_i
 EndFunc
@@ -964,7 +1230,14 @@ Func Story_DialogName($a_s_Name, $a_s_Ids)
 		If Not Story_Interact($l_i) Then Return False
 	EndIf
 	Sleep(400)
-	Story_SendDialogs($a_s_Ids)
+	; Bonwor's training talk is two steps: What Must Be Done, then Let's Rumble.
+	If $a_s_Name = "Bonwor Fierceblade" And $a_s_Ids = "0x15,0x84" Then
+		Story_SendDialogs("0x15")
+		Sleep(900)
+		Story_SendDialogs("0x84")
+	Else
+		Story_SendDialogs($a_s_Ids)
+	EndIf
 	Story_WaitCinematic(2500, 120000)
 	Return True
 EndFunc
@@ -1182,18 +1455,40 @@ Func Story_UseScryingPool()
 		Out("[Move] Scrying pool was not found")
 		Return False
 	EndIf
-	Story_Interact($l_i_Pool)
-	Sleep(500)
-	Local $l_ai[6] = [0x839104, 0x64C, 0x64E, 0x63A, 0x63C, 0x63F]
-	Local $i
-	For $i = 0 To 5
-		If Story_PlayingCinematic() Or Map_GetMapID() <> $MAP_HOM Then ExitLoop
-		Ui_Dialog($l_ai[$i])
-		Sleep(800)
+	Local $l_i_Try
+	For $l_i_Try = 1 To 2
+		If $g_b_StoryPaused Then Return False
+		Story_Interact($l_i_Pool)
+		Sleep(1000)
+		; Against the Destroyers' pages can sit in front of the pool's buttons.
+		Local $l_ai[5] = [$DIALOG_DESTROYERS_STEP, $DIALOG_DESTROYERS_STEP, $DIALOG_DESTROYERS_STEP, $DIALOG_POOL_LOOK, $DIALOG_POOL_OPEN]
+		Local $i
+		For $i = 0 To 4
+			If Story_PoolVisionStarted() Then ExitLoop
+			Out("[Dialog] 0x" & Hex($l_ai[$i], 6))
+			Ui_Dialog($l_ai[$i])
+			Sleep(1000)
+		Next
+		Local $l_h = TimerInit()
+		While Not Story_PoolVisionStarted() And TimerDiff($l_h) < 8000
+			If $g_b_StoryPaused Then Return False
+			Sleep(200)
+		WEnd
+		If Story_PoolVisionStarted() Then
+			Out("[Move] The scrying pool's vision has started.")
+			ExitLoop
+		EndIf
+		Out("[Move] The scrying pool's vision did not start (try " & $l_i_Try & " of 2).")
 	Next
-	Story_WaitCinematic(10000, 180000)
+	If Not Story_PoolVisionStarted() Then Return False
+	Sleep(1500)
+	Story_SettleCinematics(3000, 240000)
 	If Map_GetMapID() <> $MAP_HOM Then Map_WaitMapLoading($MAP_HOM, -1, 30000)
 	Return Story_WaitReady()
+EndFunc
+
+Func Story_PoolVisionStarted()
+	Return Story_PlayingCinematic() Or Map_GetInstanceInfo("IsLoading") Or Map_GetMapID() <> $MAP_HOM
 EndFunc
 
 Func Story_ProgressPath()
