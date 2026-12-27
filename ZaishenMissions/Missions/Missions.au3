@@ -838,6 +838,20 @@ EndFunc
 ; False if dead, stopped, out of the map, or no progress.
 Global Const $MSN_M_UNSTICK_TRIES = 4
 Global Const $MSN_M_NO_PROGRESS_MS = 5 * 60000 ; fights excluded
+; A mission walk's fight (Msn_WalkFight)
+Global Const $MSN_PACK_ROUNDS = 8 ; UAI fights at the one anchor
+Global Const $MSN_PACK_AHEAD = 6 ; route segments past the waypoint that still count as the route
+Global Const $MSN_PACK_CHASE = 250 ; a foe moved this far toward the party: chasing it
+Global Const $MSN_PACK_LEFT_MS = 30000 ; foes left behind are passed by this long
+Global Const $MSN_PACK_FIGHTS = 3 ; repeat fights at one waypoint before the next is fought out in full
+Global $g_b_MsnPackOn = False ; Msn_MissionFightExit checks the pack
+Global $g_f_MsnPackX = 0, $g_f_MsnPackY = 0, $g_i_MsnPackR = 0, $g_s_MsnPackAt = ""
+Global $g_a_MsnPack[0][4] ; foe id, where first seen (X, Y), in the pack
+Global $g_h_MsnPackCall = 0
+Global $g_a_MsnPackRoute[0][2] ; the waypoint and the next few after it
+Global $g_a_MsnLeft[0][3] ; foe left behind: id, where it stood (X, Y)
+Global $g_h_MsnLeft = 0, $g_i_MsnLeftMap = 0
+Global $g_a_MsnHurt[0][2], $g_h_MsnHurt = 0 ; party member id and health last read; when one was last hurt
 Func Msn_MissionWalk(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_s_Name, $a_i_Aggro = $MSN_M_FIGHT_RANGE, $a_s_AtPoint = "")
     Local $l_i_Map = Map_GetMapID()
     Local $l_i_Step = $a_i_To >= $a_i_From ? 1 : -1
@@ -858,6 +872,7 @@ Func Msn_MissionWalk(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_s_Name, $a_i_
         $g_s_MsnMAt = $a_s_Name & " waypoint " & ($l_i_Idx + 1)
         Msn_Log($g_s_MsnMAt & " (" & $l_f_X & ", " & $l_f_Y & ")")
         Local $l_h_Point = TimerInit(), $l_h_Stuck = TimerInit(), $l_b_Skipped = False, $l_i_Tries = 0, $l_i_MovingStill = 0
+        Local $l_i_Fights = 0
         $g_b_MsnPointReached = False
         Local $l_f_LastX = Agent_GetAgentInfo(-2, "X"), $l_f_LastY = Agent_GetAgentInfo(-2, "Y")
         ; Skip an unreachable point after 60 s, longer for a far one
@@ -882,8 +897,15 @@ Func Msn_MissionWalk(Const ByRef $a_a_Path, $a_i_From, $a_i_To, $a_s_Name, $a_i_
                 $l_h_Stuck = TimerInit()
                 ContinueLoop
             EndIf
-            If Msn_FoesToFight($a_i_Aggro) > 0 Then
-                Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $a_i_Aggro)
+            If Msn_WalkFoes($a_i_Aggro) > 0 Then
+                If Msn_PackAllowed() Then
+                    Local $l_i_RouteTo = $a_i_To
+                    If $l_i_Step = 1 And $g_i_MsnAheadTo > $a_i_To Then $l_i_RouteTo = $g_i_MsnAheadTo
+                    Msn_PackRoute($a_a_Path, $l_i_Idx, $l_i_RouteTo, $l_i_Step)
+                    If Msn_WalkFight($a_i_Aggro, $l_i_Fights) Then $l_i_Fights += 1
+                Else
+                    Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $a_i_Aggro)
+                EndIf
                 Local $l_i_Upto = $a_i_To
                 If $l_i_Step = 1 And $g_i_MsnAheadTo > $a_i_To Then $l_i_Upto = $g_i_MsnAheadTo
                 Local $l_i_Ahead = Msn_MissionAhead($a_a_Path, $l_i_Idx, $l_i_Upto, $l_i_Step)
@@ -1029,7 +1051,7 @@ Func Msn_MissionSkipCinematic()
 EndFunc
 
 ; Fights at the spot via UAI, then loots (calling UAI directly skips the engine's pickup). Logs once per place.
-Func Msn_MissionFight($a_f_X, $a_f_Y, $a_i_Range = $MSN_M_FIGHT_RANGE)
+Func Msn_MissionFight($a_f_X, $a_f_Y, $a_i_Range = $MSN_M_FIGHT_RANGE, $a_b_Pack = False)
     If $g_s_MsnFightHook <> "" Then Return Call($g_s_MsnFightHook, $a_f_X, $a_f_Y, $a_i_Range)
     If Msn_MissionDown() Then Return
     If $g_s_MsnMAt <> $g_s_MsnMFought Then
@@ -1067,13 +1089,17 @@ Func Msn_MissionFight($a_f_X, $a_f_Y, $a_i_Range = $MSN_M_FIGHT_RANGE)
     If $g_b_MsnFormations Then Msn_FormFight($a_i_Range)
     $g_b_MsnFightGaveUp = False
     If $g_s_MsnBarHook <> "" Then Call($g_s_MsnBarHook)
+    Local $l_b_PackWas = $g_b_MsnPackOn
+    $g_b_MsnPackOn = $a_b_Pack
     UAI_Fight($a_f_X, $a_f_Y, $a_i_Range, $a_i_Range + 300, $g_i_FinisherMode, False, $l_v_Targets, False, "Msn_MissionFightExit")
+    $g_b_MsnPackOn = $l_b_PackWas
     If $g_b_MsnFightGaveUp Then Msn_GiveUpFoes($a_i_Range)
     Msn_BackToParty($a_i_Range, $a_f_X, $a_f_Y)
     If $g_b_MsnFormed And Not $g_b_MsnFormHeld And GetNumberOfFoesInRangeOfAgent(-2, $a_i_Range) = 0 Then Msn_FormClear()
     If Msn_MissionDown() Or Msn_ShouldStop() Then Return
     ; No loot with a tight range: only passing through
     If Not $g_b_MsnNoLoot And $a_i_Range >= $MSN_M_FIGHT_RANGE And GetNumberOfFoesInRangeOfAgent(-2, $a_i_Range) = 0 Then PickUpLoot()
+    If $a_b_Pack And GetNumberOfFoesInRangeOfAgent(-2, $a_i_Range) > 0 Then Return ; foes left behind: no wandering for gold
     If $a_i_Range >= $MSN_M_FIGHT_RANGE Then Msn_PickGold()
 EndFunc
 
@@ -1178,8 +1204,450 @@ Func Msn_MissionFightExit()
     EndIf
     ; A monk boss came into range: restart the fight so it's targeted first
     If $g_b_MsnMonkBossFirst And $g_i_MsnBossTried = 0 And Msn_MonkBoss($g_i_Vanquisher_FightRange) <> 0 Then Return True
+    If $g_b_MsnPackOn And Msn_PackAllowed() And Msn_PackTick() Then Return True
     ; Only ignored models left: UAI's own count still includes them
     Return UBound($g_a_Vanquisher_IgnoreModels) > 0 And GetNumberOfFoesInRangeOfAgent(-2, $g_i_Vanquisher_FightRange) = 0
+EndFunc
+
+; ---- A mission walk's fight (Msn_WalkFight) ----
+; Anchored where the walk met the foes. The foes first in range are the pack; others join only by coming close to the
+; anchor, attacking from near it or chasing the party. Once the pack's done the walk goes back to its route, and the
+; foes left behind aren't stopped for again unless they come after the party.
+; Not where a mission has its own fight, leash or held formation
+Func Msn_PackAllowed()
+    Return $g_s_MsnFightHook = "" And $g_i_MsnLeashR = 0 And $g_b_MsnFormFollow And Not $g_b_MsnFormHeld
+EndFunc
+
+Func Msn_PackReset()
+    $g_b_MsnPackOn = False
+    $g_s_MsnPackAt = ""
+    ReDim $g_a_MsnPack[0][4]
+    ReDim $g_a_MsnPackRoute[0][2]
+    Msn_LeftClear()
+    ReDim $g_a_MsnHurt[0][2]
+    $g_h_MsnHurt = 0
+EndFunc
+
+Func Msn_LeftClear()
+    ReDim $g_a_MsnLeft[0][3]
+    $g_h_MsnLeft = 0
+EndFunc
+
+Func Msn_PackFoe($a_i_ID)
+    If $a_i_ID <= 0 Or Agent_GetAgentPtr($a_i_ID) = 0 Or Not Agent_GetAgentInfo($a_i_ID, "IsLivingType") Then Return False
+    If Not EnemyFilter($a_i_ID) Then Return False
+    Return Not StringInStr($g_s_MsnGaveUpFoes, "|" & $a_i_ID & "|")
+EndFunc
+
+; Us and the living heroes: id, X, Y
+Func Msn_PackParty()
+    Local $l_i_Heroes = Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
+    Local $l_a_Party[$l_i_Heroes + 1][3], $l_i_N = 0
+    For $l_i_Hero = 0 To $l_i_Heroes
+        Local $l_i_Agent = $l_i_Hero = 0 ? Agent_GetMyID() : Party_GetMyPartyHeroInfo($l_i_Hero, "AgentID")
+        If $l_i_Agent = 0 Or Agent_GetAgentInfo($l_i_Agent, "IsDead") Then ContinueLoop
+        ; Heroes a mission flagged far off aren't this fight's party
+        If $l_i_Hero > 0 And Agent_GetDistance($l_i_Agent) > 2500 Then ContinueLoop
+        $l_a_Party[$l_i_N][0] = $l_i_Agent
+        $l_a_Party[$l_i_N][1] = Agent_GetAgentInfo($l_i_Agent, "X")
+        $l_a_Party[$l_i_N][2] = Agent_GetAgentInfo($l_i_Agent, "Y")
+        $l_i_N += 1
+    Next
+    ReDim $l_a_Party[$l_i_N][3]
+    Return $l_a_Party
+EndFunc
+
+; Row of the party member nearest (X, Y), -1 if none
+Func Msn_PackNearest(Const ByRef $a_a_Party, $a_f_X, $a_f_Y)
+    Local $l_i_Best = -1, $l_f_Best = 0
+    For $l_i_Idx = 0 To UBound($a_a_Party) - 1
+        Local $l_f_D = ComputeDistance($a_f_X, $a_f_Y, $a_a_Party[$l_i_Idx][1], $a_a_Party[$l_i_Idx][2])
+        If $l_i_Best < 0 Or $l_f_D < $l_f_Best Then
+            $l_i_Best = $l_i_Idx
+            $l_f_Best = $l_f_D
+        EndIf
+    Next
+    Return $l_i_Best
+EndFunc
+
+; Whether a party member lost health in the last 3 s
+Func Msn_PackHurt(Const ByRef $a_a_Party)
+    Local $l_a_Now[UBound($a_a_Party)][2]
+    For $l_i_Idx = 0 To UBound($a_a_Party) - 1
+        Local $l_f_HP = Agent_GetAgentInfo($a_a_Party[$l_i_Idx][0], "HP")
+        $l_a_Now[$l_i_Idx][0] = $a_a_Party[$l_i_Idx][0]
+        $l_a_Now[$l_i_Idx][1] = $l_f_HP
+        For $l_i_Was = 0 To UBound($g_a_MsnHurt) - 1
+            If $g_a_MsnHurt[$l_i_Was][0] = $a_a_Party[$l_i_Idx][0] And $l_f_HP < $g_a_MsnHurt[$l_i_Was][1] - 0.02 Then $g_h_MsnHurt = TimerInit()
+        Next
+    Next
+    $g_a_MsnHurt = $l_a_Now
+    Return $g_h_MsnHurt <> 0 And TimerDiff($g_h_MsnHurt) < 3000
+EndFunc
+
+; A foe that has come $MSN_PACK_CHASE toward the party from where it was seen and is within $a_i_Range of it
+Func Msn_PackChasing(Const ByRef $a_a_Party, $a_f_FromX, $a_f_FromY, $a_f_X, $a_f_Y, $a_i_Range)
+    Local $l_i_M = Msn_PackNearest($a_a_Party, $a_f_X, $a_f_Y)
+    If $l_i_M < 0 Then Return False
+    Local $l_f_Now = ComputeDistance($a_f_X, $a_f_Y, $a_a_Party[$l_i_M][1], $a_a_Party[$l_i_M][2])
+    If $l_f_Now > $a_i_Range Then Return False
+    Return ComputeDistance($a_f_FromX, $a_f_FromY, $a_a_Party[$l_i_M][1], $a_a_Party[$l_i_M][2]) - $l_f_Now > $MSN_PACK_CHASE
+EndFunc
+
+Func Msn_PackRow($a_i_ID)
+    For $l_i_Idx = 0 To UBound($g_a_MsnPack) - 1
+        If $g_a_MsnPack[$l_i_Idx][0] = $a_i_ID Then Return $l_i_Idx
+    Next
+    Return -1
+EndFunc
+
+Func Msn_PackIn($a_i_ID)
+    Local $l_i_Row = Msn_PackRow($a_i_ID)
+    Return $l_i_Row >= 0 And $g_a_MsnPack[$l_i_Row][3]
+EndFunc
+
+; Updates the pack; returns the pack foe nearest us still in the fight, or 0
+Func Msn_PackUpdate()
+    Local $l_a_Agents = Agent_GetAgentArray($GC_I_AGENT_TYPE_LIVING)
+    If Not IsArray($l_a_Agents) Then Return 0
+    Local $l_a_Party = Msn_PackParty()
+    If UBound($l_a_Party) = 0 Then Return 0
+    Local $l_b_Hurt = Msn_PackHurt($l_a_Party)
+    Local $l_i_R = $g_i_MsnPackR, $l_i_Best = 0, $l_f_Best = 0
+    For $l_i_Idx = 1 To $l_a_Agents[0]
+        Local $l_p_Agent = $l_a_Agents[$l_i_Idx]
+        If Not EnemyFilter($l_p_Agent) Then ContinueLoop
+        Local $l_f_X = Agent_GetAgentInfo($l_p_Agent, "X"), $l_f_Y = Agent_GetAgentInfo($l_p_Agent, "Y")
+        Local $l_f_Anchor = ComputeDistance($g_f_MsnPackX, $g_f_MsnPackY, $l_f_X, $l_f_Y)
+        If $l_f_Anchor > $l_i_R + 1500 Then ContinueLoop
+        Local $l_i_ID = Agent_GetAgentInfo($l_p_Agent, "ID")
+        If StringInStr($g_s_MsnGaveUpFoes, "|" & $l_i_ID & "|") Then ContinueLoop
+        Local $l_i_Row = Msn_PackRow($l_i_ID)
+        If $l_i_Row < 0 Then
+            $l_i_Row = UBound($g_a_MsnPack)
+            ReDim $g_a_MsnPack[$l_i_Row + 1][4]
+            $g_a_MsnPack[$l_i_Row][0] = $l_i_ID
+            $g_a_MsnPack[$l_i_Row][1] = $l_f_X
+            $g_a_MsnPack[$l_i_Row][2] = $l_f_Y
+            $g_a_MsnPack[$l_i_Row][3] = False
+        EndIf
+        Local $l_b_Chase = Msn_PackChasing($l_a_Party, $g_a_MsnPack[$l_i_Row][1], $g_a_MsnPack[$l_i_Row][2], $l_f_X, $l_f_Y, $l_i_R)
+        If Not $g_a_MsnPack[$l_i_Row][3] Then
+            Local $l_b_Join = $l_f_Anchor <= $l_i_R Or ($l_b_Chase And $l_f_Anchor <= $l_i_R + 800)
+            If Not $l_b_Join And $l_f_Anchor <= $l_i_R + 300 Then
+                If Agent_GetAgentInfo($l_p_Agent, "IsAttacking") Then $l_b_Join = True
+                If UBound($g_a_MsnPriorityModels) > 0 And _Vanquisher_IDInList($g_a_MsnPriorityModels, Agent_GetAgentInfo($l_p_Agent, "PlayerNumber")) Then $l_b_Join = True
+            EndIf
+            ; Hitting the party from just past the anchor's reach
+            If Not $l_b_Join And $l_b_Hurt And $l_f_Anchor <= $l_i_R + 500 And (Agent_GetAgentInfo($l_p_Agent, "IsAttacking") Or Agent_GetAgentInfo($l_p_Agent, "IsCasting")) Then
+                Local $l_i_M = Msn_PackNearest($l_a_Party, $l_f_X, $l_f_Y)
+                If ComputeDistance($l_f_X, $l_f_Y, $l_a_Party[$l_i_M][1], $l_a_Party[$l_i_M][2]) <= $l_i_R Then $l_b_Join = True
+            EndIf
+            If Not $l_b_Join Then ContinueLoop
+            $g_a_MsnPack[$l_i_Row][3] = True
+        EndIf
+        ; Ran well off: no longer this fight's, unless it's coming at us
+        If $l_f_Anchor > $l_i_R + 500 And Not ($l_b_Chase And $l_f_Anchor <= $l_i_R + 1000) Then ContinueLoop
+        Local $l_f_D = Agent_GetDistance($l_p_Agent)
+        If $l_i_Best = 0 Or $l_f_D < $l_f_Best Then
+            $l_i_Best = $l_i_ID
+            $l_f_Best = $l_f_D
+        EndIf
+    Next
+    Return $l_i_Best
+EndFunc
+
+; Each fight turn of a walk's fight. True once the pack's done.
+Func Msn_PackTick()
+    Local $l_i_Foe = Msn_PackUpdate()
+    If $l_i_Foe = 0 Then Return True
+    ; Keep our attacks on the pack while one of it is in reach
+    If $g_i_ForceTarget = 0 And Agent_GetDistance($l_i_Foe) <= $g_i_MsnPackR And ($g_i_AttackTarget = 0 Or Not Msn_PackIn($g_i_AttackTarget) Or Not Msn_PackFoe($g_i_AttackTarget)) Then _
+            $g_i_AttackTarget = $l_i_Foe
+    Msn_PackCall($l_i_Foe)
+    Return False
+EndFunc
+
+; Calls a target for the heroes when none is called: UAI calls only the first auto-attack target of a fight
+Func Msn_PackCall($a_i_Foe)
+    If $g_h_MsnPackCall <> 0 And TimerDiff($g_h_MsnPackCall) < 1500 Then Return
+    Local $l_i_Called = $g_i_LastCalledTarget, $l_i_Me = Agent_GetAgentInfo(-2, "LoginNumber")
+    For $l_i_Idx = 1 To Party_GetMyPartyInfo("ArrayPlayerPartyMemberSize")
+        If Party_GetMyPartyPlayerMemberInfo($l_i_Idx, "LoginNumber") = $l_i_Me Then $l_i_Called = Party_GetMyPartyPlayerMemberInfo($l_i_Idx, "CalledTargetID")
+    Next
+    Local $l_i_Want = $g_i_ForceTarget <> 0 ? $g_i_ForceTarget : $g_i_AttackTarget
+    If Not Msn_PackFoe($l_i_Want) Or Agent_GetDistance($l_i_Want) > $g_i_MsnPackR Then $l_i_Want = $a_i_Foe
+    If Agent_GetDistance($l_i_Want) > $g_i_MsnPackR Then Return
+    If Msn_PackFoe($l_i_Called) And (Msn_PackIn($l_i_Called) Or $l_i_Called = $g_i_ForceTarget) Then Return
+    If $l_i_Called = $l_i_Want Then Return
+    $g_h_MsnPackCall = TimerInit()
+    Agent_CallTarget($l_i_Want)
+    $g_i_LastCalledTarget = $l_i_Want
+EndFunc
+
+; Walks toward (X, Y) till within $a_i_Near, $a_i_Ms at most. With $a_b_Watch, stops for a foe to fight.
+Func Msn_PackStepTo($a_f_X, $a_f_Y, $a_i_Near, $a_i_Ms, $a_b_Watch = False)
+    Local $l_h_Step = TimerInit(), $l_i_Map = Map_GetMapID()
+    Msn_PathClear()
+    While Agent_GetDistanceToXY($a_f_X, $a_f_Y) > $a_i_Near And TimerDiff($l_h_Step) < $a_i_Ms
+        If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $l_i_Map Or Game_GetGameInfo("IsCinematic") Then ExitLoop
+        If $a_b_Watch And Msn_WalkFoes($g_i_MsnPackR) > 0 Then ExitLoop
+        Msn_PathStep($a_f_X, $a_f_Y)
+        Sleep(200)
+    WEnd
+    Msn_PathClear()
+EndFunc
+
+; Remembers the waypoint $a_i_Idx and the next few of the walk's route
+Func Msn_PackRoute(Const ByRef $a_a_Path, $a_i_Idx, $a_i_To, $a_i_Step)
+    ReDim $g_a_MsnPackRoute[0][2]
+    For $l_i_K = 0 To $MSN_PACK_AHEAD
+        Local $l_i_Pt = $a_i_Idx + $l_i_K * $a_i_Step
+        If ($a_i_Step = 1 And $l_i_Pt > $a_i_To) Or ($a_i_Step = -1 And $l_i_Pt < $a_i_To) Then ExitLoop
+        If $l_i_Pt < 0 Or $l_i_Pt >= UBound($a_a_Path) Then ExitLoop
+        ReDim $g_a_MsnPackRoute[$l_i_K + 1][2]
+        $g_a_MsnPackRoute[$l_i_K][0] = $a_a_Path[$l_i_Pt][0]
+        $g_a_MsnPackRoute[$l_i_K][1] = $a_a_Path[$l_i_Pt][1]
+    Next
+EndFunc
+
+; A fight met on a walk, $a_i_Repeats the repeat fights so far at this waypoint. True for a repeat.
+Func Msn_WalkFight($a_i_Range, $a_i_Repeats)
+    Local $l_i_Map = Map_GetMapID()
+    Local $l_f_MyX = Agent_GetAgentInfo(-2, "X"), $l_f_MyY = Agent_GetAgentInfo(-2, "Y")
+    ; Again at this waypoint while foes left behind are about: the same anchor
+    Local $l_b_Again = $g_s_MsnPackAt = $g_s_MsnMAt And $g_h_MsnLeft <> 0 And Agent_GetDistanceToXY($g_f_MsnPackX, $g_f_MsnPackY) <= $a_i_Range + 500
+    If $l_b_Again And Agent_GetDistanceToXY($g_f_MsnPackX, $g_f_MsnPackY) > $a_i_Range / 2 And Msn_PackOffRoute($l_f_MyX, $l_f_MyY) <= 300 Then $l_b_Again = False
+    ; Foes keep coming back at this waypoint: fight them out in full, then on
+    If $l_b_Again And $a_i_Repeats >= $MSN_PACK_FIGHTS Then
+        Msn_LeftClear()
+        Msn_Log("Foes keep coming at " & $g_s_MsnMAt & " — fighting them out here.")
+        For $l_i_Go = 1 To 3
+            Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $a_i_Range)
+            If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $l_i_Map Then Return True
+            If $g_b_MsnFightGaveUp Or Msn_FoesToFight($a_i_Range) = 0 Then ExitLoop
+        Next
+        If Msn_FoesToFight($a_i_Range) > 0 Then Msn_GiveUpFoes($a_i_Range)
+        Msn_Log("Fight over near " & $g_s_MsnMAt & " — back to the route.")
+        Return True
+    EndIf
+    Msn_PackFight($a_i_Range, $l_i_Map, $l_f_MyX, $l_f_MyY, $l_b_Again)
+    ; Cut short (cinematic, a mission's own fight or leash, down): nothing of it carries on
+    $g_b_MsnPackOn = False
+    ReDim $g_a_MsnPack[0][4]
+    If $g_h_MsnLeft = 0 Or Not Msn_PackAllowed() Or Game_GetGameInfo("IsCinematic") Or Map_GetMapID() <> $l_i_Map Then Msn_PackReset()
+    Return $l_b_Again
+EndFunc
+
+Func Msn_PackFight($a_i_Range, $a_i_Map, $a_f_MyX, $a_f_MyY, $a_b_Again)
+    Local $l_a_Was = $g_a_MsnLeft
+    Msn_LeftClear()
+    If Not $a_b_Again Then
+        $g_f_MsnPackX = $a_f_MyX
+        $g_f_MsnPackY = $a_f_MyY
+        $g_s_MsnPackAt = $g_s_MsnMAt
+    EndIf
+    $g_i_MsnPackR = $a_i_Range
+    ReDim $g_a_MsnPack[0][4]
+    $g_h_MsnPackCall = 0
+    Msn_PackUpdate()
+    ; The rest of the first pack, standing just behind those in range; on a repeat, whoever came after us
+    For $l_i_Row = 0 To UBound($g_a_MsnPack) - 1
+        If $g_a_MsnPack[$l_i_Row][3] Then ContinueLoop
+        Local $l_f_FX = $g_a_MsnPack[$l_i_Row][1], $l_f_FY = $g_a_MsnPack[$l_i_Row][2]
+        If $a_b_Again Then
+            If ComputeDistance($a_f_MyX, $a_f_MyY, $l_f_FX, $l_f_FY) > $a_i_Range + 500 Then ContinueLoop
+            Local $l_b_Left = False
+            For $l_i_L = 0 To UBound($l_a_Was) - 1
+                If $l_a_Was[$l_i_L][0] <> $g_a_MsnPack[$l_i_Row][0] Then ContinueLoop
+                $l_b_Left = True
+                $g_a_MsnPack[$l_i_Row][1] = $l_a_Was[$l_i_L][1]
+                $g_a_MsnPack[$l_i_Row][2] = $l_a_Was[$l_i_L][2]
+            Next
+            If (Not $l_b_Left And ComputeDistance($a_f_MyX, $a_f_MyY, $l_f_FX, $l_f_FY) <= $a_i_Range) Or ComputeDistance($a_f_MyX, $a_f_MyY, $l_f_FX, $l_f_FY) <= $a_i_Range / 2 Or _
+                    ComputeDistance($g_a_MsnPack[$l_i_Row][1], $g_a_MsnPack[$l_i_Row][2], $l_f_FX, $l_f_FY) > $MSN_PACK_CHASE Or _
+                    Agent_GetAgentInfo($g_a_MsnPack[$l_i_Row][0], "IsAttacking") Or Agent_GetAgentInfo($g_a_MsnPack[$l_i_Row][0], "IsCasting") Then _
+                    $g_a_MsnPack[$l_i_Row][3] = True
+            ContinueLoop
+        EndIf
+        If ComputeDistance($g_f_MsnPackX, $g_f_MsnPackY, $l_f_FX, $l_f_FY) > $a_i_Range + 200 Then ContinueLoop
+        For $l_i_In = 0 To UBound($g_a_MsnPack) - 1
+            If Not $g_a_MsnPack[$l_i_In][3] Or ComputeDistance($g_f_MsnPackX, $g_f_MsnPackY, $g_a_MsnPack[$l_i_In][1], $g_a_MsnPack[$l_i_In][2]) > $a_i_Range Then ContinueLoop
+            If ComputeDistance($l_f_FX, $l_f_FY, $g_a_MsnPack[$l_i_In][1], $g_a_MsnPack[$l_i_In][2]) <= 300 Then
+                $g_a_MsnPack[$l_i_Row][3] = True
+                ExitLoop
+            EndIf
+        Next
+    Next
+    If Msn_PackUpdate() = 0 Then
+        ; Nothing in the anchor's reach: what came after us is fought from here
+        $g_f_MsnPackX = $a_f_MyX
+        $g_f_MsnPackY = $a_f_MyY
+        ReDim $g_a_MsnPack[0][4]
+        If Msn_PackUpdate() = 0 Then
+            Msn_MissionFight($a_f_MyX, $a_f_MyY, $a_i_Range)
+            If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $a_i_Map Then Return
+            Msn_LeftMark($a_i_Range)
+            Return
+        EndIf
+    EndIf
+    $g_b_MsnFightGaveUp = False
+    Local $l_i_Foe = 0, $l_i_Round = 0
+    While $l_i_Round < $MSN_PACK_ROUNDS
+        $l_i_Round += 1
+        ; UAI won't fight from beyond its range of the anchor
+        If Agent_GetDistanceToXY($g_f_MsnPackX, $g_f_MsnPackY) > $a_i_Range - 100 Then Msn_PackStepTo($g_f_MsnPackX, $g_f_MsnPackY, $a_i_Range * 0.6, 6000)
+        If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $a_i_Map Then Return
+        Msn_MissionFight($g_f_MsnPackX, $g_f_MsnPackY, $a_i_Range, True)
+        If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $a_i_Map Or Not Map_GetInstanceInfo("IsExplorable") Then Return
+        If $g_b_MsnFightGaveUp Or Not Msn_PackAllowed() Or Game_GetGameInfo("IsCinematic") Then Return
+        If Not $g_b_Vanquisher_CombatAIReady Then
+            Sleep(500)
+            If $l_i_Round >= 3 Then Return
+            ContinueLoop
+        EndIf
+        $l_i_Foe = Msn_PackUpdate()
+        If $l_i_Foe = 0 Then ExitLoop
+        ; The pack's out of our reach from here: up toward it, staying within range of the anchor
+        If GetNumberOfFoesInRangeOfAgent(-2, $a_i_Range) = 0 Then
+            Local $l_f_TX = Agent_GetAgentInfo($l_i_Foe, "X") - $g_f_MsnPackX, $l_f_TY = Agent_GetAgentInfo($l_i_Foe, "Y") - $g_f_MsnPackY
+            Local $l_f_Len = Sqrt($l_f_TX ^ 2 + $l_f_TY ^ 2), $l_f_Go = $l_f_Len - $a_i_Range * 0.5
+            If $l_f_Go > $a_i_Range * 0.7 Then $l_f_Go = $a_i_Range * 0.7
+            If $l_f_Len > 1 And $l_f_Go > 0 Then Msn_PackStepTo($g_f_MsnPackX + $l_f_TX / $l_f_Len * $l_f_Go, $g_f_MsnPackY + $l_f_TY / $l_f_Len * $l_f_Go, 150, 5000)
+            If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $a_i_Map Then Return
+        EndIf
+    WEnd
+    If $l_i_Foe <> 0 Then
+        ; Still not done after every round: fought out from the anchor rather than walked away from
+        Msn_Log("The fight at " & $g_s_MsnMAt & " is still going — finishing it from where it started.")
+        If Agent_GetDistanceToXY($g_f_MsnPackX, $g_f_MsnPackY) > $a_i_Range - 100 Then Msn_PackStepTo($g_f_MsnPackX, $g_f_MsnPackY, $a_i_Range * 0.6, 6000)
+        Msn_MissionFight($g_f_MsnPackX, $g_f_MsnPackY, $a_i_Range)
+        If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $a_i_Map Or Not Map_GetInstanceInfo("IsExplorable") Then Return
+        ; Still being hit: one more fight where we stand before walking on
+        Local $l_a_Party = Msn_PackParty()
+        If UBound($l_a_Party) > 0 And Msn_PackHurt($l_a_Party) And Msn_FoesToFight($a_i_Range) > 0 Then
+            Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $a_i_Range)
+            If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $a_i_Map Or Not Map_GetInstanceInfo("IsExplorable") Then Return
+        EndIf
+    EndIf
+    Local $l_i_Left = Msn_LeftMark($a_i_Range)
+    Msn_Log("Fight over near " & $g_s_MsnMAt & ($l_i_Left > 0 ? ", " & $l_i_Left & ($l_i_Left = 1 ? " foe" : " foes") & " left behind" : "") & " — back to the route.")
+    If $g_b_MsnFormed And Not $g_b_MsnFormHeld Then Msn_FormClear()
+    ; Off the route: back to where the fight started first
+    If Agent_GetDistanceToXY($g_f_MsnPackX, $g_f_MsnPackY) > 300 And Msn_PackOffRoute(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y")) > 300 Then _
+            Msn_PackStepTo($g_f_MsnPackX, $g_f_MsnPackY, 250, 8000, True)
+EndFunc
+
+; How far (X, Y) is from the route: the anchor to the waypoint and on along the next few
+Func Msn_PackOffRoute($a_f_X, $a_f_Y)
+    Local $l_f_Best = ComputeDistance($a_f_X, $a_f_Y, $g_f_MsnPackX, $g_f_MsnPackY)
+    Local $l_f_FromX = $g_f_MsnPackX, $l_f_FromY = $g_f_MsnPackY
+    For $l_i_K = 0 To UBound($g_a_MsnPackRoute) - 1
+        Local $l_f_ToX = $g_a_MsnPackRoute[$l_i_K][0], $l_f_ToY = $g_a_MsnPackRoute[$l_i_K][1]
+        Local $l_f_DX = $l_f_ToX - $l_f_FromX, $l_f_DY = $l_f_ToY - $l_f_FromY
+        Local $l_f_Len2 = $l_f_DX ^ 2 + $l_f_DY ^ 2, $l_f_T = 0
+        If $l_f_Len2 > 1 Then $l_f_T = (($a_f_X - $l_f_FromX) * $l_f_DX + ($a_f_Y - $l_f_FromY) * $l_f_DY) / $l_f_Len2
+        If $l_f_T < 0 Then $l_f_T = 0
+        If $l_f_T > 1 Then $l_f_T = 1
+        Local $l_f_D = ComputeDistance($a_f_X, $a_f_Y, $l_f_FromX + $l_f_DX * $l_f_T, $l_f_FromY + $l_f_DY * $l_f_T)
+        If $l_f_D < $l_f_Best Then $l_f_Best = $l_f_D
+        $l_f_FromX = $l_f_ToX
+        $l_f_FromY = $l_f_ToY
+    Next
+    Return $l_f_Best
+EndFunc
+
+; A foe ahead of the anchor and near the route: the next pack the walk meets
+Func Msn_PackAhead($a_f_X, $a_f_Y, $a_i_Range)
+    If UBound($g_a_MsnPackRoute) = 0 Then Return False
+    Local $l_f_DX = $g_a_MsnPackRoute[0][0] - $g_f_MsnPackX, $l_f_DY = $g_a_MsnPackRoute[0][1] - $g_f_MsnPackY
+    ; Right at the waypoint: the way on from it
+    If $l_f_DX ^ 2 + $l_f_DY ^ 2 < 150 ^ 2 And UBound($g_a_MsnPackRoute) > 1 Then
+        $l_f_DX = $g_a_MsnPackRoute[1][0] - $g_f_MsnPackX
+        $l_f_DY = $g_a_MsnPackRoute[1][1] - $g_f_MsnPackY
+    EndIf
+    If ($a_f_X - $g_f_MsnPackX) * $l_f_DX + ($a_f_Y - $g_f_MsnPackY) * $l_f_DY <= 0 Then Return False
+    Return Msn_PackOffRoute($a_f_X, $a_f_Y) <= $a_i_Range * 0.75
+EndFunc
+
+; Remembers the foes left standing round the fight; returns how many
+Func Msn_LeftMark($a_i_Range)
+    Msn_LeftClear()
+    Local $l_a_Agents = Agent_GetAgentArray($GC_I_AGENT_TYPE_LIVING)
+    If Not IsArray($l_a_Agents) Then Return 0
+    For $l_i_Idx = 1 To $l_a_Agents[0]
+        Local $l_p_Agent = $l_a_Agents[$l_i_Idx]
+        If Not EnemyFilter($l_p_Agent) Then ContinueLoop
+        Local $l_f_X = Agent_GetAgentInfo($l_p_Agent, "X"), $l_f_Y = Agent_GetAgentInfo($l_p_Agent, "Y")
+        If Agent_GetDistance($l_p_Agent) > $a_i_Range + 800 And ComputeDistance($g_f_MsnPackX, $g_f_MsnPackY, $l_f_X, $l_f_Y) > $a_i_Range + 800 Then ContinueLoop
+        If Msn_PackAhead($l_f_X, $l_f_Y, $a_i_Range) Then ContinueLoop
+        Local $l_i_N = UBound($g_a_MsnLeft)
+        ReDim $g_a_MsnLeft[$l_i_N + 1][3]
+        $g_a_MsnLeft[$l_i_N][0] = Agent_GetAgentInfo($l_p_Agent, "ID")
+        $g_a_MsnLeft[$l_i_N][1] = $l_f_X
+        $g_a_MsnLeft[$l_i_N][2] = $l_f_Y
+    Next
+    If UBound($g_a_MsnLeft) > 0 Then
+        $g_h_MsnLeft = TimerInit()
+        $g_i_MsnLeftMap = Map_GetMapID()
+        $g_h_MsnHurt = 0
+        Local $l_a_Party = Msn_PackParty()
+        ReDim $g_a_MsnHurt[0][2]
+        Msn_PackHurt($l_a_Party)
+    EndIf
+    Return UBound($g_a_MsnLeft)
+EndFunc
+
+; Msn_FoesToFight for a walk: foes left behind by the last fight only count if they come after the party
+Func Msn_WalkFoes($a_i_Range)
+    If $g_h_MsnLeft = 0 Or Not Msn_PackAllowed() Then Return Msn_FoesToFight($a_i_Range)
+    If TimerDiff($g_h_MsnLeft) > $MSN_PACK_LEFT_MS Or Map_GetMapID() <> $g_i_MsnLeftMap Or Agent_GetDistanceToXY($g_f_MsnPackX, $g_f_MsnPackY) > 2500 Then
+        Msn_LeftClear()
+        Return Msn_FoesToFight($a_i_Range)
+    EndIf
+    Local $l_a_Agents = Agent_GetAgentArray($GC_I_AGENT_TYPE_LIVING)
+    If Not IsArray($l_a_Agents) Then Return 0
+    Local $l_a_Party = Msn_PackParty()
+    If UBound($l_a_Party) = 0 Then Return Msn_FoesToFight($a_i_Range)
+    Local $l_b_Hurt = Msn_PackHurt($l_a_Party)
+    Local $l_i_Count = 0
+    For $l_i_Idx = 1 To $l_a_Agents[0]
+        Local $l_p_Agent = $l_a_Agents[$l_i_Idx]
+        If Not EnemyFilter($l_p_Agent) Then ContinueLoop
+        Local $l_f_D = Agent_GetDistance($l_p_Agent)
+        If $l_f_D > $a_i_Range + 500 Then ContinueLoop
+        Local $l_i_ID = Agent_GetAgentInfo($l_p_Agent, "ID")
+        If StringInStr($g_s_MsnGaveUpFoes, "|" & $l_i_ID & "|") Then ContinueLoop
+        Local $l_i_L = -1
+        For $l_i_K = 0 To UBound($g_a_MsnLeft) - 1
+            If $g_a_MsnLeft[$l_i_K][0] = $l_i_ID Then
+                $l_i_L = $l_i_K
+                ExitLoop
+            EndIf
+        Next
+        Local $l_f_X = Agent_GetAgentInfo($l_p_Agent, "X"), $l_f_Y = Agent_GetAgentInfo($l_p_Agent, "Y")
+        If $l_i_L < 0 Then
+            If $l_f_D > $a_i_Range Then ContinueLoop
+            ; A foe ahead on the route waits till we're back on it, unless it's close or coming at us
+            If $l_f_D > $a_i_Range / 2 And Msn_PackOffRoute(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y")) > 300 And _
+                    Msn_PackAhead($l_f_X, $l_f_Y, $a_i_Range) And Not Agent_GetAgentInfo($l_p_Agent, "IsAttacking") And _
+                    Not ($l_b_Hurt And Agent_GetAgentInfo($l_p_Agent, "IsCasting")) Then ContinueLoop
+            $l_i_Count += 1
+            ContinueLoop
+        EndIf
+        Local $l_i_M = Msn_PackNearest($l_a_Party, $l_f_X, $l_f_Y)
+        Local $l_f_Near = ComputeDistance($l_f_X, $l_f_Y, $l_a_Party[$l_i_M][1], $l_a_Party[$l_i_M][2])
+        Local $l_b_On = Msn_PackChasing($l_a_Party, $g_a_MsnLeft[$l_i_L][1], $g_a_MsnLeft[$l_i_L][2], $l_f_X, $l_f_Y, $a_i_Range)
+        ; Hurting the party from nearby
+        If Not $l_b_On And $l_b_Hurt And $l_f_Near <= $a_i_Range Then
+            If Agent_GetAgentInfo($l_p_Agent, "IsAttacking") Or Agent_GetAgentInfo($l_p_Agent, "IsCasting") Then $l_b_On = True
+        EndIf
+        ; Back on the route and right by it, or it has moved onto the route ahead
+        If Not $l_b_On And $l_f_D <= $a_i_Range And Msn_PackOffRoute(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y")) <= 300 And _
+                ($l_f_D <= $a_i_Range / 2 Or Msn_PackAhead($l_f_X, $l_f_Y, $a_i_Range)) Then $l_b_On = True
+        If $l_b_On Then $l_i_Count += 1
+    Next
+    Return $l_i_Count
 EndFunc
 
 ; ---- A monk boss first ($g_b_MsnMonkBossFirst, a mission's choice) ----
@@ -1549,6 +2017,7 @@ Func Msn_MissionStart()
     $g_i_MsnBossLogged = 0
     $g_b_MsnFightGaveUp = False
     $g_s_MsnGaveUpFoes = "|"
+    Msn_PackReset()
     $g_b_MsnFormations = False
     $g_i_MsnFormFoes = $MSN_FORM_FOES
     $g_s_MsnFormShape = ""
