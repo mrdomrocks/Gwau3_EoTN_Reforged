@@ -728,14 +728,6 @@ Func Story_RecoverWipe()
 	Return Story_WaitReady(60000)
 EndFunc
 
-Func Story_IsStoryOutpost($a_i_Map)
-	Local $i
-	For $i = 0 To UBound($g_a_StoryOutposts) - 1
-		If $g_a_StoryOutposts[$i][0] = $a_i_Map Then Return True
-	Next
-	Return False
-EndFunc
-
 ; Towns such as Rata Sum are travel destinations. Arrived means this map, loaded, and not an explorable.
 Func Story_ArrivedTravel($a_i_Map)
 	If Not Story_MapMatches(Map_GetMapID(), $a_i_Map) Then Return False
@@ -744,34 +736,17 @@ Func Story_ArrivedTravel($a_i_Map)
 	Return True
 EndFunc
 
-; Logs whether this character has the outpost open. Travel uses the same check.
-Func Story_LogOutpostCheck($a_i_Map)
-	$a_i_Map = Story_ResolveMap($a_i_Map)
-	If Story_MapMatches(Map_GetMapID(), $a_i_Map) Or Story_MapUnlocked($a_i_Map) Then
-		Out("[Move] Map " & $a_i_Map & " is unlocked.")
-		Return True
-	EndIf
-	Out("[Move] Map " & $a_i_Map & " is locked.")
-	Return False
-EndFunc
-
-; $a_b_Walk False: only map travel is tried, and the caller decides about walking.
-Func Story_Travel($a_i_Map, $a_s_What = "", $a_b_Walk = True)
+Func Story_Travel($a_i_Map, $a_s_What = "")
 	$a_i_Map = Story_ResolveMap($a_i_Map)
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
-	; The unlock bit can stay clear after the outpost is open, so travel is tried before any walk.
-	Local $l_b_Open = Story_LogOutpostCheck($a_i_Map)
 	If Map_GetInstanceInfo("IsExplorable") Then
 		Map_ReturnToOutpost()
 		Story_WaitReady(45000)
 		If Story_ArrivedTravel($a_i_Map) Then Return True
-		$l_b_Open = Story_LogOutpostCheck($a_i_Map)
 	EndIf
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
 	Local $l_i_Try
 	Local $l_i_Tries = 3
-	; A story outpost that refuses the first travel is walked. More district tries only keep the character standing.
-	If Story_IsStoryOutpost($a_i_Map) Then $l_i_Tries = 1
 	For $l_i_Try = 1 To $l_i_Tries
 		If $g_b_StoryPaused Then Return False
 		Story_PrepareParty($a_s_What, $a_i_Map)
@@ -798,16 +773,6 @@ Func Story_Travel($a_i_Map, $a_s_What = "", $a_b_Walk = True)
 		Out("[Move] The game did not travel. Still in map " & Map_GetMapID() & ", region " & Map_GetCharacterInfo("Region") & ", language " & Map_GetCharacterInfo("Language") & ", party of " & Story_PartySize() & ", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ", unlocked " & Story_MapUnlocked($a_i_Map) & ".")
 	Next
 	If $g_b_StoryPaused Then Return False
-	; A story outpost that refused the packet is walked now. The client command has already been ignored for Rata Sum.
-	If Story_IsStoryOutpost($a_i_Map) Then
-		If $l_b_Open Then
-			Out("[Move] Travel to map " & $a_i_Map & " failed")
-		Else
-			Out("[Move] Map " & $a_i_Map & " is still locked, and travel did not leave.")
-		EndIf
-		If $a_b_Walk And Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
-		Return False
-	EndIf
 	; The client travel command, in case the party travel packet was ignored.
 	Out("[Move] Travel to map " & $a_i_Map & " by the client command")
 	Ui_MoveMap($a_i_Map, Map_GetCharacterInfo("Region"), Map_GetCharacterInfo("Language"), 0)
@@ -818,8 +783,6 @@ Func Story_Travel($a_i_Map, $a_s_What = "", $a_b_Walk = True)
 	EndIf
 	If $g_b_StoryPaused Then Return False
 	Out("[Move] Travel to map " & $a_i_Map & " failed")
-	; A story outpost can still be reached on foot when the map travel does not leave.
-	If $a_b_Walk And Not $g_b_StoryOutpostWalk And Story_WalkToStoryOutpost($a_i_Map) Then Return True
 	Return False
 EndFunc
 
@@ -938,80 +901,6 @@ Func Story_TakeVanguardBlessing()
 		Out("[Blessing] Vanguard Patrol is not on.")
 	EndIf
 	Agent_ClearTarget()
-EndFunc
-
-; Asuran Bodyguard and its ranks.
-Func Story_AsuraBlessingOn()
-	Local $l_ai[5] = [2481, 2434, 2435, 2436, 2548]
-	Local $i
-	For $i = 0 To 4
-		If Agent_GetAgentEffectInfo(-2, $l_ai[$i]) <> 0 Then Return True
-	Next
-	Return False
-EndFunc
-
-; The Krewe Member nearest a spot, by model or by name.
-Func Story_FindKrewe($a_f_X, $a_f_Y, $a_f_Range = 1500)
-	Local $l_i_Best = 0
-	Local $l_f_Best = $a_f_Range
-	Local $l_i_Max = Agent_GetMaxAgents()
-	Local $i
-	For $i = 1 To $l_i_Max - 1
-		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
-		If Agent_GetAgentInfo($i, "Allegiance") <> $GC_I_ALLEGIANCE_NPC Then ContinueLoop
-		If Agent_GetAgentInfo($i, "IsDead") Then ContinueLoop
-		Local $l_f_Dist = Agent_GetDistanceToXY($a_f_X, $a_f_Y, $i)
-		If $l_f_Dist >= $l_f_Best Then ContinueLoop
-		Switch Number(Agent_GetAgentInfo($i, "PlayerNumber"))
-			Case 6806, 6807, 6826
-			Case Else
-				If Not StringInStr(Story_Fold(Agent_GetAgentInfo($i, "Name")), "krewemember") Then ContinueLoop
-		EndSwitch
-		$l_f_Best = $l_f_Dist
-		$l_i_Best = $i
-	Next
-	Return $l_i_Best
-EndFunc
-
-; Takes the Asuran Bodyguard blessing from the Krewe Member at a spot. The walk goes on without it if it cannot be had.
-Func Story_TakeKreweBlessing($a_s_Name, $a_f_X, $a_f_Y)
-	If Story_AsuraBlessingOn() Then
-		Out("[Blessing] Asuran Bodyguard is on.")
-		Return True
-	EndIf
-	Local $l_i_Npc = Story_FindKrewe($a_f_X, $a_f_Y)
-	If $l_i_Npc = 0 Then
-		Story_MoveTo($a_f_X, $a_f_Y, True)
-		$l_i_Npc = Story_FindKrewe($a_f_X, $a_f_Y)
-	EndIf
-	If $g_b_StoryPaused Then Return False
-	If $l_i_Npc = 0 Then
-		Out("[Blessing] The " & $a_s_Name & " was not nearby. Going on without the blessing.")
-		Return True
-	EndIf
-	Local $l_i_Try, $l_i_Wait
-	For $l_i_Try = 1 To 2
-		If $g_b_StoryPaused Then Return False
-		If Story_AsuraBlessingOn() Or Story_IsWiped() Or Agent_GetAgentPtr($l_i_Npc) = 0 Then ExitLoop
-		Out("[Blessing] Asking the " & $a_s_Name & " for Asuran Bodyguard.")
-		Story_MoveTo(Agent_GetAgentInfo($l_i_Npc, "X"), Agent_GetAgentInfo($l_i_Npc, "Y"), True)
-		If Story_Interact($l_i_Npc) Then
-			Sleep(1000)
-			Out("[Dialog] 0x84")
-			Ui_Dialog(0x84)
-			For $l_i_Wait = 1 To 8
-				Sleep(400)
-				If Story_AsuraBlessingOn() Then ExitLoop
-			Next
-		EndIf
-	Next
-	If Story_AsuraBlessingOn() Then
-		Out("[Blessing] Asuran Bodyguard is on.")
-	Else
-		Out("[Blessing] Asuran Bodyguard is not on. Going on without it.")
-	EndIf
-	Agent_ClearTarget()
-	Return Not $g_b_StoryPaused
 EndFunc
 
 ; Norn quests: in any explorable, the shrine Norn gives Norn Hunting Party after a duel.
@@ -1729,7 +1618,7 @@ Func Story_LoadProgress()
 		Next
 	WEnd
 	FileClose($l_h)
-	If $l_i_Current >= 0 Then $g_i_Step = $l_i_Current
+	If $l_i_Current >= 0 And $l_i_Current < $STORY_STEP_COUNT Then $g_i_Step = $l_i_Current
 	Return True
 EndFunc
 

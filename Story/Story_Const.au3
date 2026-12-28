@@ -4,63 +4,43 @@
 
 Global Const $STORY_STEP_ACCESS = 0
 Global Const $STORY_STEP_HUB = 1
-Global Const $STORY_STEP_GUNNAR = 2
-Global Const $STORY_STEP_LONGEYE = 3
-Global Const $STORY_STEP_SIFHALLA = 4
-Global Const $STORY_STEP_OLAFSTEAD = 5
-Global Const $STORY_STEP_UMBRAL = 6
-Global Const $STORY_STEP_VLOX = 7
-Global Const $STORY_STEP_GADDS = 8
-Global Const $STORY_STEP_RATA = 9
-Global Const $STORY_STEP_TARNISHED = 10
-Global Const $STORY_STEP_FINDING_GADD = 11
-Global Const $STORY_STEP_BLOODSTONE = 12
-Global Const $STORY_STEP_LAB = 13
-Global Const $STORY_STEP_GOLEMANCER = 14
-Global Const $STORY_STEP_RENK = 15
-Global Const $STORY_STEP_LITTLE_HELP = 16
-Global Const $STORY_STEP_GOLEM = 17
-Global Const $STORY_STEP_ASURA_REWARD = 18
-Global Const $STORY_STEP_SEARCH = 19
-Global Const $STORY_STEP_CHARR = 20
-Global Const $STORY_STEP_DAWN = 21
-Global Const $STORY_STEP_DOOMLORE = 22
-Global Const $STORY_STEP_WARBAND = 23
-Global Const $STORY_STEP_MUST_BE_DONE = 24
-Global Const $STORY_STEP_ASSAULT = 25
-Global Const $STORY_STEP_VANGUARD_REWARD = 26
-Global Const $STORY_STEP_TRACKING = 27
-Global Const $STORY_STEP_CURSE = 28
-Global Const $STORY_STEP_FLAMES = 29
-Global Const $STORY_STEP_BLOOD = 30
-Global Const $STORY_STEP_VISION = 31
-Global Const $STORY_STEP_GATE = 32
-Global Const $STORY_STEP_ALLIES_REWARD = 33
-Global Const $STORY_STEP_FINAL_VISION = 34
-Global Const $STORY_STEP_HEART = 35
-Global Const $STORY_STEP_DEPTHS = 36
-Global Const $STORY_STEP_HEROES = 37
-Global Const $STORY_STEP_DESTROYERS_REWARD = 38
-Global Const $STORY_STEP_DONE = 39
-Global Const $STORY_STEP_COUNT = 40
+Global Const $STORY_STEP_FINDING_GADD = 2
+Global Const $STORY_STEP_BLOODSTONE = 3
+Global Const $STORY_STEP_LAB = 4
+Global Const $STORY_STEP_GOLEMANCER = 5
+Global Const $STORY_STEP_RENK = 6
+Global Const $STORY_STEP_LITTLE_HELP = 7
+Global Const $STORY_STEP_GOLEM = 8
+Global Const $STORY_STEP_ASURA_REWARD = 9
+Global Const $STORY_STEP_SEARCH = 10
+Global Const $STORY_STEP_CHARR = 11
+Global Const $STORY_STEP_DAWN = 12
+Global Const $STORY_STEP_WARBAND = 13
+Global Const $STORY_STEP_MUST_BE_DONE = 14
+Global Const $STORY_STEP_ASSAULT = 15
+Global Const $STORY_STEP_VANGUARD_REWARD = 16
+Global Const $STORY_STEP_TRACKING = 17
+Global Const $STORY_STEP_CURSE = 18
+Global Const $STORY_STEP_FLAMES = 19
+Global Const $STORY_STEP_BLOOD = 20
+Global Const $STORY_STEP_VISION = 21
+Global Const $STORY_STEP_GATE = 22
+Global Const $STORY_STEP_ALLIES_REWARD = 23
+Global Const $STORY_STEP_FINAL_VISION = 24
+Global Const $STORY_STEP_HEART = 25
+Global Const $STORY_STEP_DEPTHS = 26
+Global Const $STORY_STEP_HEROES = 27
+Global Const $STORY_STEP_DESTROYERS_REWARD = 28
+Global Const $STORY_STEP_DONE = 29
+Global Const $STORY_STEP_COUNT = 30
 ; This run goes from the way into Eye of the North through Against the Destroyers' reward.
 Global Const $STORY_STEP_RUN_FIRST = 0
-Global Const $STORY_STEP_ASURA_FIRST = 11
-Global Const $STORY_STEP_ASURA_END = 19
-Global Const $STORY_STEP_RUN_END = 39
+Global Const $STORY_STEP_ASURA_FIRST = $STORY_STEP_FINDING_GADD
+Global Const $STORY_STEP_RUN_END = $STORY_STEP_DONE
 
 Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"Reach Eye of the North", _
 		"Hall of Monuments", _
-		"Unlock Gunnar's Hold", _
-		"Unlock Longeye's Ledge", _
-		"Unlock Sifhalla", _
-		"Unlock Olafstead", _
-		"Unlock Umbral Grotto", _
-		"Unlock Vlox's Falls", _
-		"Unlock Gadd's Encampment", _
-		"Unlock Rata Sum", _
-		"Unlock Tarnished Haven", _
 		"Finding Gadd", _
 		"Finding the Bloodstone", _
 		"Lab Space", _
@@ -72,7 +52,6 @@ Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"Search for the Ebon Vanguard", _
 		"Against the Charr", _
 		"The Dawn of Rebellion", _
-		"Unlock Doomlore Shrine", _
 		"Warband of Brothers", _
 		"What Must Be Done", _
 		"Assault on the Stronghold", _
@@ -95,15 +74,6 @@ Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 Global $g_as_StepChain[$STORY_STEP_COUNT] = [ _
 		"Story", _
 		"Story", _
-		"Outposts", _
-		"Outposts", _
-		"Outposts", _
-		"Outposts", _
-		"Outposts", _
-		"Outposts", _
-		"Outposts", _
-		"Outposts", _
-		"Outposts", _
 		"Asura, Gadd", _
 		"Asura, Gadd", _
 		"Asura, Oola", _
@@ -115,7 +85,6 @@ Global $g_as_StepChain[$STORY_STEP_COUNT] = [ _
 		"Ebon Vanguard", _
 		"Ebon Vanguard", _
 		"Ebon Vanguard", _
-		"Outposts", _
 		"Ebon Vanguard", _
 		"Ebon Vanguard", _
 		"Ebon Vanguard", _
@@ -161,9 +130,7 @@ Global Const $MAP_SPARKFLY = 572
 Global Const $MAP_VLOX = 624
 Global Const $MAP_BATTLEDEPTHS = 625
 Global Const $MAP_GADDS = 638
-Global Const $MAP_UMBRAL = 639
 Global Const $MAP_RATA = 640
-Global Const $MAP_TARNISHED = 641
 Global Const $MAP_EOTN = 642
 Global Const $MAP_EOTN_EVENT = 821
 Global Const $MAP_SIFHALLA = 643
@@ -328,7 +295,6 @@ Global $g_b_StoryRunning = False
 Global $g_b_RepeatMode = False
 Global $g_b_RepeatNorn = False
 Global $g_h_RepeatLast = 0
-Global $g_b_StoryOutpostWalk = False
 Global $g_b_PathfinderReady = False
 Global $g_b_PathfinderFailed = False
 Global $g_i_StoryPathMap = 0
@@ -424,17 +390,3 @@ Global Const $g_as_LittleHelpObjectives[5] = [ _
 Global $g_ai_ObjectiveQuest[8] = [0, 0, 0, 0, 0, 0, 0, 0]
 Global $g_as_ObjectiveText[8] = ["", "", "", "", "", "", "", ""]
 Global $g_ah_ObjectiveRead[8] = [0, 0, 0, 0, 0, 0, 0, 0]
-
-; The walk that opens each outpost and the outpost it starts from. The unlock steps and the quest steps use this.
-Global Const $g_a_StoryOutposts[10][4] = [ _
-		[$MAP_GUNNAR, $MAP_EOTN, "eotn_to_gunnars", "Gunnar's Hold"], _
-		[$MAP_LONGEYE, $MAP_GUNNAR, "gunnars_to_longeyes", "Longeye's Ledge"], _
-		[$MAP_DOOMLORE, $MAP_LONGEYE, "longeyes_to_doomlore", "Doomlore Shrine"], _
-		[$MAP_SIFHALLA, $MAP_GUNNAR, "gunnars_to_sifhala", "Sifhalla"], _
-		[$MAP_OLAFSTEAD, $MAP_SIFHALLA, "sifhalla_to_olafstead", "Olafstead"], _
-		[$MAP_UMBRAL, $MAP_OLAFSTEAD, "olafstead_to_umbral_grotto", "Umbral Grotto"], _
-		[$MAP_VLOX, $MAP_UMBRAL, "umbral_grotto_to_vlox", "Vlox's Falls"], _
-		[$MAP_GADDS, $MAP_VLOX, "vlox_to_gadds", "Gadd's Encampment"], _
-		[$MAP_RATA, $MAP_VLOX, "vlox_to_rata", "Rata Sum"], _
-		[$MAP_TARNISHED, $MAP_RATA, "rata_to_tarnished", "Tarnished Haven"] _
-		]
