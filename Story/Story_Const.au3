@@ -320,6 +320,10 @@ Global $g_h_StoryEscortWaited = 0
 
 Global $g_b_StoryPaused = False
 Global $g_b_StoryRunning = False
+; The Repeat tab owns the run. $g_b_RepeatNorn is on while one of the Norn quests is being repeated.
+Global $g_b_RepeatMode = False
+Global $g_b_RepeatNorn = False
+Global $g_h_RepeatLast = 0
 Global $g_b_StoryOutpostWalk = False
 Global $g_b_PathfinderReady = False
 Global $g_b_PathfinderFailed = False

@@ -2,5 +2,6 @@ Progress/*.txt
 Progress/*.tmp
 logs/
 Teams.ini
+Repeats.ini
 Travel.ini
 Presets/Saved/
