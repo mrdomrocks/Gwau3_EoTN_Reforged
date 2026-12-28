@@ -21,14 +21,14 @@ Global Const $g_a_Repeats[$REPEAT_COUNT][3] = [ _
 		["A Time for Heroes", $QUEST_HEROES, "Finale"]]
 
 ; Ways to the quest givers who stand outside an outpost, taken from the story routes.
-; The way to the Bear Spirit passes her Sacred Altar.
+; The way to the Bear Spirit goes straight to her Sacred Altar.
 Global Const $g_a_RepeatToStone[28][2] = [ _
 		[-9451, -19766], [-8574, -19241], [-7551, -19331], [-6572, -19581], [-5604, -19846], [-4738, -20422], _
 		[-4081, -21239], [-3370, -22002], [-2657, -22698], [-2082, -23449], [-1158, -23836], [-208, -24188], _
 		[810, -24151], [1822, -24037], [2803, -23990], [3746, -23590], [4770, -23402], [5803, -23464], _
 		[6653, -23299], [7618, -22932], [8572, -22679], [9537, -22961], [10019, -23101], [10502, -23242], _
 		[10988, -23370], [11456, -23622], [11756, -24052], [11767, -24072]]
-Global Const $g_a_RepeatToAltar[129][2] = [ _
+Global Const $g_a_RepeatToAltar[115][2] = [ _
 		[-11949, -23710], [-11435, -23629], [-10955, -23489], [-10482, -23317], [-10002, -23116], [-9524, -22940], _
 		[-9114, -22629], [-9002, -22103], [-8794, -21644], [-8579, -21146], [-8381, -20685], [-8221, -20182], _
 		[-8036, -19713], [-7831, -19219], [-7637, -18753], [-7445, -18290], [-7265, -17814], [-7090, -17342], _
@@ -39,18 +39,16 @@ Global Const $g_a_RepeatToAltar[129][2] = [ _
 		[-1252, -6218], [-840, -5914], [-503, -5542], [-140, -5191], [165, -4758], [417, -4323], _
 		[669, -3868], [903, -3424], [1114, -2958], [1323, -2500], [1551, -2035], [1768, -1559], _
 		[1992, -1100], [2209, -638], [2427, -172], [2648, 299], [2868, 769], [3086, 1236], _
-		[3303, 1698], [3466, 2180], [3351, 2697], [3150, 3161], [3415, 3607], [3713, 4022], _
-		[4012, 4437], [4291, 4856], [4442, 5339], [4530, 5832], [4442, 5339], [4291, 4856], _
-		[4012, 4437], [3713, 4022], [3415, 3607], [3150, 3161], [3351, 2697], [3353, 1594], _
-		[3295, 1095], [3180, 600], [3049, 111], [2911, -408], [2931, -920], [3191, -1389], _
-		[3484, -1800], [3776, -2210], [4065, -2619], [4351, -3031], [4639, -3446], [4938, -3877], _
-		[5219, -4293], [5516, -4706], [5786, -5132], [6070, -5548], [6375, -5969], [6656, -6388], _
-		[6949, -6825], [7236, -7237], [7585, -7600], [7939, -7954], [8301, -8329], [8655, -8719], _
-		[8993, -9090], [9333, -9464], [9632, -9865], [9895, -10294], [10157, -10720], [10431, -11167], _
-		[10695, -11597], [10961, -12031], [11249, -12491], [11456, -12985], [11663, -13441], [11726, -13941], _
-		[11791, -14463], [11769, -15002], [11601, -15495], [11327, -15920], [11149, -16397], [11048, -16888], _
-		[11178, -17392], [11072, -17891], [10862, -18368], [10850, -18889], [10871, -19416], [10671, -19883], _
-		[10432, -20324], [10088, -20698], [9706, -21029]]
+		[3303, 1698], [3466, 2180], [3351, 2697], [3353, 1594], [3295, 1095], [3180, 600], _
+		[3049, 111], [2911, -408], [2931, -920], [3191, -1389], [3484, -1800], [3776, -2210], _
+		[4065, -2619], [4351, -3031], [4639, -3446], [4938, -3877], [5219, -4293], [5516, -4706], _
+		[5786, -5132], [6070, -5548], [6375, -5969], [6656, -6388], [6949, -6825], [7236, -7237], _
+		[7585, -7600], [7939, -7954], [8301, -8329], [8655, -8719], [8993, -9090], [9333, -9464], _
+		[9632, -9865], [9895, -10294], [10157, -10720], [10431, -11167], [10695, -11597], [10961, -12031], _
+		[11249, -12491], [11456, -12985], [11663, -13441], [11726, -13941], [11791, -14463], [11769, -15002], _
+		[11601, -15495], [11327, -15920], [11149, -16397], [11048, -16888], [11178, -17392], [11072, -17891], _
+		[10862, -18368], [10850, -18889], [10871, -19416], [10671, -19883], [10432, -20324], [10088, -20698], _
+		[9706, -21029]]
 
 Global Const $g_a_RepeatToHelmet[25][2] = [ _
 		[-20840, 11205], [-20202, 10839], [-19701, 10345], [-19230, 9803], [-18716, 9312], [-18213, 8816], _
@@ -341,7 +339,8 @@ Func Repeat_RunQuest($a_i, $a_i_Breaks)
 		Return $REPEAT_DONE
 	EndIf
 
-	If Not ($g_b_RepeatCarryOn And Story_HasQuest($l_i_Quest) And Repeat_CanCarryOn($l_i_Quest)) Then
+	; A quest that still has to be picked up is fetched by map travel to its giver, not by a trip back to Eye of the North.
+	If Story_HasQuest($l_i_Quest) And Not ($g_b_RepeatCarryOn And Repeat_CanCarryOn($l_i_Quest)) Then
 		If Not Repeat_ToOutpost() Then Return Repeat_Broken($a_i_Breaks) ? $REPEAT_STOPPED : $REPEAT_FAILED
 	EndIf
 	If Repeat_Broken($a_i_Breaks) Then Return $REPEAT_STOPPED
@@ -439,14 +438,17 @@ Func Repeat_Walk(Const ByRef $a_a_Path, $a_s_Name)
 	Return Not Msn_ShouldStop() And Not Story_IsWiped()
 EndFunc
 
-; Asks the quest giver for the quest until it is in the log.
-Func Repeat_AskQuest($a_i_Quest, $a_s_Name, $a_s_Giver)
+; Walks up to the quest giver's recorded spot, then asks for the quest until it is in the log.
+Func Repeat_AskQuest($a_i_Quest, $a_s_Name, $a_s_Giver, $a_f_X, $a_f_Y)
+	If Agent_GetDistanceToXY($a_f_X, $a_f_Y) > 250 Then Story_MoveTo($a_f_X, $a_f_Y, Story_ShouldFight())
 	; Jalis goes by "King Jalis" on some accounts.
 	If $a_s_Giver = "Jalis Ironhammer" And Story_FindByName("Jalis Ironhammer", 6000) = 0 And Story_FindByName("King Jalis", 6000) <> 0 Then $a_s_Giver = "King Jalis"
 	Local $l_s_Accept = "0x" & Hex(Story_QuestDialog($a_i_Quest, 0x01), 6)
+	Local $l_i_Map = Map_GetMapID()
 	Local $l_i_Try
 	For $l_i_Try = 1 To 3
 		If Msn_ShouldStop() Then Return False
+		If Map_GetMapID() <> $l_i_Map Then Return Story_HasQuest($a_i_Quest)
 		Out("[Repeat] Asking " & $a_s_Giver & " for " & $a_s_Name & " (try " & $l_i_Try & " of 3).")
 		Story_DialogName($a_s_Giver, $l_s_Accept)
 		If Story_WaitHasQuest($a_i_Quest, 6000) Then
@@ -539,17 +541,36 @@ Func Repeat_TakeQuest($a_i_Quest, $a_s_Name)
 		EndIf
 	EndIf
 	Local $l_b_Way = True
+	Local $l_f_GiverX = 0, $l_f_GiverY = 0
 	Switch $a_i_Quest
 		Case $QUEST_BLOODSTONE
 			$l_b_Way = Repeat_Walk($g_a_RepeatToStone, "Sparkfly Swamp, to the Inscription Stone")
+			$l_f_GiverX = $MSN_FB_STONE_X
+			$l_f_GiverY = $MSN_FB_STONE_Y
 		Case $QUEST_GOLEMANCER
+			; Blimm gives the repeat at the entrance to Oola's lab, not at the Magus Stones start.
 			Story_MoveTo($MSN_EGM_KREWE_X, $MSN_EGM_KREWE_Y, True)
 			Story_DialogName("Experiment Krewe Member", "0x84")
-			Story_MoveTo($MSN_EGM_LAB_START_X, $MSN_EGM_LAB_START_Y, True)
+			$l_b_Way = Repeat_Walk($g_a_MsnEgmToBlimm, "Magus Stones, to Blimm")
+			$l_f_GiverX = $MSN_EGM_BLIMM_X
+			$l_f_GiverY = $MSN_EGM_BLIMM_Y
+		Case $QUEST_GOLEM
+			$l_f_GiverX = $MSN_GL_MAMP_X
+			$l_f_GiverY = $MSN_GL_MAMP_Y
 		Case $QUEST_CHARR
 			$l_b_Way = Repeat_Walk($g_a_RepeatToHelmet, "Grothmar Wardowns, to the Vanguard Helmet")
+			$l_f_GiverX = $MSN_ATC_HELMET_X
+			$l_f_GiverY = $MSN_ATC_HELMET_Y
+		Case $QUEST_WARBAND
+			$l_f_GiverX = $MSN_WB_GRON_X
+			$l_f_GiverY = $MSN_WB_GRON_Y
 		Case $QUEST_ASSAULT
 			$l_b_Way = Repeat_Walk($g_a_MsnAsToRoan, "Dalada Uplands, to Roan Fierceheart")
+			$l_f_GiverX = $MSN_AS_ROAN_X
+			$l_f_GiverY = $MSN_AS_ROAN_Y
+		Case $QUEST_CURSE
+			$l_f_GiverX = $MSN_CN_SIF_X
+			$l_f_GiverY = $MSN_CN_SIF_Y
 		Case $QUEST_BLOOD
 			$l_b_Way = Repeat_Walk($g_a_RepeatToAltar, "Jaga Moraine, to the Sacred Altar")
 			; The Bear Spirit comes to the altar once it is taken.
@@ -559,15 +580,32 @@ Func Repeat_TakeQuest($a_i_Quest, $a_s_Name)
 				$l_b_Way = Msn_BwAltar(False)
 				$g_b_Vanquisher_TransitOnly = False
 			EndIf
+			$l_f_GiverX = $MSN_BW_SPIRIT_X
+			$l_f_GiverY = $MSN_BW_SPIRIT_Y
+		Case $QUEST_GATE
+			$l_f_GiverX = $MSN_GT_OLAF_TOWN_X
+			$l_f_GiverY = $MSN_GT_OLAF_TOWN_Y
 		Case $QUEST_DEPTHS
 			Story_MissionReady($a_s_Name)
 			Msn_MissionStart()
 			Local $l_i_Last = UBound($g_a_MsnDdpToJalis) - 1
 			$l_b_Way = Msn_MissionWalk($g_a_MsnDdpToJalis, Msn_NearestPoint($g_a_MsnDdpToJalis, 0, $l_i_Last), $l_i_Last, "To King Jalis")
 			$g_b_Vanquisher_TransitOnly = False
+			$l_f_GiverX = $MSN_DDP_JALIS_X
+			$l_f_GiverY = $MSN_DDP_JALIS_Y
+		Case $QUEST_HEROES
+			If Agent_GetDistanceToXY($MSN_ATFH_ALKAR_X, $MSN_ATFH_ALKAR_Y) > 800 Then
+				If Msn_HsPathDist($g_a_MsnAtfhOutToAlkar) < Msn_HsPathDist($g_a_MsnAtfhToAlkar) Then
+					$l_b_Way = Msn_DdpOutpostWalk($g_a_MsnAtfhOutToAlkar)
+				Else
+					$l_b_Way = Msn_DdpOutpostWalk($g_a_MsnAtfhToAlkar)
+				EndIf
+			EndIf
+			$l_f_GiverX = $MSN_ATFH_ALKAR_X
+			$l_f_GiverY = $MSN_ATFH_ALKAR_Y
 	EndSwitch
 	If Not $l_b_Way Or Msn_ShouldStop() Then Return $REPEAT_FAILED
-	If Repeat_AskQuest($a_i_Quest, $a_s_Name, $l_s_Giver) Then Return $REPEAT_DONE
+	If Repeat_AskQuest($a_i_Quest, $a_s_Name, $l_s_Giver, $l_f_GiverX, $l_f_GiverY) Then Return $REPEAT_DONE
 	If Msn_ShouldStop() Then Return $REPEAT_FAILED
 	; The giver was reached and still did not give it: this character has not finished the quest yet.
 	Return $REPEAT_UNAVAILABLE
