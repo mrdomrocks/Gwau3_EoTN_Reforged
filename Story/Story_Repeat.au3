@@ -1,8 +1,7 @@
 #include-once
 
 ; Repeat tab: the repeatable Eye of the North primary quests.
-; Each one is taken again from the Scrying Pool in the Hall of Monuments and run by its mission script.
-; The Scrying Pool's choice for a quest is the quest's own id.
+; Each one is taken again from its quest giver, reached by map travel, and run by its mission script.
 
 Global Const $REPEAT_COUNT = 11
 Global Const $REPEAT_NAME = 0
@@ -20,6 +19,45 @@ Global Const $g_a_Repeats[$REPEAT_COUNT][3] = [ _
 		["A Gate Too Far", $QUEST_GATE, "Norn"], _
 		["Destruction's Depths", $QUEST_DEPTHS, "Finale"], _
 		["A Time for Heroes", $QUEST_HEROES, "Finale"]]
+
+; Ways to the quest givers who stand outside an outpost, taken from the story routes.
+; The way to the Bear Spirit passes her Sacred Altar.
+Global Const $g_a_RepeatToStone[28][2] = [ _
+		[-9451, -19766], [-8574, -19241], [-7551, -19331], [-6572, -19581], [-5604, -19846], [-4738, -20422], _
+		[-4081, -21239], [-3370, -22002], [-2657, -22698], [-2082, -23449], [-1158, -23836], [-208, -24188], _
+		[810, -24151], [1822, -24037], [2803, -23990], [3746, -23590], [4770, -23402], [5803, -23464], _
+		[6653, -23299], [7618, -22932], [8572, -22679], [9537, -22961], [10019, -23101], [10502, -23242], _
+		[10988, -23370], [11456, -23622], [11756, -24052], [11767, -24072]]
+Global Const $g_a_RepeatToAltar[129][2] = [ _
+		[-11949, -23710], [-11435, -23629], [-10955, -23489], [-10482, -23317], [-10002, -23116], [-9524, -22940], _
+		[-9114, -22629], [-9002, -22103], [-8794, -21644], [-8579, -21146], [-8381, -20685], [-8221, -20182], _
+		[-8036, -19713], [-7831, -19219], [-7637, -18753], [-7445, -18290], [-7265, -17814], [-7090, -17342], _
+		[-6900, -16879], [-6687, -16386], [-6391, -15979], [-6279, -15458], [-6049, -14991], [-5838, -14537], _
+		[-5625, -14080], [-5414, -13626], [-5217, -13166], [-5003, -12670], [-4800, -12200], [-4578, -11723], _
+		[-4387, -11228], [-4156, -10784], [-3914, -10344], [-3660, -9881], [-3416, -9438], [-3160, -8973], _
+		[-3010, -8473], [-2918, -7977], [-2850, -7476], [-2412, -7232], [-2012, -6889], [-1630, -6552], _
+		[-1252, -6218], [-840, -5914], [-503, -5542], [-140, -5191], [165, -4758], [417, -4323], _
+		[669, -3868], [903, -3424], [1114, -2958], [1323, -2500], [1551, -2035], [1768, -1559], _
+		[1992, -1100], [2209, -638], [2427, -172], [2648, 299], [2868, 769], [3086, 1236], _
+		[3303, 1698], [3466, 2180], [3351, 2697], [3150, 3161], [3415, 3607], [3713, 4022], _
+		[4012, 4437], [4291, 4856], [4442, 5339], [4530, 5832], [4442, 5339], [4291, 4856], _
+		[4012, 4437], [3713, 4022], [3415, 3607], [3150, 3161], [3351, 2697], [3353, 1594], _
+		[3295, 1095], [3180, 600], [3049, 111], [2911, -408], [2931, -920], [3191, -1389], _
+		[3484, -1800], [3776, -2210], [4065, -2619], [4351, -3031], [4639, -3446], [4938, -3877], _
+		[5219, -4293], [5516, -4706], [5786, -5132], [6070, -5548], [6375, -5969], [6656, -6388], _
+		[6949, -6825], [7236, -7237], [7585, -7600], [7939, -7954], [8301, -8329], [8655, -8719], _
+		[8993, -9090], [9333, -9464], [9632, -9865], [9895, -10294], [10157, -10720], [10431, -11167], _
+		[10695, -11597], [10961, -12031], [11249, -12491], [11456, -12985], [11663, -13441], [11726, -13941], _
+		[11791, -14463], [11769, -15002], [11601, -15495], [11327, -15920], [11149, -16397], [11048, -16888], _
+		[11178, -17392], [11072, -17891], [10862, -18368], [10850, -18889], [10871, -19416], [10671, -19883], _
+		[10432, -20324], [10088, -20698], [9706, -21029]]
+
+Global Const $g_a_RepeatToHelmet[25][2] = [ _
+		[-20840, 11205], [-20202, 10839], [-19701, 10345], [-19230, 9803], [-18716, 9312], [-18213, 8816], _
+		[-17720, 8302], [-17234, 7770], [-16768, 7208], [-16179, 6769], [-15654, 6287], [-15168, 5763], _
+		[-14675, 5259], [-14160, 4736], [-13659, 4228], [-13190, 3696], [-12760, 3123], [-12301, 2557], _
+		[-11951, 1939], [-11639, 1289], [-11328, 650], [-11037, -2], [-10606, -566], [-10296, -1217], _
+		[-9916, -2350]]
 
 Global Const $REPEAT_DONE = 1
 Global Const $REPEAT_FAILED = 0
@@ -39,7 +77,7 @@ Global $g_h_RepeatStop = 0
 Global $g_h_RepeatStatus = 0
 
 Global $g_ab_RepeatPicked[$REPEAT_COUNT]
-Global $g_ab_RepeatGone[$REPEAT_COUNT] ; the Scrying Pool would not give it on this run
+Global $g_ab_RepeatGone[$REPEAT_COUNT] ; the quest giver would not give it on this run
 Global $g_ai_RepeatWins[$REPEAT_COUNT]
 Global $g_i_RepeatAt = 0
 Global $g_i_RepeatRound = 1
@@ -52,8 +90,8 @@ Global $g_b_RepeatHeld = False ; the current quest was in the log when its missi
 Global $g_i_RepeatBreaks = 0 ; counts pauses and stops, so a quick Resume is still seen
 
 Func Repeat_CreateGui()
-	GUICtrlCreateLabel("Tick the quests to repeat. Each is taken again from the Scrying Pool in the Hall of Monuments, " & _
-			"which offers a quest once this character has finished it.", 24, 40, 712, 32)
+	GUICtrlCreateLabel("Tick the quests to repeat. Each is taken again from its quest giver, who offers it " & _
+			"once this character has finished it.", 24, 40, 712, 32)
 	Local $l_i_Y = 80, $l_s_Arc = "", $i
 	For $i = 0 To $REPEAT_COUNT - 1
 		If $g_a_Repeats[$i][$REPEAT_ARC] <> $l_s_Arc Then
@@ -275,7 +313,7 @@ Func Repeat_Tick()
 		Case $REPEAT_UNAVAILABLE
 			$g_ab_RepeatGone[$l_i] = True
 			GUICtrlSetData($g_ah_RepeatState[$l_i], "Not offered")
-			Out("[Repeat] The Scrying Pool did not give " & $l_s_Name & ". It is skipped for this run. Finish it once in the story first.")
+			Out("[Repeat] The quest giver did not give " & $l_s_Name & ". It is skipped for this run. Finish it once in the story first.")
 		Case Else
 			GUICtrlSetData($g_ah_RepeatState[$l_i], "Failed, " & $g_ai_RepeatWins[$l_i] & " done")
 			Out("[Repeat] " & $l_s_Name & " did not finish. Going on to the next quest.")
@@ -309,11 +347,9 @@ Func Repeat_RunQuest($a_i, $a_i_Breaks)
 	If Repeat_Broken($a_i_Breaks) Then Return $REPEAT_STOPPED
 
 	If Not Story_HasQuest($l_i_Quest) Then
-		If Not Repeat_ToNorth() Then Return Repeat_Broken($a_i_Breaks) ? $REPEAT_STOPPED : $REPEAT_FAILED
-		If Not Msn_PoolQuest($l_i_Quest, $l_i_Quest, $l_s_Name) Then
-			If Repeat_Broken($a_i_Breaks) Then Return $REPEAT_STOPPED
-			Return (Map_GetMapID() = $MAP_HOM) ? $REPEAT_UNAVAILABLE : $REPEAT_FAILED
-		EndIf
+		Local $l_i_Take = Repeat_TakeQuest($l_i_Quest, $l_s_Name)
+		If Repeat_Broken($a_i_Breaks) Then Return $REPEAT_STOPPED
+		If $l_i_Take <> $REPEAT_DONE Then Return $l_i_Take
 	EndIf
 	If Repeat_Broken($a_i_Breaks) Then Return $REPEAT_STOPPED
 	$g_b_RepeatHeld = True
@@ -388,4 +424,168 @@ Func Repeat_ToNorth()
 	If Not Story_WaitMap($l_i_To, 30000) Then Return False
 	Sleep(2000)
 	Return Map_GetInstanceInfo("IsOutpost")
+EndFunc
+
+; Walks a route of points from the one nearest the party. False when the run stopped or the party was wiped.
+Func Repeat_Walk(Const ByRef $a_a_Path, $a_s_Name)
+	Out("[Repeat] Walking: " & $a_s_Name & ".")
+	Local $l_i_Last = UBound($a_a_Path) - 1
+	Local $i
+	For $i = Msn_NearestPoint($a_a_Path, 0, $l_i_Last) To $l_i_Last
+		If Msn_ShouldStop() Or Story_IsWiped() Then Return False
+		Story_MoveTo($a_a_Path[$i][0], $a_a_Path[$i][1], True, True)
+		If Map_GetInstanceInfo("IsLoading") Then Story_WaitReady()
+	Next
+	Return Not Msn_ShouldStop() And Not Story_IsWiped()
+EndFunc
+
+; Asks the quest giver for the quest until it is in the log.
+Func Repeat_AskQuest($a_i_Quest, $a_s_Name, $a_s_Giver)
+	; Jalis goes by "King Jalis" on some accounts.
+	If $a_s_Giver = "Jalis Ironhammer" And Story_FindByName("Jalis Ironhammer", 6000) = 0 And Story_FindByName("King Jalis", 6000) <> 0 Then $a_s_Giver = "King Jalis"
+	Local $l_s_Accept = "0x" & Hex(Story_QuestDialog($a_i_Quest, 0x01), 6)
+	Local $l_i_Try
+	For $l_i_Try = 1 To 3
+		If Msn_ShouldStop() Then Return False
+		Out("[Repeat] Asking " & $a_s_Giver & " for " & $a_s_Name & " (try " & $l_i_Try & " of 3).")
+		Story_DialogName($a_s_Giver, $l_s_Accept)
+		If Story_WaitHasQuest($a_i_Quest, 6000) Then
+			Out("[Repeat] Got " & $a_s_Name & " from " & $a_s_Giver & ".")
+			Return True
+		EndIf
+	Next
+	Return False
+EndFunc
+
+; Travels to the quest giver's outpost by map travel and takes the quest there: REPEAT_DONE, REPEAT_UNAVAILABLE when the
+; giver would not give it, or REPEAT_FAILED when the way there failed.
+Func Repeat_TakeQuest($a_i_Quest, $a_s_Name)
+	Local $l_i_Outpost = 0, $l_s_Outpost = "", $l_s_Giver = ""
+	Local $l_i_Area = 0, $l_f_ExitX = 0, $l_f_ExitY = 0
+	Switch $a_i_Quest
+		Case $QUEST_BLOODSTONE
+			$l_i_Outpost = $MAP_GADDS
+			$l_s_Outpost = "Gadd's Encampment"
+			$l_i_Area = $MSN_FB_SWAMP
+			$l_f_ExitX = -9528
+			$l_f_ExitY = -20315
+			$l_s_Giver = "Inscription Stone"
+		Case $QUEST_GOLEMANCER
+			$l_i_Outpost = $MAP_RATA
+			$l_s_Outpost = "Rata Sum"
+			$l_i_Area = $MAP_MAGUS
+			$l_f_ExitX = 16407
+			$l_f_ExitY = 13739
+			$l_s_Giver = "Blimm"
+		Case $QUEST_GOLEM
+			$l_i_Outpost = $MAP_RATA
+			$l_s_Outpost = "Rata Sum"
+			$l_s_Giver = "Mamp"
+		Case $QUEST_CHARR
+			$l_i_Outpost = $MAP_LONGEYE
+			$l_s_Outpost = "Longeye's Ledge"
+			$l_i_Area = $MAP_GROTHMAR
+			$l_f_ExitX = -22051
+			$l_f_ExitY = 12850
+			$l_s_Giver = "Vanguard Helmet"
+		Case $QUEST_WARBAND
+			$l_i_Outpost = $MAP_DOOMLORE
+			$l_s_Outpost = "Doomlore Shrine"
+			$l_s_Giver = "Gron Fierceclaw"
+		Case $QUEST_ASSAULT
+			$l_i_Outpost = $MAP_DOOMLORE
+			$l_s_Outpost = "Doomlore Shrine"
+			$l_i_Area = $MAP_DALADA
+			$l_f_ExitX = -15272
+			$l_f_ExitY = 13607
+			$l_s_Giver = "Roan Fierceheart"
+		Case $QUEST_CURSE
+			$l_i_Outpost = $MAP_SIFHALLA
+			$l_s_Outpost = "Sifhalla"
+			$l_s_Giver = "Sif Shadowhunter"
+		Case $QUEST_BLOOD
+			$l_i_Outpost = $MAP_SIFHALLA
+			$l_s_Outpost = "Sifhalla"
+			$l_i_Area = $MAP_JAGA
+			$l_f_ExitX = 16690
+			$l_f_ExitY = 22876
+			$l_s_Giver = "Bear Spirit"
+		Case $QUEST_GATE
+			$l_i_Outpost = $MAP_OLAFSTEAD
+			$l_s_Outpost = "Olafstead"
+			$l_s_Giver = "Olaf Olafson"
+		Case $QUEST_DEPTHS
+			; King Jalis stands in Battledepths, just outside Central Transfer Chamber.
+			$l_i_Outpost = Story_MapUnlocked($MAP_CTC) ? $MAP_CTC : $MAP_EOTN
+			$l_s_Outpost = ($l_i_Outpost = $MAP_CTC) ? "Central Transfer Chamber" : "Eye of the North"
+			$l_i_Area = $MAP_BATTLEDEPTHS
+			$l_s_Giver = "Jalis Ironhammer"
+		Case $QUEST_HEROES
+			$l_i_Outpost = $MAP_CTC
+			$l_s_Outpost = "Central Transfer Chamber"
+			$l_s_Giver = "High Priest Alkar"
+	EndSwitch
+	If $l_i_Outpost = 0 Then Return $REPEAT_FAILED
+	; A run paused on the way keeps going from where the party stands.
+	Local $l_b_There = $l_i_Area <> 0 And Map_GetMapID() = $l_i_Area And Map_GetInstanceInfo("IsExplorable")
+	If Not $l_b_There Then
+		Out("[Repeat] Travelling to " & $l_s_Outpost & " for " & $a_s_Name & ".")
+		If Not Story_Travel($l_i_Outpost, "Repeat: " & $a_s_Name) Then Return $REPEAT_FAILED
+		If Not Story_PrepareParty("Repeat: " & $a_s_Name, $l_i_Outpost) Then Return $REPEAT_FAILED
+		If $l_i_Area = $MAP_BATTLEDEPTHS Then
+			If Not Repeat_ToBattledepths() Then Return $REPEAT_FAILED
+		ElseIf $l_i_Area <> 0 Then
+			If Not Story_Exit($l_f_ExitX, $l_f_ExitY, $l_i_Area) Then Return $REPEAT_FAILED
+		EndIf
+	EndIf
+	Local $l_b_Way = True
+	Switch $a_i_Quest
+		Case $QUEST_BLOODSTONE
+			$l_b_Way = Repeat_Walk($g_a_RepeatToStone, "Sparkfly Swamp, to the Inscription Stone")
+		Case $QUEST_GOLEMANCER
+			Story_MoveTo($MSN_EGM_KREWE_X, $MSN_EGM_KREWE_Y, True)
+			Story_DialogName("Experiment Krewe Member", "0x84")
+			Story_MoveTo($MSN_EGM_LAB_START_X, $MSN_EGM_LAB_START_Y, True)
+		Case $QUEST_CHARR
+			$l_b_Way = Repeat_Walk($g_a_RepeatToHelmet, "Grothmar Wardowns, to the Vanguard Helmet")
+		Case $QUEST_ASSAULT
+			$l_b_Way = Repeat_Walk($g_a_MsnAsToRoan, "Dalada Uplands, to Roan Fierceheart")
+		Case $QUEST_BLOOD
+			$l_b_Way = Repeat_Walk($g_a_RepeatToAltar, "Jaga Moraine, to the Sacred Altar")
+			; The Bear Spirit comes to the altar once it is taken.
+			If $l_b_Way And Not Msn_BwSpiritHere() Then
+				Story_MissionReady($a_s_Name)
+				Msn_MissionStart()
+				$l_b_Way = Msn_BwAltar(False)
+				$g_b_Vanquisher_TransitOnly = False
+			EndIf
+		Case $QUEST_DEPTHS
+			Story_MissionReady($a_s_Name)
+			Msn_MissionStart()
+			Local $l_i_Last = UBound($g_a_MsnDdpToJalis) - 1
+			$l_b_Way = Msn_MissionWalk($g_a_MsnDdpToJalis, Msn_NearestPoint($g_a_MsnDdpToJalis, 0, $l_i_Last), $l_i_Last, "To King Jalis")
+			$g_b_Vanquisher_TransitOnly = False
+	EndSwitch
+	If Not $l_b_Way Or Msn_ShouldStop() Then Return $REPEAT_FAILED
+	If Repeat_AskQuest($a_i_Quest, $a_s_Name, $l_s_Giver) Then Return $REPEAT_DONE
+	If Msn_ShouldStop() Then Return $REPEAT_FAILED
+	; The giver was reached and still did not give it: this character has not finished the quest yet.
+	Return $REPEAT_UNAVAILABLE
+EndFunc
+
+; Out of Central Transfer Chamber into Battledepths, or the long way through Ice Cliff Chasms.
+Func Repeat_ToBattledepths()
+	If Map_GetMapID() = $MAP_CTC Then
+		Story_MissionReady("Destruction's Depths")
+		Local $l_b_Out = Msn_DdpOutpostWalk($g_a_MsnDdpCtcToOut) And Msn_AtcWalkInto($g_a_MsnDdpCtcOut, $MAP_BATTLEDEPTHS)
+		$g_b_Vanquisher_TransitOnly = False
+		If $l_b_Out Then
+			Sleep(2000)
+			Return Story_WaitReady()
+		EndIf
+		If Msn_ShouldStop() Then Return False
+	EndIf
+	Local $l_b_Long = Msn_HsToBattledepths(1, "Destruction's Depths")
+	$g_b_Vanquisher_TransitOnly = False
+	Return $l_b_Long
 EndFunc
