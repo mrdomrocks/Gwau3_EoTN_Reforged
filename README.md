@@ -38,7 +38,7 @@ Set up heroes, behaviours and builds on the **Team** tab. Each character has one
 The **Repeat** tab replays [repeatable Eye of the North quests](https://wiki.guildwars.com/wiki/List_of_repeatable_quests) your character has already finished.
 
 - Tick the quests, set the number of rounds or **Keep repeating until stopped**, and click **Start repeats**.
-- Each quest is taken from the Scrying Pool in the Hall of Monuments.
+- Each quest is taken from its quest giver. The bot map-travels to that giver's outpost first.
 - Repeats use your saved teams and leave story progress alone.
 
 ## Settings
