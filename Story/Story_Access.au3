@@ -446,6 +446,10 @@ Func Access_FindFissure()
 	EndIf
 	$l_i = Access_NpcAt($l_f_X, $l_f_Y, 700)
 	If $l_i = 0 Then $l_i = Story_FindGadgetAt($l_f_X, $l_f_Y, 700)
+	If $l_i = 0 Then
+		Local $l_i_Quest = Story_FindQuestNpc(1500)
+		If $l_i_Quest <> 0 And Agent_GetDistanceToXY($l_f_X, $l_f_Y, $l_i_Quest) < 1000 Then $l_i = $l_i_Quest
+	EndIf
 	Return $l_i
 EndFunc
 
