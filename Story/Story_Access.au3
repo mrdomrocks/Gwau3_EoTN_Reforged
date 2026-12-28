@@ -237,7 +237,7 @@ Func Access_Party()
 	Local $l_i_Max = Number(Map_GetCurrentAreaInfo("MaxPartySize"))
 	If $l_i_Max <= 0 Or Story_PartySize() >= $l_i_Max Then Return True
 	Local $l_s_Char = Story_NormName(Player_GetCharName())
-	Local $l_s_Use = Story_TeamUsed($l_s_Char, "", Story_TeamSize())
+	Local $l_s_Use = Story_TeamUsed($l_s_Char, "")
 	If $l_s_Use <> "" Then
 		Local $l_a_Team = Team_Get($l_s_Char, $l_s_Use)
 		Local $l_i_Want = Story_TeamHeroes($l_a_Team)
@@ -422,7 +422,7 @@ EndFunc
 ; M.O.X. joins the story party, or a saved team that names M.O.X.
 Func Access_WantsMox()
 	Local $l_s_Char = Story_NormName(Player_GetCharName())
-	Local $l_s_Use = Story_TeamUsed($l_s_Char, "", Story_TeamSize())
+	Local $l_s_Use = Story_TeamUsed($l_s_Char, "")
 	If $l_s_Use = "" Then Return True
 	Local $l_a_Team = Team_Get($l_s_Char, $l_s_Use), $i
 	If Story_TeamHeroes($l_a_Team) = 0 Then Return True

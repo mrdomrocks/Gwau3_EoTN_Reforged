@@ -96,8 +96,7 @@ Func TeamGui_OnPick()
         GUICtrlSetData($g_ah_TeamHero[$l_i_Slot], $l_s_Hero = "" ? "(none)" : $l_s_Hero)
         GUICtrlSetData($g_ah_TeamBuild[$l_i_Slot], $l_a_Team[$l_i_Slot][1])
         GUICtrlSetData($g_ah_TeamBehav[$l_i_Slot], $l_a_Behav[$l_i_Slot] = "" ? $TEAM_BEHAVIOUR_ASIS : $l_a_Behav[$l_i_Slot])
-        Local $l_i_Size = TeamGui_Size($l_s_What)
-        Local $l_i_State = (Not $l_b_Solo And $l_i_Slot <= $l_i_Size - 1) ? $GUI_ENABLE : $GUI_DISABLE
+        Local $l_i_State = $l_b_Solo ? $GUI_DISABLE : $GUI_ENABLE
         GUICtrlSetState($g_ah_TeamLabel[$l_i_Slot], $l_i_State)
         GUICtrlSetState($g_ah_TeamHero[$l_i_Slot], $l_i_State)
         GUICtrlSetState($g_ah_TeamBehav[$l_i_Slot], $l_i_State)
@@ -140,18 +139,6 @@ Func TeamGui_OnSave()
     Team_SaveBehaviours($l_s_Char, $l_s_What, $l_a_Team, $l_a_Behav)
     Msn_Log("Saved " & $l_s_Char & "'s team for " & $l_s_What & ".")
     TeamGui_SetChar($l_s_Char)
-EndFunc
-
-; Party size for a team target: a mission's comes from its outpost's MaxPartySize (needs attaching; not always 8)
-Func TeamGui_Size($a_s_What)
-    If StringLeft($a_s_What, 8) = "Default " Then Return Number(StringTrimLeft($a_s_What, 8))
-    Local $l_s_Mission = Team_MissionOf($a_s_What)
-    If $l_s_Mission = "" Or Not Msn_Attached() Then Return 8
-    Local $l_i_Outpost = Number(Msn_MissionInfo($l_s_Mission, 1, 0)) ; stubs too; 0: none
-    If $l_i_Outpost <= 0 Then Return 8
-    Local $l_i_Max = Number(Map_GetAreaInfo($l_i_Outpost, "MaxPartySize"))
-    If $l_i_Max >= 2 And $l_i_Max <= 8 Then Return $l_i_Max
-    Return 8
 EndFunc
 
 ; Fills the rows from the current party's heroes, builds and behaviours

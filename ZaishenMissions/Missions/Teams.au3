@@ -170,8 +170,8 @@ Func Team_SetBehaviour($a_i_Number, $a_i_Behav)
 EndFunc
 
 ; A hero's saved behaviour in the team Team_Apply would use for $a_s_What; -1 for none
-Func Team_BehaviourFor($a_s_Char, $a_s_What, $a_i_Size, $a_i_HeroID)
-    Local $l_s_Use = Team_IsSaved($a_s_Char, $a_s_What) ? $a_s_What : Team_DefaultWhat($a_i_Size <= 4 ? 4 : ($a_i_Size <= 6 ? 6 : 8))
+Func Team_BehaviourFor($a_s_Char, $a_s_What, $a_i_HeroID)
+    Local $l_s_Use = Team_IsSaved($a_s_Char, $a_s_What) ? $a_s_What : Team_DefaultWhat(8)
     Local $l_a_Team = Team_Get($a_s_Char, $l_s_Use), $l_a_Behav = Team_GetBehaviours($a_s_Char, $l_s_Use)
     For $l_i_Slot = 1 To $TEAM_HEROES
         If $l_a_Team[$l_i_Slot][0] = $a_i_HeroID Then Return Team_BehaviourNumber($l_a_Behav[$l_i_Slot])
@@ -308,7 +308,7 @@ Func Team_WurmBack($a_s_What = Default)
     If $l_i_Heroes > $TEAM_HEROES Then $l_i_Heroes = $TEAM_HEROES
     For $l_i_Hero = 1 To $l_i_Heroes
         Local $l_i_Want = -1
-        If $l_s_Char <> "" Then $l_i_Want = Team_BehaviourFor($l_s_Char, $a_s_What, $l_i_Heroes + 1, Party_GetMyPartyHeroInfo($l_i_Hero, "HeroID"))
+        If $l_s_Char <> "" Then $l_i_Want = Team_BehaviourFor($l_s_Char, $a_s_What, Party_GetMyPartyHeroInfo($l_i_Hero, "HeroID"))
         If $l_i_Want < 0 Then $l_i_Want = $g_a_TeamWurmWas[$l_i_Hero]
         If $l_i_Want >= 0 And Party_GetMyPartyHeroInfo($l_i_Hero, "AgentID") <> 0 And Team_SetBehaviour($l_i_Hero, $l_i_Want) Then $l_i_Back += 1
     Next
@@ -494,7 +494,7 @@ Func Team_Apply($a_s_Char, $a_s_What, $a_i_Size)
     Local $l_s_Mission = Team_MissionOf($a_s_What)
     Local $l_i_Dungeon = Team_DungeonOf($a_s_What)
     Local $l_s_Use = $a_s_What
-    If Not Team_IsSaved($a_s_Char, $a_s_What) And Not ($l_s_Mission = "Augury Rock") And $l_i_Dungeon < 0 Then $l_s_Use = Team_DefaultWhat($a_i_Size <= 4 ? 4 : ($a_i_Size <= 6 ? 6 : 8))
+    If Not Team_IsSaved($a_s_Char, $a_s_What) And Not ($l_s_Mission = "Augury Rock") And $l_i_Dungeon < 0 Then $l_s_Use = Team_DefaultWhat(8)
     Local $l_a_Team = Team_Get($a_s_Char, $l_s_Use)
     Local $l_a_TeamBehav = Team_GetBehaviours($a_s_Char, $l_s_Use)
     $g_b_TeamShiroRunner = $l_s_Mission = "Imperial Sanctum" And StringStripWS($l_a_Team[0][1], 3) = $TEAM_SHIRO_RUNNER

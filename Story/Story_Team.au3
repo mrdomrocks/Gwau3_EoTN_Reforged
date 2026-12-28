@@ -10,7 +10,7 @@ Global $g_i_StoryTeamTries = 0
 
 ; Every mission the story runs, for the "Team for" list
 Func Story_TeamWhats()
-	Return Team_DefaultWhat(8) & "|" & Team_DefaultWhat(6) & "|" & Team_DefaultWhat(4) & _
+	Return Team_DefaultWhat(8) & _
 			"|Mission: Finding the Bloodstone|Mission: The Elusive Golemancer|Mission: G.O.L.E.M." & _
 			"|Mission: Against the Charr|Mission: Warband of Brothers|Mission: Assault on the Stronghold" & _
 			"|Mission: Curse of the Nornbear|Mission: Blood Washes Blood|Mission: A Gate Too Far" & _
@@ -35,11 +35,11 @@ Func Story_TeamFilled($a_s_Char, $a_s_What)
 	Return Story_TeamHeroes($l_a_Team) > 0 Or $l_a_Team[0][0] > 0 Or StringStripWS($l_a_Team[0][1], 3) <> ""
 EndFunc
 
-; The saved entry to load: the mission's, else the default for the size. "" when neither holds anything.
-Func Story_TeamUsed($a_s_Char, $a_s_What, $a_i_Size)
+; The saved entry to load: the mission's, else the default team. "" when neither holds anything.
+Func Story_TeamUsed($a_s_Char, $a_s_What)
 	If $a_s_Char = "" Then Return ""
 	If $a_s_What <> "" And Story_TeamFilled($a_s_Char, $a_s_What) Then Return $a_s_What
-	Local $l_s_Default = Team_DefaultWhat($a_i_Size <= 4 ? 4 : ($a_i_Size <= 6 ? 6 : 8))
+	Local $l_s_Default = Team_DefaultWhat(8)
 	Return Story_TeamFilled($a_s_Char, $l_s_Default) ? $l_s_Default : ""
 EndFunc
 
@@ -69,7 +69,7 @@ EndFunc
 Func Story_LoadSavedTeam($a_s_What = "", $a_i_Outpost = 0)
 	Local $l_s_Char = Story_NormName(Player_GetCharName())
 	Local $l_i_Size = Story_TeamSize($a_i_Outpost)
-	Local $l_s_Use = Story_TeamUsed($l_s_Char, $a_s_What, $l_i_Size)
+	Local $l_s_Use = Story_TeamUsed($l_s_Char, $a_s_What)
 	If $l_s_Use = "" Then
 		$g_s_StoryTeamKey = ""
 		$g_b_TeamChanged = False
