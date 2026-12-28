@@ -325,7 +325,7 @@ Global $g_b_Vanquisher_ConsetAppliedThisZone = False
 Global $g_b_Vanquisher_BirdsEyeAppliedThisZone = False
 Global $g_i_Vanquisher_BirdsEyeMisses = 0
 
-; $g_h_EditText is declared by the GwAu3 API this story completer already includes.
+; $g_h_EditText is declared by the GwAu3 API this story runner already includes.
 
 ; Character/client attach (AscEnd-style GwAu3 integration)
 Global Const $doLoadLoggedChars = True

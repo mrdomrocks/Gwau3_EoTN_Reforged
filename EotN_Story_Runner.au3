@@ -1,4 +1,4 @@
-; Eye of the North normal-mode story completer.
+; Eye of the North normal-mode story runner.
 ; Place this folder in GwAu3\Scripts so the includes resolve to the API beside it.
 ; Do not use #RequireAdmin. Wine never shows a window after that relaunch.
 
@@ -22,7 +22,7 @@ Story_EnsureAdmin()
 
 $DLL_PATH = @ScriptDir & "\..\..\API\Plugins\Pathfinder\GWPathfinder.dll"
 
-Global Const $GC_S_BOT_TITLE = "Eye of the North Story Completer"
+Global Const $GC_S_BOT_TITLE = "Eye of the North Story Runner"
 Global $g_i_ProcessID = 0
 Global $g_b_BotCoreInitialized = False
 

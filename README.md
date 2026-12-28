@@ -1,4 +1,4 @@
-# Eye of the North Story Completer
+# Eye of the North Story Runner
 
 A GwAu3 bot that plays the Eye of the North story in Normal Mode, from the Hall of Monuments through Against the Destroyers.
 
@@ -6,7 +6,7 @@ A GwAu3 bot that plays the Eye of the North story in Normal Mode, from the Hall 
 
 1. Put this folder in `GwAu3-main\Scripts\` so it can find `..\..\API\_GwAu3.au3`.
 2. Log your character into Guild Wars.
-3. Run `EotN_Story_Completer.au3` with AutoIt3 x86. On Windows it asks for administrator rights. On Linux, run it in the same Wine prefix as Guild Wars.
+3. Run `EotN_Story_Runner.au3` with AutoIt3 x86. On Windows it asks for administrator rights. On Linux, run it in the same Wine prefix as Guild Wars.
 4. Pick your character and click **Start**. Use **Attach** to connect without starting.
 
 Your character should already have every Eye of the North outpost and hero unlocked.

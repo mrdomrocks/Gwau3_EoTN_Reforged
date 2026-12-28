@@ -1,6 +1,6 @@
 #include-once
 
-; Vanquish zone exits live in map scripts this story completer does not load.
+; Vanquish zone exits live in map scripts this story runner does not load.
 ; The mission walks do not call these. They exist so the imported engine can start.
 
 Func GoOutAlcaziaTangle()

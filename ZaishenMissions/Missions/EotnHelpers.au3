@@ -49,7 +49,7 @@ EndFunc
 
 ; Helpers the Eye of the North scripts call from Grand Court and Dasha Vestibule.
 ; Those two mission files are kept beside this one, but they are not included:
-; they call Nightfall helpers that the story completer does not run.
+; they call Nightfall helpers that the story runner does not run.
 
 Func Msn_GcUnflagHeroes()
 	For $l_i_Hero = 1 To Party_GetMyPartyInfo("ArrayHeroPartyMemberSize")
