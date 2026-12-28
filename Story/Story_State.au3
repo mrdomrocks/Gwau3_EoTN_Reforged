@@ -365,8 +365,11 @@ Func Story_PlanState($a_i_Row)
 	If Story_HasQuest($g_a_StoryPlan[$a_i_Row][$STORY_PLAN_QUEST]) Then Return 0
 	If Story_IdInLog($g_a_StoryPlan[$a_i_Row][$STORY_PLAN_EARLIER]) Then Return 0
 	If Story_IdInLog($g_a_StoryPlan[$a_i_Row][$STORY_PLAN_LATER]) Then Return 1
-	; Curse of the Nornbear leaves the log when it is rewarded. Jora on the hero roster means the quest is done.
-	If $g_a_StoryPlan[$a_i_Row][$STORY_PLAN_QUEST] = $QUEST_CURSE And Story_HeroUnlocked($HERO_Jora) Then Return 1
+	; Tracking and Curse of the Nornbear share one line. Northern Allies adds Sif, Egil and Olaf once Curse is over.
+	If $g_a_StoryPlan[$a_i_Row][$STORY_PLAN_QUEST] = $QUEST_TRACKING Or $g_a_StoryPlan[$a_i_Row][$STORY_PLAN_QUEST] = $QUEST_CURSE Then
+		If Story_ObjectiveState($QUEST_NORTHERN_ALLIES, "Ask Sif") >= 0 Or Story_ObjectiveState($QUEST_NORTHERN_ALLIES, "Speak with Egil") >= 0 Or _
+				Story_ObjectiveState($QUEST_NORTHERN_ALLIES, "Speak with Olaf") >= 0 Then Return 1
+	EndIf
 	If Not Story_HasQuest($l_i_Umbrella) Then
 		If Story_ArcState($l_i_Umbrella) = 1 Then Return 1
 		Return -1
@@ -451,41 +454,6 @@ Func Story_DepthsState()
 	Return -1
 EndFunc
 
-; The outpost an unlock step opens, or 0 for any other step.
-Func Story_UnlockMap($a_i_Step)
-	Switch $a_i_Step
-		Case $STORY_STEP_GUNNAR
-			Return $MAP_GUNNAR
-		Case $STORY_STEP_LONGEYE
-			Return $MAP_LONGEYE
-		Case $STORY_STEP_DOOMLORE
-			Return $MAP_DOOMLORE
-		Case $STORY_STEP_SIFHALLA
-			Return $MAP_SIFHALLA
-		Case $STORY_STEP_OLAFSTEAD
-			Return $MAP_OLAFSTEAD
-		Case $STORY_STEP_UMBRAL
-			Return $MAP_UMBRAL
-		Case $STORY_STEP_VLOX
-			Return $MAP_VLOX
-		Case $STORY_STEP_GADDS
-			Return $MAP_GADDS
-		Case $STORY_STEP_TARNISHED
-			Return $MAP_TARNISHED
-		Case $STORY_STEP_RATA
-			Return $MAP_RATA
-	EndSwitch
-	Return 0
-EndFunc
-
-Func Story_UnlockState($a_i_Step)
-	If Story_OutpostOpen(Story_UnlockMap($a_i_Step)) Then Return 1
-	If Story_Finished() Or Map_GetMapID() = $MAP_HEROES_END Then Return 1
-	; The unlock bit can stay clear after an outpost is open, so a finished unlock step is kept.
-	If $g_ab_StepDone[$a_i_Step] Then Return 1
-	Return 0
-EndFunc
-
 Func Story_StepState($a_i_Step)
 	Local $l_i_Row = Story_PlanRow($STORY_PLAN_STEP, $a_i_Step)
 	If $l_i_Row >= 0 Then Return Story_PlanState($l_i_Row)
@@ -495,8 +463,6 @@ Func Story_StepState($a_i_Step)
 			Return 0
 		Case $STORY_STEP_HUB
 			Return Story_HubState()
-		Case $STORY_STEP_GUNNAR To $STORY_STEP_TARNISHED, $STORY_STEP_DOOMLORE
-			Return Story_UnlockState($a_i_Step)
 		Case $STORY_STEP_RENK
 			Return Story_RenkState()
 		Case $STORY_STEP_ASURA_REWARD

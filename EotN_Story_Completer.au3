@@ -97,7 +97,7 @@ If Story_IsWine() Then
 ElseIf Not IsAdmin() Then
 	Out("Not running as administrator. If the client cannot be read, start AutoIt as administrator.")
 EndIf
-Out("Normal mode only. This run unlocks the outposts first, then goes from Finding Gadd through the Asura, Ebon Vanguard, and Norn quest lines and on to A Time for Heroes.")
+Out("Normal mode only. This run goes from Finding Gadd through the Asura, Ebon Vanguard, and Norn quest lines and on to A Time for Heroes.")
 Out("Copy this folder into GwAu3\\Scripts before starting.")
 
 Log_SetDebugMode(False)
@@ -220,7 +220,6 @@ Func Story_Attach()
 	$g_i_ProcessID = $l_i_Pid
 	TeamGui_SetChar($g_s_CharName)
 	Story_RefreshQuestLog(True)
-	Story_LogOutpostChecks()
 	Return True
 EndFunc
 

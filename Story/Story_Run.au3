@@ -3,11 +3,7 @@
 ; Quest-gated story steps. Recorded routes come from Story_Recipes.au3.
 
 ; $a_i_Quest is the quest the route takes and finishes. The route stops when its giver does not hand it over.
-Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0, $a_i_Next = 0)
-	If $a_i_OpenMap <> 0 And Story_OutpostOpen($a_i_OpenMap) Then
-		Out("[Step] Map " & $a_i_OpenMap & " is already unlocked. Skipping " & $a_s_Key & ".")
-		Return True
-	EndIf
+Func Story_RunRecipe($a_s_Key, $a_i_Quest = 0, $a_i_Next = 0)
 	Local $l_as = Story_RecipeSteps($a_s_Key)
 	If UBound($l_as) = 0 Then
 		Out("[Step] No recorded steps for " & $a_s_Key)
@@ -35,10 +31,6 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0, $a_i_Next = 0)
 	Local $i
 	For $i = $l_i_First To UBound($l_as) - 1
 		If $g_b_StoryPaused Then Return False
-		If $a_i_OpenMap <> 0 And Story_OutpostOpen($a_i_OpenMap) Then
-			Out("[Step] Map " & $a_i_OpenMap & " is already unlocked. Stopping the unlock walk.")
-			Return True
-		EndIf
 		If Story_IsWiped() Then
 			Story_RecoverWipe()
 			Return False
@@ -66,7 +58,6 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0, $a_i_Next = 0)
 		EndIf
 		If Not $l_b_Done Then
 			If $g_b_StoryPaused Then Return False
-			If $a_i_OpenMap <> 0 And Story_OutpostOpen($a_i_OpenMap) Then Return True
 			Out("[Step] Action failed: " & $l_as[$i])
 			Return False
 		EndIf
@@ -86,7 +77,7 @@ Func Story_RunRecipe($a_s_Key, $a_i_OpenMap = 0, $a_i_Quest = 0, $a_i_Next = 0)
 		If $i < UBound($l_as) - 1 And StringLeft($l_as[$i + 1], 5) = "move|" Then
 			Local $l_as_Was = StringSplit($l_as[$i], "|", 2)
 			Switch $l_as_Was[0]
-				Case "talk", "dialog", "egil", "gadget", "blessing", "wait"
+				Case "talk", "dialog", "egil", "gadget", "wait"
 					Story_ClearTalkTarget()
 			EndSwitch
 		EndIf
@@ -323,8 +314,6 @@ Func Story_DoAction($a_s_Step)
 			Return Story_FetchEgil()
 		Case "altar"
 			Return Story_HoldAltar(Number($l_as[1]))
-		Case "blessing"
-			Return Story_TakeKreweBlessing($l_as[1], Number($l_as[2]), Number($l_as[3]))
 		Case "talk"
 			Return Story_TalkName($l_as[1])
 		Case "wait"
@@ -370,54 +359,7 @@ Func Story_ReachedNorth()
 	Return False
 EndFunc
 
-Func Story_OutpostOpen($a_i_Map)
-	If $a_i_Map = 0 Then Return False
-	If Story_MapMatches(Map_GetMapID(), $a_i_Map) Then Return True
-	Return Story_MapUnlocked($a_i_Map)
-EndFunc
-
-; Names each story outpost and whether this character has it unlocked.
-Func Story_LogOutpostChecks()
-	If Not $g_b_BotCoreInitialized Then Return
-	Local $i
-	For $i = 0 To UBound($g_a_StoryOutposts) - 1
-		Local $l_i_Map = $g_a_StoryOutposts[$i][0]
-		Local $l_s_State = "locked"
-		If Story_OutpostOpen($l_i_Map) Then $l_s_State = "unlocked"
-		Out("[Outpost] " & $g_a_StoryOutposts[$i][3] & " (map " & $l_i_Map & ") is " & $l_s_State & ".")
-	Next
-	Local $l_s_Eotn = "locked"
-	If Story_OutpostOpen($MAP_EOTN) Then $l_s_Eotn = "unlocked"
-	Out("[Outpost] Eye of the North (map " & Story_ResolveMap($MAP_EOTN) & ") is " & $l_s_Eotn & ".")
-EndFunc
-
-; Opens an outpost by walking there, after opening the ones before it on the way.
-Func Story_EnsureUnlocked($a_i_Map)
-	Story_WaitReady(15000)
-	If Story_LogOutpostCheck($a_i_Map) Then Return True
-	; The bit can stay clear after the outpost is open. Travel once before walking the unlock route.
-	If Story_Travel($a_i_Map, "", False) And Story_OutpostOpen($a_i_Map) Then Return True
-	If $g_b_StoryPaused Then Return False
-	Local $l_i_Row = -1
-	Local $i
-	For $i = 0 To UBound($g_a_StoryOutposts) - 1
-		If $g_a_StoryOutposts[$i][0] = $a_i_Map Then $l_i_Row = $i
-	Next
-	If $l_i_Row < 0 Then Return False
-	If $g_a_StoryOutposts[$l_i_Row][1] <> $MAP_EOTN And Not Story_EnsureUnlocked($g_a_StoryOutposts[$l_i_Row][1]) Then Return False
-	Out("[Step] " & $g_s_CurrentHeader & " needs " & $g_a_StoryOutposts[$l_i_Row][3] & ". Walking there to unlock it.")
-	Story_RunRecipe($g_a_StoryOutposts[$l_i_Row][2], $a_i_Map)
-	If Not Story_OutpostOpen($a_i_Map) Then
-		Out("[Step] " & $g_a_StoryOutposts[$l_i_Row][3] & " was not reached.")
-		Return False
-	EndIf
-	; One quest can need several of these walks, so each outpost opened restarts its count of tries.
-	$g_ai_StepFails[$g_i_Step] = 0
-	Story_WaitReady(15000)
-	Return True
-EndFunc
-
-; Tracking the Nornbear from Jora in Ice Cliff Chasms. Gunnar's Hold only lets in a character holding it.
+; Tracking the Nornbear from Jora in Ice Cliff Chasms.
 Func Story_TakeTracking()
 	If Story_HasQuest($QUEST_TRACKING) Then Return True
 	If Map_GetMapID() <> $MAP_ICE_CLIFF Then Story_Travel($MAP_EOTN)
@@ -431,89 +373,6 @@ Func Story_TakeTracking()
 		If Not Story_WaitHasQuest($QUEST_TRACKING, 5000) Then $g_s_StoryBlocked = "Jora did not give Tracking the Nornbear."
 	EndIf
 	Return Story_HasQuest($QUEST_TRACKING)
-EndFunc
-
-; One of the outpost unlock steps.
-Func Story_StepUnlock($a_i_Step)
-	Local $l_i_Map = Story_UnlockMap($a_i_Step)
-	If Story_OutpostOpen($l_i_Map) Then Return True
-	If $l_i_Map = $MAP_GUNNAR And Not Story_QuestSettled($QUEST_TRACKING) Then
-		If Not Story_TakeTracking() Then Return False
-	EndIf
-	Return Story_EnsureUnlocked($l_i_Map)
-EndFunc
-
-; Walks the recorded route to a story outpost, even when the unlock bit already says it is open.
-; Used when map travel stays in the current outpost.
-Func Story_WalkNamedOutpost($a_s_Recipe, $a_i_Map, $a_s_Name)
-	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
-	Out("[Move] Walking to " & $a_s_Name & ".")
-	Story_PrepareParty()
-	Story_RunRecipe($a_s_Recipe, 0)
-	If $g_b_StoryPaused Then Return False
-	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
-	Out("[Move] " & $a_s_Name & " was not reached on foot.")
-	Return False
-EndFunc
-
-Func Story_WalkToStoryOutpost($a_i_Map)
-	If $g_b_StoryOutpostWalk Then Return False
-	; Rata Sum from Tarnished Haven keeps the recorded Alcazia and Riven Earth walk.
-	If $a_i_Map = $MAP_RATA And Story_ArrivedTravel($MAP_TARNISHED) Then
-		$g_b_StoryOutpostWalk = True
-		Local $l_b_Tarnished = Story_WalkNamedOutpost("tarnished_to_rata", $MAP_RATA, "Rata Sum")
-		$g_b_StoryOutpostWalk = False
-		Return $l_b_Tarnished
-	EndIf
-	Local $l_i_Row = -1
-	Local $i
-	For $i = 0 To UBound($g_a_StoryOutposts) - 1
-		If $g_a_StoryOutposts[$i][0] = $a_i_Map Then $l_i_Row = $i
-	Next
-	If $l_i_Row < 0 Then Return False
-	$g_b_StoryOutpostWalk = True
-	Local $l_b_Ok = Story_WalkStoryOutpostRow($l_i_Row)
-	$g_b_StoryOutpostWalk = False
-	Return $l_b_Ok
-EndFunc
-
-Func Story_WalkStoryOutpostRow($a_i_Row)
-	Local $l_i_Map = $g_a_StoryOutposts[$a_i_Row][0]
-	Local $l_i_From = $g_a_StoryOutposts[$a_i_Row][1]
-	If Story_ArrivedTravel($l_i_Map) Then Return True
-	; An outpost on the way that is already open is travelled to. It is only walked when that travel fails.
-	If Not Story_ArrivedTravel($l_i_From) And Story_MapUnlocked($l_i_From) Then
-		Story_Travel($l_i_From, "", False)
-		If $g_b_StoryPaused Then Return False
-	EndIf
-	If Not Story_ArrivedTravel($l_i_From) Then
-		Local $l_i_Prev = -1
-		Local $i
-		For $i = 0 To UBound($g_a_StoryOutposts) - 1
-			If $g_a_StoryOutposts[$i][0] = $l_i_From Then $l_i_Prev = $i
-		Next
-		If $l_i_Prev >= 0 Then
-			If Not Story_WalkStoryOutpostRow($l_i_Prev) Then Return False
-		ElseIf Not Story_Travel($l_i_From) Then
-			Return False
-		EndIf
-	EndIf
-	If Not Story_MapMatches(Map_GetMapID(), $l_i_From) Then Return False
-	Out("[Move] Walking to " & $g_a_StoryOutposts[$a_i_Row][3] & ".")
-	Story_PrepareParty()
-	; Open-map 0: the route has to be walked even when the unlock bit already says the outpost is open.
-	Story_RunRecipe($g_a_StoryOutposts[$a_i_Row][2], 0)
-	If $g_b_StoryPaused Then Return False
-	If Story_ArrivedTravel($l_i_Map) Then Return Story_WaitReady()
-	Out("[Move] " & $g_a_StoryOutposts[$a_i_Row][3] & " was not reached on foot.")
-	Return False
-EndFunc
-
-; Opens an outpost if it is locked, and goes there.
-Func Story_EnsureOutpost($a_i_Map)
-	If Not Story_EnsureUnlocked($a_i_Map) Then Return False
-	If Story_ArrivedTravel($a_i_Map) Then Return True
-	Return Story_Travel($a_i_Map)
 EndFunc
 
 Func Story_FinishQuest($a_i_Quest, $a_s_Name = "")
@@ -672,13 +531,13 @@ EndFunc
 Func Story_RunQuestRecipe($a_s_Key, $a_i_Quest, $a_s_RewardNpc, $a_i_Next = 0, $a_i_Map = 0, $a_f_X = 0, $a_f_Y = 0)
 	If Story_QuestSettled($a_i_Quest) Then Return True
 	$g_b_StoryQuestSeen = Story_HasQuest($a_i_Quest)
-	If Story_QuestReady($a_i_Quest) And $a_i_Map <> 0 And Story_OutpostOpen($a_i_Map) Then
+	If Story_QuestReady($a_i_Quest) And $a_i_Map <> 0 Then
 		If Story_Travel($a_i_Map) Then
 			Story_MoveTo($a_f_X, $a_f_Y, False)
 			If Story_FinishQuest($a_i_Quest, $a_s_RewardNpc) Then Return Story_TakeNext($a_i_Next, $a_s_RewardNpc)
 		EndIf
 	EndIf
-	If Not Story_RunRecipe($a_s_Key, 0, $a_i_Quest, $a_i_Next) And Not Story_QuestReady($a_i_Quest) Then Return False
+	If Not Story_RunRecipe($a_s_Key, $a_i_Quest, $a_i_Next) And Not Story_QuestReady($a_i_Quest) Then Return False
 	If Story_HasQuest($a_i_Quest) And Not Story_FinishQuest($a_i_Quest, $a_s_RewardNpc) Then Return False
 	; Gone from the log after being in it is the hand-in. Look twice: the log reads empty right after a map load.
 	; The next quest in the log already shows the log is read.
@@ -827,7 +686,7 @@ Func Story_RunMission($a_s_Key, $a_i_Quest, $a_i_Outpost)
 		Return False
 	EndIf
 	If Map_GetInstanceInfo("IsOutpost") Then
-		If Story_MapUnlocked($a_i_Outpost) Then Story_Travel($a_i_Outpost, "Mission: " & $l_s_Zaishen)
+		Story_Travel($a_i_Outpost, "Mission: " & $l_s_Zaishen)
 	EndIf
 	If Story_ZaishenMission($l_s_Zaishen, $a_i_Quest) Then Return True
 	If Not $g_b_StoryPaused And Not Story_HasQuest($a_i_Quest) Then
@@ -961,13 +820,13 @@ Func Story_StepArcReward($a_i_Umbrella)
 	If Not Story_ArcReadyForReward($a_i_Umbrella) Then Return False
 	Switch $a_i_Umbrella
 		Case $QUEST_KNOWLEDGEABLE_ASURA
-			If Not Story_EnsureOutpost($MAP_RATA) Then Return False
+			If Not Story_Travel($MAP_RATA) Then Return False
 			Story_MoveTo(16093, 15293, False)
 			Return Story_ArcHandIn($a_i_Umbrella, "Mamp")
 		Case $QUEST_MISSING_VANGUARD
 			; Captain Langmar stands in Grothmar Wardowns, just outside Longeye's Ledge.
 			If Map_GetMapID() <> $MAP_GROTHMAR Then
-				If Not Story_EnsureOutpost($MAP_LONGEYE) Then Return False
+				If Not Story_Travel($MAP_LONGEYE) Then Return False
 				Story_PrepareParty()
 				Story_MoveTo(-22469, 13328, False)
 				If Not Story_Exit(-21791, 12596, $MAP_GROTHMAR) Then Return False
@@ -1220,9 +1079,8 @@ EndFunc
 
 Func Story_StepRenk()
 	If Story_RenkState() = 1 Then Return True
-	If Not Story_EnsureUnlocked($MAP_VLOX) Or Not Story_EnsureUnlocked($MAP_RATA) Then Return False
 	If Not Story_HasQuest($QUEST_LITTLE_HELP) Then
-		If Not Story_EnsureOutpost($MAP_VLOX) Then Return False
+		If Not Story_Travel($MAP_VLOX) Then Return False
 		Story_MoveTo(16569, 15999, False)
 		Story_DialogName("Plaxx", "0x833401")
 		If Not Story_WaitHasQuest($QUEST_LITTLE_HELP, 5000) Then
@@ -1255,7 +1113,7 @@ Func Story_StepLittleHelp()
 	If Story_RenkState() <> 1 Then
 		If Not Story_StepRenk() Then Return False
 	EndIf
-	If Not Story_EnsureOutpost($MAP_RATA) Then Return False
+	If Not Story_Travel($MAP_RATA) Then Return False
 	If Story_QuestReady($QUEST_LITTLE_HELP) Then
 		Story_MoveTo(16093, 15293, False)
 		If Story_FinishQuest($QUEST_LITTLE_HELP, "Mamp") Then Return Story_TakeNext($QUEST_GOLEM, "Mamp")
@@ -1276,11 +1134,10 @@ EndFunc
 
 Func Story_StepVision()
 	If Story_QuestSettled($QUEST_VISION) Then Return True
-	If Not Story_EnsureUnlocked($MAP_OLAFSTEAD) Then Return False
 	; Already out in Varajar Fells with the quest and a party: carry on from here.
 	If Not (Map_GetMapID() = $MSN_GT_FELLS And Story_HasQuest($QUEST_VISION) And Story_PartySize() > 1) Then
-		If Not Story_EnsureOutpost($MAP_OLAFSTEAD) Then Return False
-		If Not Story_RunRecipe("vision_of_the_raven_spirit", 0, $QUEST_VISION) Then Return False
+		If Not Story_Travel($MAP_OLAFSTEAD) Then Return False
+		If Not Story_RunRecipe("vision_of_the_raven_spirit", $QUEST_VISION) Then Return False
 		If Not Story_HasQuest($QUEST_VISION) Then
 			$g_s_StoryBlocked = "Vision of the Raven Spirit is not in the quest log."
 			Return False
@@ -1327,33 +1184,25 @@ Func Story_ExecuteStep($a_i_Step)
 			If $l_b_Ok And (Map_GetMapID() = $MAP_BOREAL Or (Map_GetMapID() = $MAP_ICE_CLIFF And Not Story_MapUnlocked($MAP_EOTN))) Then $l_b_Ok = Story_EnterNorthFromBoreal()
 		Case $STORY_STEP_HUB
 			$l_b_Ok = Story_StepHub()
-		Case $STORY_STEP_GUNNAR To $STORY_STEP_TARNISHED, $STORY_STEP_DOOMLORE
-			$l_b_Ok = Story_StepUnlock($a_i_Step)
 		Case $STORY_STEP_FINDING_GADD
-			If Not Story_EnsureOutpost($MAP_VLOX) Then
-				$l_b_Ok = False
-			ElseIf Not Story_EnsureUnlocked($MAP_GADDS) Then
+			If Not Story_Travel($MAP_VLOX) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunQuestRecipe("finding_gadd", $QUEST_FINDING_GADD, "Inscription Stone", $QUEST_BLOODSTONE)
 			EndIf
 		Case $STORY_STEP_BLOODSTONE
-			If Not Story_EnsureOutpost($MAP_GADDS) Then
+			If Not Story_Travel($MAP_GADDS) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("finding_the_bloodstone", $QUEST_BLOODSTONE, $MAP_GADDS)
 			EndIf
 		Case $STORY_STEP_LAB
-			If Not Story_EnsureUnlocked($MAP_VLOX) Or Not Story_EnsureUnlocked($MAP_RATA) Then
-				$l_b_Ok = False
-			Else
-				$l_b_Ok = Story_RunQuestRecipe("lab_space", $QUEST_LAB, "Blimm", $QUEST_GOLEMANCER)
-			EndIf
+			$l_b_Ok = Story_RunQuestRecipe("lab_space", $QUEST_LAB, "Blimm", $QUEST_GOLEMANCER)
 		Case $STORY_STEP_GOLEMANCER
 			; Lab Space is handed in to Blimm in Magus Stones. The Elusive Golemancer carries on from him there.
 			If Map_GetMapID() = $MAP_MAGUS And Story_HasQuest($QUEST_GOLEMANCER) And Story_PartySize() > 1 Then
 				$l_b_Ok = Story_RunMission("the_elusive_golemancer", $QUEST_GOLEMANCER, $MAP_RATA)
-			ElseIf Not Story_EnsureOutpost($MAP_RATA) Then
+			ElseIf Not Story_Travel($MAP_RATA) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("the_elusive_golemancer", $QUEST_GOLEMANCER, $MAP_RATA)
@@ -1363,7 +1212,7 @@ Func Story_ExecuteStep($a_i_Step)
 		Case $STORY_STEP_LITTLE_HELP
 			$l_b_Ok = Story_StepLittleHelp()
 		Case $STORY_STEP_GOLEM
-			If Not Story_EnsureOutpost($MAP_RATA) Then
+			If Not Story_Travel($MAP_RATA) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("genius_operated_living_enchanted_manifestation", $QUEST_GOLEM, $MAP_RATA)
@@ -1371,24 +1220,24 @@ Func Story_ExecuteStep($a_i_Step)
 		Case $STORY_STEP_ASURA_REWARD
 			$l_b_Ok = Story_StepArcReward($QUEST_KNOWLEDGEABLE_ASURA)
 		Case $STORY_STEP_SEARCH
-			If Not Story_EnsureOutpost($MAP_LONGEYE) Then
+			If Not Story_Travel($MAP_LONGEYE) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunQuestRecipe("search_for_the_ebon_vanguard", $QUEST_SEARCH, "Vanguard Helmet", $QUEST_CHARR)
 			EndIf
 		Case $STORY_STEP_CHARR
-			If Not Story_EnsureOutpost($MAP_LONGEYE) Then
+			If Not Story_Travel($MAP_LONGEYE) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("against_the_charr", $QUEST_CHARR, $MAP_LONGEYE)
 			EndIf
 		Case $STORY_STEP_DAWN
-			; Pyre waits in Grothmar Wardowns, and this quest is what opens the gate to Doomlore Shrine.
+			; Pyre waits in Grothmar Wardowns.
 			; After Against the Charr the party is already in that camp, so he is spoken to there.
 			$l_b_Ok = True
 			Local $l_i_DawnMap = Map_GetMapID()
 			If $l_i_DawnMap <> $MAP_GROTHMAR And $l_i_DawnMap <> $MAP_DALADA And $l_i_DawnMap <> $MAP_DOOMLORE Then
-				If Not Story_EnsureOutpost($MAP_LONGEYE) Then $l_b_Ok = False
+				If Not Story_Travel($MAP_LONGEYE) Then $l_b_Ok = False
 			EndIf
 			If $l_b_Ok And Map_GetMapID() = $MAP_GROTHMAR Then
 				If Not Story_TalkToPyre() Then $l_b_Ok = False
@@ -1403,19 +1252,19 @@ Func Story_ExecuteStep($a_i_Step)
 				$l_b_Ok = Story_RunQuestRecipe("the_dawn_of_rebellion", $QUEST_DAWN, "Gron Fierceclaw", $QUEST_WARBAND, $MAP_DOOMLORE, -19024, 17888)
 			EndIf
 		Case $STORY_STEP_WARBAND
-			If Not Story_EnsureOutpost($MAP_DOOMLORE) Then
+			If Not Story_Travel($MAP_DOOMLORE) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("warband_of_brothers", $QUEST_WARBAND, $MAP_DOOMLORE)
 			EndIf
 		Case $STORY_STEP_MUST_BE_DONE
-			If Not Story_EnsureOutpost($MAP_DOOMLORE) Then
+			If Not Story_Travel($MAP_DOOMLORE) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunQuestRecipe("what_must_be_done", $QUEST_MUST_BE_DONE, "Bonwor Fierceblade", $QUEST_ASSAULT, $MAP_DOOMLORE, -14397, 17097)
 			EndIf
 		Case $STORY_STEP_ASSAULT
-			If Not Story_EnsureOutpost($MAP_DOOMLORE) Then
+			If Not Story_Travel($MAP_DOOMLORE) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("assault_on_the_stronghold", $QUEST_ASSAULT, $MAP_DOOMLORE)
@@ -1423,28 +1272,26 @@ Func Story_ExecuteStep($a_i_Step)
 		Case $STORY_STEP_VANGUARD_REWARD
 			$l_b_Ok = Story_StepArcReward($QUEST_MISSING_VANGUARD)
 		Case $STORY_STEP_TRACKING
-			; Gunnar's Hold, then Sifhalla, before the Nornbear route.
+			; Jora gives the quest, and the Nornbear route starts from Gunnar's Hold.
 			If Story_QuestSettled($QUEST_TRACKING) Then
 				$l_b_Ok = True
 			Else
 				If Not Story_TakeTracking() Then
 					$l_b_Ok = False
-				ElseIf Not Story_EnsureOutpost($MAP_GUNNAR) Then
-					$l_b_Ok = False
-				ElseIf Not Story_EnsureUnlocked($MAP_SIFHALLA) Then
+				ElseIf Not Story_Travel($MAP_GUNNAR) Then
 					$l_b_Ok = False
 				Else
 					$l_b_Ok = Story_RunQuestRecipe("tracking_the_nornbear", $QUEST_TRACKING, "Sif Shadowhunter", $QUEST_CURSE, $MAP_SIFHALLA, 14356, 23862)
 				EndIf
 			EndIf
 		Case $STORY_STEP_CURSE
-			If Not Story_EnsureOutpost($MAP_SIFHALLA) Then
+			If Not Story_Travel($MAP_SIFHALLA) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("curse_of_the_nornbear", $QUEST_CURSE, $MAP_SIFHALLA)
 			EndIf
 		Case $STORY_STEP_FLAMES
-			If Not Story_EnsureOutpost($MAP_SIFHALLA) Then
+			If Not Story_Travel($MAP_SIFHALLA) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunQuestRecipe("flames_of_the_bear_spirit", $QUEST_FLAMES, "Egil Fireteller", $QUEST_BLOOD)
@@ -1455,7 +1302,7 @@ Func Story_ExecuteStep($a_i_Step)
 			If Map_GetMapID() = $MAP_JAGA Or Map_GetMapID() = $MAP_BJORA Then
 				Out("[Step] Already in the Blood Washes Blood area. Speaking with the Bear Spirit.")
 				$l_b_Ok = Story_RunMission("blood_washes_blood", $QUEST_BLOOD, $MAP_SIFHALLA)
-			ElseIf Not Story_EnsureOutpost($MAP_SIFHALLA) Then
+			ElseIf Not Story_Travel($MAP_SIFHALLA) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("blood_washes_blood", $QUEST_BLOOD, $MAP_SIFHALLA)
@@ -1467,7 +1314,7 @@ Func Story_ExecuteStep($a_i_Step)
 			If Msn_GtAtRavensPoint() Then
 				Out("[Step] Already at Raven's Point with Olaf. Speaking with him to enter the Raven Shrine.")
 				$l_b_Ok = Story_RunMission("a_gate_too_far", $QUEST_GATE, $MAP_OLAFSTEAD)
-			ElseIf Not Story_EnsureOutpost($MAP_OLAFSTEAD) Then
+			ElseIf Not Story_Travel($MAP_OLAFSTEAD) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunMission("a_gate_too_far", $QUEST_GATE, $MAP_OLAFSTEAD)

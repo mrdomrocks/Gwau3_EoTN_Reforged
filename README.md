@@ -1,6 +1,6 @@
 # Eye of the North Story Completer
 
-A GwAu3 bot that plays the Eye of the North story in Normal Mode, from entering Eye of the North through Against the Destroyers.
+A GwAu3 bot that plays the Eye of the North story in Normal Mode, from the Hall of Monuments through Against the Destroyers.
 
 ## Getting started
 
@@ -9,20 +9,19 @@ A GwAu3 bot that plays the Eye of the North story in Normal Mode, from entering 
 3. Run `EotN_Story_Completer.au3` with AutoIt3 x86. On Windows it asks for administrator rights. On Linux, run it in the same Wine prefix as Guild Wars.
 4. Pick your character and click **Start**. Use **Attach** to connect without starting.
 
-Your character should be level 10 or higher and able to reach Kamadan, Kaineng Center or Lion's Arch.
+Your character should already have every Eye of the North outpost and hero unlocked.
 
 ## Story
 
 The bot reads your quest log and starts at the next unfinished step. It runs these in order:
 
-1. Enter Eye of the North and take the story quests in the Hall of Monuments
-2. Unlock the outposts
-3. The Knowledgeable Asura
-4. The Missing Vanguard
-5. Northern Allies
-6. The finale, ending with A Time for Heroes and Against the Destroyers
+1. Take the story quests in the Hall of Monuments
+2. The Knowledgeable Asura
+3. The Missing Vanguard
+4. Northern Allies
+5. The finale, ending with A Time for Heroes and Against the Destroyers
 
-- A Nightfall character enters through Hole of Istan from Kamadan and recruits M.O.X. along the way.
+- If Eye of the North is still locked, the bot enters it from your campaign's city. A Nightfall character goes through Hole of Istan from Kamadan.
 - Click a step while the bot is stopped to start from there.
 - If a step keeps failing, the bot pauses and the log says why.
 
