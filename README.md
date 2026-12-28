@@ -43,7 +43,7 @@ The Repeat tab runs the [repeatable Eye of the North primary quests](https://wik
 On Attach or Start the bot reads the quest log the same way the Zaishen runner does: it walks the log entries and keeps each quest id. The quest log list shows only the story quests among them, and Start uses them to work out the next story step:
 
 - A quest in the log is open, and so is everything after it in the same chain. The quests before it in that chain are finished.
-- Start begins at the first outpost unlock that is still to do. Once those outposts are unlocked, it goes on to the first unfinished quest. Finding Gadd and Finding the Bloodstone count as finished when "Recruit Gadd" is finished.
+- Once the story quests from the Hall of Monuments are taken, Start begins at the first outpost unlock that is still to do. Once those outposts are unlocked, it goes on to the first unfinished quest. Finding Gadd and Finding the Bloodstone count as finished when "Recruit Gadd" is finished.
 - The objectives of The Knowledgeable Asura show which quests of the line are finished. The bot writes every objective it read to its log as `[finished]` or `[open]`.
 - The game stores each objective as a string id, with a finished mark or an open mark. The bot reads those marks and names the line from the wiki order of that quest. It does not ask the game to decode the sentence.
 - The objectives of The Missing Vanguard do the same for the Ebon Vanguard line.
@@ -88,9 +88,21 @@ Tracking the Nornbear takes the quest from Jora in Ice Cliff Chasms, then opens 
 
 The Final Vision is seen at the scrying pool in the Hall of Monuments with "Look deep into the pool." Heart of the Shiverpeaks is taken from Jalis Ironhammer in Battledepths. The party walks to the dungeon entrance, meets Budger Blackpowder, blows open the cracked walls with his powder kegs, defeats Cyndr the Mountain Heart, using powder kegs again each time he burrows and comes back up, takes the Hammer of the Great Dwarf, and hands the quest back to Jalis. Jalis then sends the party into Destruction's Depths, which powers the golems on each level and ends in Central Transfer Chamber. In its last room, a Destroyer of Lives or another foe that never moves is fought where it stands. High Priest Alkar there starts A Time for Heroes. After the Great Destroyer falls, the party is in the Epilogue, where Against the Destroyers is handed in to Droknar and Droknar's Key is taken. The party then travels to Eye of the North. A restart inside one of these missions carries on from where the party is.
 
+### Entering Eye of the North
+
+The list starts with **Reach Eye of the North** and **Hall of Monuments**. A character that has not been to Eye of the North yet is taken there first, by the way of the campaign it is standing in. From a core outpost such as Embark Beach, a character who began in Chahbek Village takes the Nightfall way.
+
+- A Nightfall character of level 10 or higher travels to Kamadan and takes Hole of Istan from Bendah.
+- Outside Kamadan, M.O.X. is recruited when M.O.X. is there and not yet on the hero roster. The party then goes back to Kamadan to bring M.O.X. along.
+- The party walks across Plains of Jarin to the fissure and enters Caverns Below Kamadan. It fights through the Corsairs until The Beginning of the End starts.
+- The Beginning of the End gives three minutes to reach the Asura Gate. The character runs there without fighting or picking up gold, and the heroes avoid combat. The heroes' behaviour is put back afterwards.
+- From Boreal Station the party walks to Jora in Ice Cliff Chasms, waits for her and speaks to her, then follows the road through Ice Cliff Chasms to Eye of the North.
+- On this way, henchmen fill the places no hero took. A saved team whose heroes all joined is left as it is.
+- A restart in Plains of Jarin, Caverns Below Kamadan, or Ice Cliff Chasms carries on from the nearest point of the route.
+
 ### Outposts
 
-The list starts with an unlock row for each outpost: Gunnar's Hold, Longeye's Ledge, Sifhalla, Olafstead, Umbral Grotto, Vlox's Falls, Gadd's Encampment, Rata Sum, and Tarnished Haven. Outposts that are already open are skipped. Gunnar's Hold only lets in a character holding Tracking the Nornbear, so that row takes the quest from Jora in Ice Cliff Chasms first. Doomlore Shrine's gate stays shut until The Dawn of Rebellion is handed in, so its unlock row comes right after that quest. Each quest still opens the outpost it needs before that quest's route. After Attach, the log names each story outpost and whether this character has it unlocked. Travel is tried first, because the unlock bit can stay clear after an outpost is already open. The walk starts only when that travel does not leave. The bot travels to the outpost the walk starts from, and walks to an outpost on the way only when it is locked or travel to it fails.
+After those two rows comes an unlock row for each outpost: Gunnar's Hold, Longeye's Ledge, Sifhalla, Olafstead, Umbral Grotto, Vlox's Falls, Gadd's Encampment, Rata Sum, and Tarnished Haven. Outposts that are already open are skipped. Gunnar's Hold only lets in a character holding Tracking the Nornbear, so that row takes the quest from Jora in Ice Cliff Chasms first. Doomlore Shrine's gate stays shut until The Dawn of Rebellion is handed in, so its unlock row comes right after that quest. Each quest still opens the outpost it needs before that quest's route. After Attach, the log names each story outpost and whether this character has it unlocked. Travel is tried first, because the unlock bit can stay clear after an outpost is already open. The walk starts only when that travel does not leave. The bot travels to the outpost the walk starts from, and walks to an outpost on the way only when it is locked or travel to it fails.
 
 - Eye of the North, Gunnar's Hold
 - Gunnar's Hold, Sifhalla
@@ -114,7 +126,7 @@ The character should already be able to leave the starter island and reach Kaine
 
 Mission fights depend on the character's own skill bar and the builds in the saved team. Without a saved team, the bot loads the Factions leveler bars for Gwen, Vekk, Ogden, Mox, and Olias when those heroes join.
 
-Wintersday outposts are used when Lion's Arch, Kamadan, or Eye of the North is the event map.
+Event outposts are used when Lion's Arch, Kamadan, or Eye of the North is the event map.
 
 ## Credit
 

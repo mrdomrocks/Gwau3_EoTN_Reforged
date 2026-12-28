@@ -16,6 +16,7 @@ Story_EnsureAdmin()
 #include "Zaishen_Load.au3"
 #include "Story/Story_Team.au3"
 #include "Story/Story_State.au3"
+#include "Story/Story_Access.au3"
 #include "Story/Story_Run.au3"
 #include "Story/Story_Repeat.au3"
 
