@@ -27,7 +27,7 @@ The bot reads your quest log and starts at the next unfinished step. It runs the
 
 ## Team
 
-Set up heroes, behaviours and builds on the **Team** tab. Each character has a default team for 4, 6 and 8 player parties, and any mission can have its own.
+Set up heroes, behaviours and builds on the **Team** tab. Each character has one default team of you and 7 heroes, and any mission can have its own.
 
 - **Save team** stores the team you set up. **Use default** removes it.
 - **Fill from party** copies your current party. **Load into party** loads the team shown.
