@@ -207,7 +207,7 @@ EndFunc
 
 Func Story_IsKamadan($a_i_Map = -1)
 	If $a_i_Map < 0 Then $a_i_Map = Map_GetMapID()
-	Return $a_i_Map = $MAP_KAMADAN Or $a_i_Map = $MAP_KAMADAN_WINTERSDAY
+	Return $a_i_Map = $MAP_KAMADAN Or ($a_i_Map >= $MAP_KAMADAN_HALLOWEEN And $a_i_Map <= $MAP_KAMADAN_NEW_YEAR)
 EndFunc
 
 Func Story_ResolveMap($a_i_Map)
@@ -221,9 +221,12 @@ Func Story_ResolveMap($a_i_Map)
 		If Map_IsMapUnlocked($MAP_LIONS_ARCH_WINTERSDAY) Then Return $MAP_LIONS_ARCH_WINTERSDAY
 		Return $MAP_LIONS_ARCH
 	EndIf
-	If $a_i_Map = $MAP_KAMADAN Or $a_i_Map = $MAP_KAMADAN_WINTERSDAY Then
+	If Story_IsKamadan($a_i_Map) Then
 		If Story_IsKamadan() Then Return Map_GetMapID()
-		If Map_IsMapUnlocked($MAP_KAMADAN_WINTERSDAY) Then Return $MAP_KAMADAN_WINTERSDAY
+		Local $l_i_Event
+		For $l_i_Event = $MAP_KAMADAN_HALLOWEEN To $MAP_KAMADAN_NEW_YEAR
+			If Map_IsMapUnlocked($l_i_Event) Then Return $l_i_Event
+		Next
 		Return $MAP_KAMADAN
 	EndIf
 	Return $a_i_Map
@@ -234,11 +237,13 @@ Func Story_MapUnlocked($a_i_Map)
 	If Map_IsMapUnlocked($a_i_Map) Then Return True
 	If $a_i_Map = $MAP_EOTN And Map_IsMapUnlocked($MAP_EOTN_EVENT) Then Return True
 	If $a_i_Map = $MAP_LIONS_ARCH And Map_IsMapUnlocked($MAP_LIONS_ARCH_WINTERSDAY) Then Return True
-	If $a_i_Map = $MAP_KAMADAN And Map_IsMapUnlocked($MAP_KAMADAN_WINTERSDAY) Then Return True
+	If Story_IsKamadan($a_i_Map) And Map_IsMapUnlocked($MAP_KAMADAN) Then Return True
 	Return False
 EndFunc
 
 Func Story_ShouldFight()
+	If $g_b_StoryFlee Then Return False
+	If $g_i_StoryFleeQuest <> 0 And Story_HasQuest($g_i_StoryFleeQuest) Then Return False
 	If Map_GetInstanceInfo("IsLoading") Then Return False
 	If Map_GetInstanceInfo("IsOutpost") Then Return False
 	Return True
@@ -634,7 +639,7 @@ EndFunc
 
 ; Gold coins on the ground in an explorable. Left alone in an outpost, and when the character already carries 99k.
 Func Story_PickGold()
-	If $g_b_StoryPaused Then Return
+	If $g_b_StoryPaused Or $g_b_StoryFlee Then Return
 	If Not Map_GetInstanceInfo("IsExplorable") Then Return
 	If Story_IsWiped() Or Agent_GetAgentInfo(-2, "IsDead") Then Return
 	If Story_EnemyNear(1100) Then Return

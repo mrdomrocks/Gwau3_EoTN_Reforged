@@ -529,17 +529,16 @@ EndFunc
 
 Func Story_StepAccess()
 	If Story_ReachedNorth() Then Return True
-	Local $l_i_Campaign = Map_GetCurrentAreaInfo("Campaign")
+	Local $l_i_Campaign = Access_Campaign()
 	Out("[Step] Campaign " & $l_i_Campaign & ". Opening the Eye of the North path.")
-	If $l_i_Campaign = $GC_I_MAP_CAMPAIGN_FACTIONS Or Story_MapUnlocked($MAP_KAINENG) Or Map_GetMapID() = $MAP_KAINENG Or Map_GetMapID() = $MAP_TUNNELS_CANTHA Then
-		Return Story_AccessFactions()
-	EndIf
-	If $l_i_Campaign = $GC_I_MAP_CAMPAIGN_NIGHTFALL Or Story_MapUnlocked($MAP_KAMADAN) Or Story_IsKamadan() Then
-		Return Story_AccessNightfall()
-	EndIf
-	If $l_i_Campaign = $GC_I_MAP_CAMPAIGN_PROPHECIES Or Story_MapUnlocked($MAP_LIONS_ARCH) Or Story_IsLionsArch() Then
-		Return Story_AccessProphecies()
-	EndIf
+	Switch $l_i_Campaign
+		Case $GC_I_MAP_CAMPAIGN_NIGHTFALL
+			Return Story_AccessNightfall()
+		Case $GC_I_MAP_CAMPAIGN_FACTIONS
+			Return Story_AccessFactions()
+		Case $GC_I_MAP_CAMPAIGN_PROPHECIES
+			Return Story_AccessProphecies()
+	EndSwitch
 	If Story_AccessFactions() Then Return True
 	If Story_AccessProphecies() Then Return True
 	Return Story_AccessNightfall()
@@ -591,57 +590,11 @@ Func Story_AccessProphecies()
 EndFunc
 
 Func Story_AccessNightfall()
-	If Story_ReachedNorth() Then Return True
-	If Map_GetMapID() <> $MAP_HOLE_OF_ISTAN And Map_GetMapID() <> $MAP_PLAINS_OF_JARIN And Map_GetMapID() <> $MAP_TUNNELS_CANTHA Then
-		If Not Story_Travel($MAP_KAMADAN) Then Return False
-		Story_PrepareParty()
-		Story_MoveTo(-8739, 14200, False)
-		Story_DialogName("Bendah", "0x833601")
-		If Not Story_HasQuest($QUEST_HOLE_OF_ISTAN) Then Ui_Dialog($DIALOG_HOLE_ACCEPT)
-		Sleep(500)
-		If Not Story_Exit(-9326, 18151, $MAP_PLAINS_OF_JARIN) Then Return False
-	EndIf
-	If Map_GetMapID() = $MAP_PLAINS_OF_JARIN Then
-		Story_MoveTo(18191, 167, True)
-		Story_DialogName("Mox", "0x85")
-		Story_MoveTo(15407, 209, True)
-		Story_MoveTo(13761, -13108, True)
-		Story_DialogName("", "0x84")
-		Map_WaitMapLoading($MAP_HOLE_OF_ISTAN, -1, 45000)
-	EndIf
-	If Map_GetMapID() = $MAP_HOLE_OF_ISTAN Or Map_GetMapID() = $MAP_TUNNELS_CANTHA Then
-		Story_MoveTo(-5475, 8166, True)
-		Story_MoveTo(-454, 10163, True)
-		Story_MoveTo(4450, 10950, True)
-		Story_MoveTo(8435, 14378, True)
-		Story_MoveTo(10134, 16742, True)
-		Story_WaitMs(3000)
-		Story_MoveTo(4523.25, 15448.03, True)
-		Story_MoveTo(-43.80, 18365.45, True)
-		Story_MoveTo(-10234.92, 16691.96, True)
-		Story_MoveTo(-17917.68, 18480.57, True)
-		Story_Exit(-18775, 19097, $MAP_BOREAL)
-	EndIf
-	Return Map_GetMapID() = $MAP_BOREAL Or Story_ReachedNorth()
+	Return Access_Nightfall()
 EndFunc
 
 Func Story_EnterNorthFromBoreal()
-	If Story_IsEotn() Or Map_GetMapID() = $MAP_HOM Then Return True
-	If Map_GetMapID() <> $MAP_ICE_CLIFF Then
-		If Map_GetMapID() <> $MAP_BOREAL Then
-			If Not Story_Travel($MAP_BOREAL) Then Return False
-		EndIf
-		Story_PrepareParty()
-		If Not Story_Exit(4684, -27869, $MAP_ICE_CLIFF) Then Return False
-	EndIf
-	Story_MoveTo(3579.07, -22007.27, True)
-	Story_WaitMs(8000)
-	Story_DialogName("Jora", "0x839104")
-	Story_MoveTo(3743.31, -15862.36, True)
-	Story_MoveTo(3607.21, -6937.32, True)
-	Story_MoveTo(2557.23, -275.97, True)
-	Story_Exit(-641.25, 2069.27, $MAP_EOTN)
-	Return Story_IsEotn() Or Map_GetMapID() = $MAP_HOM
+	Return Access_BorealToNorth()
 EndFunc
 
 Func Story_EnterHall()
@@ -666,22 +619,18 @@ EndFunc
 ; Jora, just outside Boreal Station. The pool has no First Vision for a character that has not spoken to her,
 ; which happens when someone else led the way to Eye of the North.
 Func Story_MeetJora()
-	If Map_GetMapID() <> $MAP_ICE_CLIFF Then
-		If Story_MapUnlocked($MAP_BOREAL) Or Map_GetMapID() = $MAP_BOREAL Then
-			If Not Story_Travel($MAP_BOREAL) Then Return False
-			Story_PrepareParty()
-			If Not Story_Exit(4684, -27869, $MAP_ICE_CLIFF) Then Return False
-		Else
-			If Not Story_Travel($MAP_EOTN) Then Return False
-			Story_PrepareParty()
-			If Not Story_Exit(1522, 464, $MAP_ICE_CLIFF) Then Return False
-			Story_MoveTo(2557.23, -275.97, True)
-			Story_MoveTo(3607.21, -6937.32, True)
-			Story_MoveTo(3743.31, -15862.36, True)
-		EndIf
+	If Map_GetMapID() <> $MAP_ICE_CLIFF And Not (Story_MapUnlocked($MAP_BOREAL) Or Map_GetMapID() = $MAP_BOREAL) Then
+		If Not Story_Travel($MAP_EOTN) Then Return False
+		If Not Access_Party() Then Return False
+		If Not Story_Exit(1522, 464, $MAP_ICE_CLIFF) Then Return False
+		If Map_GetMapID() <> $MAP_ICE_CLIFF Then Return False
 	EndIf
-	Story_MoveTo(3579.07, -22007.27, True)
-	Story_WaitMs(8000)
+	If Map_GetMapID() = $MAP_ICE_CLIFF And Access_RouteGap($g_a_AccessIceCliff) < Access_RouteGap($g_a_AccessJora) Then
+		If Not Access_Walk($g_a_AccessIceCliff, "Walking back through Ice Cliff Chasms to Jora", 0, True) Then Return False
+	EndIf
+	If Not Access_ToJora() Then Return False
+	If Access_TalkJora() Then Return True
+	If $g_b_StoryPaused Or Map_GetMapID() <> $MAP_ICE_CLIFF Then Return False
 	Return Story_DialogName("Jora", "0x839104")
 EndFunc
 
@@ -1375,7 +1324,7 @@ Func Story_ExecuteStep($a_i_Step)
 	Switch $a_i_Step
 		Case $STORY_STEP_ACCESS
 			$l_b_Ok = Story_StepAccess()
-			If $l_b_Ok And Map_GetMapID() = $MAP_BOREAL Then $l_b_Ok = Story_EnterNorthFromBoreal()
+			If $l_b_Ok And (Map_GetMapID() = $MAP_BOREAL Or (Map_GetMapID() = $MAP_ICE_CLIFF And Not Story_MapUnlocked($MAP_EOTN))) Then $l_b_Ok = Story_EnterNorthFromBoreal()
 		Case $STORY_STEP_HUB
 			$l_b_Ok = Story_StepHub()
 		Case $STORY_STEP_GUNNAR To $STORY_STEP_TARNISHED, $STORY_STEP_DOOMLORE

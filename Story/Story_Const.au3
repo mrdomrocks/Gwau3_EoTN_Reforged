@@ -43,8 +43,8 @@ Global Const $STORY_STEP_HEROES = 37
 Global Const $STORY_STEP_DESTROYERS_REWARD = 38
 Global Const $STORY_STEP_DONE = 39
 Global Const $STORY_STEP_COUNT = 40
-; This run goes from the outpost unlocks through Against the Destroyers' reward.
-Global Const $STORY_STEP_RUN_FIRST = 2
+; This run goes from the way into Eye of the North through Against the Destroyers' reward.
+Global Const $STORY_STEP_RUN_FIRST = 0
 Global Const $STORY_STEP_ASURA_FIRST = 11
 Global Const $STORY_STEP_ASURA_END = 19
 Global Const $STORY_STEP_RUN_END = 39
@@ -142,7 +142,9 @@ Global Const $MAP_NORTH_KRYTA = 58
 Global Const $MAP_KAINENG = 194
 Global Const $MAP_BUKDEK = 240
 Global Const $MAP_KAMADAN = 449
+Global Const $MAP_KAMADAN_HALLOWEEN = 818
 Global Const $MAP_KAMADAN_WINTERSDAY = 819
+Global Const $MAP_KAMADAN_NEW_YEAR = 820
 Global Const $MAP_PLAINS_OF_JARIN = 430
 Global Const $MAP_ICE_CLIFF = 499
 Global Const $MAP_RIVEN_EARTH = 501
@@ -316,6 +318,8 @@ Global $g_b_StoryPassed = False
 Global $g_i_StoryArrive = 180
 Global $g_h_StoryFightQuiet = 0
 Global $g_b_StoryEscort = False
+Global $g_b_StoryFlee = False ; run past foes and gold
+Global $g_i_StoryFleeQuest = 0 ; stop fighting once this quest is in the log
 Global $g_h_StoryEscortWaited = 0
 
 Global $g_b_StoryPaused = False
