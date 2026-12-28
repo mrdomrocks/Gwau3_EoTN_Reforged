@@ -1,6 +1,6 @@
 #include-once
 
-; Steps, maps, quests, and runtime flags for the Eye of the North story completer.
+; Steps, maps, quests, and runtime flags for the Eye of the North story runner.
 
 Global Const $STORY_STEP_ACCESS = 0
 Global Const $STORY_STEP_HUB = 1

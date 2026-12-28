@@ -37,7 +37,7 @@ Func Story_EnsureAdmin()
 	Local $l_i_Arg
 	For $l_i_Arg = 1 To $CmdLine[0]
 		If $CmdLine[$l_i_Arg] = "-elevated" Then
-			MsgBox(16, "Eye of the North Story Completer", "Windows needs this script to run as administrator so it can read Guild Wars.")
+			MsgBox(16, "Eye of the North Story Runner", "Windows needs this script to run as administrator so it can read Guild Wars.")
 			Exit
 		EndIf
 	Next

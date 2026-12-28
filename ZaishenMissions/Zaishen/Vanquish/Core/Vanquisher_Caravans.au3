@@ -222,7 +222,7 @@ EndFunc
 ; Load the GwAu3 Pathfinder plugin once. Its first use sets up the map data (Vanquisher_PathfinderMaps.au3).
 Func _Vanquisher_PathfinderReady()
     If $g_hPathfinderDLL <> 0 And $g_hPathfinderDLL <> -1 Then Return True
-    ; The story completer loads the installed maps and does not download the archive.
+    ; The story runner loads the installed maps and does not download the archive.
     If Not $g_b_Vanquisher_UsePathfinder Then Return False
     Return Story_EnsurePathfinder()
 EndFunc

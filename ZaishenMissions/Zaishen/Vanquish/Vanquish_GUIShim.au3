@@ -9,7 +9,7 @@ Func CurrentAction($TEXT)
     Msn_Log($TEXT)
 EndFunc
 
-; Named apart from the story completer's Start button handler.
+; Named apart from the story runner's Start button handler.
 Func Vanquish_StartBot()
     Return Msn_Attached()
 EndFunc

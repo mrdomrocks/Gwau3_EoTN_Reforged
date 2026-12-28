@@ -3,7 +3,7 @@
 ; Host bot supplies: Msn_Log, Msn_ShouldStop, Msn_NowAttempt($n, $of), Msn_ApplyEngineOptions, Msn_Attached,
 ; Msn_SetPaused, Msn_PrepareParty($mission) (False: skip); and sets $g_b_MsnHardMode, $g_i_MsnAttempts (0: mission's
 ; own), $g_s_TeamIni.
-Global $g_b_MsnHardMode = False ; story completer runs normal mode
+Global $g_b_MsnHardMode = False ; story runner runs normal mode
 Global $g_i_MsnAttempts = 0
 ; Reconnect carry-on (Msn_CarryOn): missions with numbered steps, the resumed mission/step, join-nearest flag
 Global Const $g_s_MsnCarriesOn = "|Nahpui Quarter|Abaddon's Mouth|Augury Rock|Grand Court of Sebelkeh|Ice Caves of Sorrow|Raisu Palace|" & _
