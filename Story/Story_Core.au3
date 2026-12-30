@@ -301,12 +301,13 @@ Func Story_EnsurePathfinder()
 		Out("[Move] Pathfinder DLL is not next to the API. Walking recorded points directly.")
 		Return False
 	EndIf
-	If Not FileExists($l_s_Dir & "\maps") Then
+	; The DLL picks the maps folder when it starts, so missing maps are downloaded and named first.
+	; Pathfinder_Initialize is skipped. Its update check can delete the maps already installed.
+	If Not _Vanquisher_PathfinderGetMaps($l_s_Dir) Then
 		$g_b_PathfinderFailed = True
 		Out("[Move] Pathfinder maps are missing. Walking recorded points directly.")
 		Return False
 	EndIf
-	; Pathfinder_Initialize is skipped. Its update check can delete the maps already installed.
 	Local $l_h_Dll = $g_hPathfinderDLL
 	If $l_h_Dll = 0 Or $l_h_Dll = -1 Then $l_h_Dll = DllOpen($DLL_PATH)
 	If $l_h_Dll = -1 Then

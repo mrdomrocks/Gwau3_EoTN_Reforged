@@ -240,6 +240,7 @@ Func StartBot()
 	Story_ResetFails()
 	Ui_SetDifficulty(False)
 	Out("Initialized for " & $g_s_CharName & ". Normal mode is selected. The Eye of the North story starts now.")
+	Story_EnsurePathfinder()
 EndFunc
 
 Func Story_ShowRepeatButtons($a_b_On)
