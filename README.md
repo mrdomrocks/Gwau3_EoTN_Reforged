@@ -11,6 +11,8 @@ A GwAu3 bot that plays the Eye of the North story in Normal Mode, from the Hall 
 
 Your character should already have every Eye of the North outpost and hero unlocked.
 
+If the Pathfinder maps are missing, **Start** or **Start repeats** downloads them into `API\Plugins\Pathfinder`. The 2.0.1 `maps.rar` is about 1.7 GB and unpacks to about 14 GB, so leave about 17 GB free on that drive. The runner then downloads the Eye of the North mission maps that archive does not include, when the published file is complete. On Windows, unpacking uses the built-in `tar`, or 7-Zip or WinRAR if `tar` is missing. On Linux, install `bsdtar` (libarchive) or `unar` on the host. Maps that are already installed are left in place.
+
 ## Story
 
 The bot reads your quest log and starts at the next unfinished step. It runs these in order:

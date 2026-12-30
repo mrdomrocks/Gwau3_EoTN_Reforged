@@ -161,6 +161,7 @@ Func Repeat_Start()
 	GUICtrlSetData($g_h_RepeatRounds, $l_i_Rounds)
 	Local $l_b_Forever = GUICtrlRead($g_h_RepeatForever) = $GUI_CHECKED
 	If Not Story_Attach() Then Return
+	Story_EnsurePathfinder()
 
 	For $i = 0 To $REPEAT_COUNT - 1
 		IniWrite($g_s_RepeatIni, "Quests", $g_a_Repeats[$i][$REPEAT_QUEST], $g_ab_RepeatPicked[$i] ? 1 : 0)
