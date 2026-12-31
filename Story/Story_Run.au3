@@ -26,6 +26,11 @@ Func Story_RunRecipe($a_s_Key, $a_i_Quest = 0, $a_i_Next = 0)
 		Local $l_i_Bonwor = Story_MustBeDoneResume($l_as)
 		If $l_i_Bonwor > $l_i_First Then $l_i_First = $l_i_Bonwor
 	EndIf
+	; Already in Sparkfly Swamp: stay on the recorded road. Travelling out leaves the map and resets Finding Gadd.
+	If $a_s_Key = "finding_gadd" Then
+		Local $l_i_Gadd = Story_GaddResume($l_as)
+		If $l_i_Gadd > $l_i_First Then $l_i_First = $l_i_Gadd
+	EndIf
 	$g_b_StoryEscort = False
 	$g_b_StoryPassed = False
 	Local $i
@@ -195,6 +200,54 @@ Func Story_DawnResume(ByRef $a_as_Steps)
 		Next
 	EndIf
 	Return 0
+EndFunc
+
+; First route action still ahead in Sparkfly Swamp. Map 558. 0 means start from the beginning.
+Func Story_GaddResume(ByRef $a_as_Steps)
+	If Map_GetMapID() <> 558 Then Return 0
+	If Not Story_HasQuest($QUEST_FINDING_GADD) And Not Story_QuestReady($QUEST_FINDING_GADD) Then Return 0
+	Local $l_s_Start = "move|-9451|-19766|1"
+	Local $l_s_Stop = "dialog|Livia|0x833304"
+	Local $l_f_MX = Number(Quest_GetQuestInfo($QUEST_FINDING_GADD, "MarkerX"))
+	Local $l_f_MY = Number(Quest_GetQuestInfo($QUEST_FINDING_GADD, "MarkerY"))
+	If Story_QuestReady($QUEST_FINDING_GADD) Or (Abs($l_f_MX - 11795) < 500 And Abs($l_f_MY - (-24125)) < 500) Then
+		$l_s_Start = "move|2367|-24419|1"
+		$l_s_Stop = "talk|Gadd"
+	ElseIf Abs($l_f_MX - 11708) < 500 And Abs($l_f_MY - (-13959)) < 500 Then
+		$l_s_Start = "move|11821|-23699|1"
+		$l_s_Stop = "kill|Inscribed Ettin"
+	ElseIf Abs($l_f_MX - (-5145)) < 500 And Abs($l_f_MY - (-13553)) < 500 Then
+		$l_s_Start = "move|10710|-14279|1"
+		$l_s_Stop = "kill|Inscribed Ettin"
+	ElseIf Abs($l_f_MX - 2643) < 500 And Abs($l_f_MY - (-25347)) < 500 Then
+		$l_s_Start = "move|-3948|-14177|1"
+		$l_s_Stop = "kill|Inscribed Ettin"
+	EndIf
+	Local $l_i_Start = -1
+	Local $i
+	For $i = 0 To UBound($a_as_Steps) - 1
+		If $a_as_Steps[$i] = $l_s_Start Then
+			$l_i_Start = $i
+			ExitLoop
+		EndIf
+	Next
+	If $l_i_Start < 0 Then Return 0
+	Local $l_f_X = Agent_GetAgentInfo(-2, "X")
+	Local $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+	Local $l_i_Best = $l_i_Start
+	Local $l_f_Best = 999999
+	For $i = $l_i_Start To UBound($a_as_Steps) - 1
+		If $a_as_Steps[$i] = $l_s_Stop Then ExitLoop
+		Local $l_as_Part = StringSplit($a_as_Steps[$i], "|", 2)
+		If UBound($l_as_Part) < 3 Or $l_as_Part[0] <> "move" Then ContinueLoop
+		Local $l_f_Dist = Sqrt(($l_as_Part[1] - $l_f_X) ^ 2 + ($l_as_Part[2] - $l_f_Y) ^ 2)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	If $l_f_Best <= 2800 Then Return $l_i_Best
+	Return $l_i_Start
 EndFunc
 
 ; Pyre stands in the Grothmar camp after Against the Charr. Talk before any walk back to Longeye's Ledge.
@@ -1192,7 +1245,10 @@ Func Story_ExecuteStep($a_i_Step)
 		Case $STORY_STEP_HUB
 			$l_b_Ok = Story_StepHub()
 		Case $STORY_STEP_FINDING_GADD
-			If Not Story_Travel($MAP_VLOX) Then
+			; Map 558 is Sparkfly Swamp. Leaving it returns the party to an outpost and resets Finding Gadd.
+			If Map_GetMapID() = 558 And (Story_HasQuest($QUEST_FINDING_GADD) Or Story_QuestReady($QUEST_FINDING_GADD)) Then
+				$l_b_Ok = Story_RunQuestRecipe("finding_gadd", $QUEST_FINDING_GADD, "Inscription Stone", $QUEST_BLOODSTONE)
+			ElseIf Not Story_Travel($MAP_VLOX) Then
 				$l_b_Ok = False
 			Else
 				$l_b_Ok = Story_RunQuestRecipe("finding_gadd", $QUEST_FINDING_GADD, "Inscription Stone", $QUEST_BLOODSTONE)
