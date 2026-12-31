@@ -447,6 +447,12 @@ Func Msn_GlLittleHelp()
         $g_b_Vanquisher_TransitOnly = False
         If $l_b_Done Then Return True
         If Msn_ShouldStop() Then Return False
+        ; A failed walk in Magus Stones or Alcazia Tangle is tried again from here. Resigning sends the next go back to Rata Sum.
+        If $l_i_Go < $MSN_GL_HELP_GOES And Map_GetInstanceInfo("IsExplorable") And Not Msn_PartyWiped() And Not GetIsDead(-2) And _
+                (Map_GetMapID() = $MSN_GL_MAGUS Or Map_GetMapID() = $MSN_GL_ALCAZIA) Then
+            Msn_Log("Still in map " & Map_GetMapID() & " — walking to Renk again from here.")
+            ContinueLoop
+        EndIf
         If Map_GetInstanceInfo("IsExplorable") Then Msn_LeaveMission($MSN_GL_OUTPOST)
     Next
     Msn_Log("A Little Help not done after " & $MSN_GL_HELP_GOES & " goes.")
@@ -513,6 +519,25 @@ EndFunc
 Func Msn_GlRenkMet()
     Return Quest_GetQuestInfo($MSN_GL_HELP, "HasQuest") And Msn_GlHelpInfo() And _
             Quest_GetQuestInfo($MSN_GL_HELP, "MapTo") <> $MSN_GL_RIVEN
+EndFunc
+
+; True once Alcazia Tangle has loaded, is explorable, and the character position is no longer the load's 0, 0.
+; The lab walk returns at once when the map is not explorable yet, and a 0, 0 read joins the wrong waypoint.
+Func Msn_GlAlcaziaReady()
+    Local $l_h_Wait = TimerInit()
+    While TimerDiff($l_h_Wait) < 15000
+        If Msn_ShouldStop() Then Return False
+        If Map_GetMapID() = $MSN_GL_ALCAZIA And Map_GetInstanceInfo("IsExplorable") And Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 Then
+            Local $l_f_X = Agent_GetAgentInfo(-2, "X"), $l_f_Y = Agent_GetAgentInfo(-2, "Y")
+            If Abs($l_f_X) >= 50 Or Abs($l_f_Y) >= 50 Then
+                Msn_Log("Alcazia Tangle at " & Round($l_f_X) & ", " & Round($l_f_Y) & ".")
+                Return True
+            EndIf
+        EndIf
+        Sleep(250)
+    WEnd
+    Msn_Log("Alcazia Tangle is not ready. Map " & Map_GetMapID() & " at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ".")
+    Return False
 EndFunc
 
 ; True once Riven Earth has loaded and the character position is no longer the 0, 0 read from the load.
@@ -596,11 +621,17 @@ Func Msn_GlHelpSteps()
         Msn_MissionStart()
     EndIf
     If Map_GetMapID() <> $MSN_GL_ALCAZIA Then Return False
+    If Not Msn_GlAlcaziaReady() Then Return False
     ; The Machine Krewe's blessing, only from the start (not walked back to after a wipe)
     If Agent_GetDistanceToXY($MSN_GL_MACHINE_KREWE_X, $MSN_GL_MACHINE_KREWE_Y) < 4000 Then Msn_GlMachineKrewe()
     $g_s_MsnMAt = "Renk's lab"
-    If Not Msn_MissionWalk($g_a_MsnGlAlcazia, Msn_NearestPoint($g_a_MsnGlAlcazia, 0, UBound($g_a_MsnGlAlcazia) - 1), _
-            UBound($g_a_MsnGlAlcazia) - 1, "To Renk's lab") Then Return False
+    Local $l_i_LabFrom = Msn_NearestPoint($g_a_MsnGlAlcazia, 0, UBound($g_a_MsnGlAlcazia) - 1)
+    Msn_Log("Alcazia Tangle walk to Renk starts at waypoint " & ($l_i_LabFrom + 1) & ".")
+    If Not Msn_MissionWalk($g_a_MsnGlAlcazia, $l_i_LabFrom, _
+            UBound($g_a_MsnGlAlcazia) - 1, "To Renk's lab") Then
+        Msn_Log("The walk to Renk stopped in Alcazia Tangle at " & Round(Agent_GetAgentInfo(-2, "X")) & ", " & Round(Agent_GetAgentInfo(-2, "Y")) & ".")
+        Return False
+    EndIf
     ; The Destroyers round Renk
     $g_s_MsnMAt = "the Destroyers"
     Local $l_h_Kill = TimerInit()
