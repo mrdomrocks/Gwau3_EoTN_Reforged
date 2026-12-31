@@ -3,5 +3,7 @@ Progress/*.tmp
 logs/
 Teams.ini
 Repeats.ini
+Consumables.ini
+Settings.ini
 Travel.ini
 Presets/Saved/

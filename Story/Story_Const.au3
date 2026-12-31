@@ -37,8 +37,6 @@ Global Const $STORY_STEP_COUNT = 30
 Global Const $STORY_STEP_RUN_FIRST = 0
 Global Const $STORY_STEP_ASURA_FIRST = $STORY_STEP_FINDING_GADD
 Global Const $STORY_STEP_RUN_END = $STORY_STEP_DONE
-; Client travel message since the 2026-09-30 Guild Wars update.
-Global Const $STORY_UIMSG_TRAVEL = 0x10000186
 
 Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"Reach Eye of the North", _
@@ -293,6 +291,10 @@ Global $g_h_StoryEscortWaited = 0
 
 Global $g_b_StoryPaused = False
 Global $g_b_StoryRunning = False
+Global $g_s_SettingsIni = @ScriptDir & "\Settings.ini"
+Global $g_b_StoryHardMode = (IniRead($g_s_SettingsIni, "Run", "HardMode", "0") = "1")
+Global $g_i_StoryModeWarned = 0
+Global $g_b_StorageBusy = False ; a storage trip or check is under way
 ; The Repeat tab owns the run. $g_b_RepeatNorn is on while one of the Norn quests is being repeated.
 Global $g_b_RepeatMode = False
 Global $g_b_RepeatNorn = False
