@@ -9,7 +9,7 @@ A GwAu3 bot that plays the Eye of the North story in Normal Mode, from the Hall 
 3. Run `EotN_Story_Runner.au3` with AutoIt3 x86. On Windows it asks for administrator rights. On Linux, run it in the same Wine prefix as Guild Wars.
 4. Pick your character and click **Start**. Use **Attach** to connect without starting.
 
-Your character should already have every Eye of the North outpost and hero unlocked.
+Your character should already have every Eye of the North outpost and hero unlocked, and should lead the party. When map travel stays in the outpost, the log shows the party leader, the other players, and the travel command GwAu3 sends. Use a GwAu3 updated for the 2026-09-30 Guild Wars client.
 
 If the Pathfinder maps are missing, **Start** or **Start repeats** downloads them into `API\Plugins\Pathfinder`. The 2.0.1 `maps.rar` is about 1.7 GB and unpacks to about 14 GB, so leave about 17 GB free on that drive. The runner then downloads the Eye of the North mission maps that archive does not include, when the published file is complete. On Windows, unpacking uses the built-in `tar`, or 7-Zip or WinRAR if `tar` is missing. On Linux, install `bsdtar` (libarchive) or `unar` on the host. Maps that are already installed are left in place.
 
