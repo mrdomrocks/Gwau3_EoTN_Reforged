@@ -1170,21 +1170,33 @@ Func Story_StepLittleHelp()
 	If Story_RenkState() <> 1 Then
 		If Not Story_StepRenk() Then Return False
 	EndIf
-	If Not Story_Travel($MAP_RATA) Then Return False
+	; Renk is in Alcazia Tangle. A party already in Magus Stones or the Tangle walks on from there.
+	; Travelling to Rata Sum first asks a living party to leave the explorable, and that travel does not start.
 	If Story_QuestReady($QUEST_LITTLE_HELP) Then
+		If Not Story_Travel($MAP_RATA) Then Return False
 		Story_MoveTo(16093, 15293, False)
 		If Story_FinishQuest($QUEST_LITTLE_HELP, "Mamp") Then Return Story_TakeNext($QUEST_GOLEM, "Mamp")
+		Return False
 	EndIf
 	If Not Story_HasQuest($QUEST_LITTLE_HELP) Then
 		$g_s_StoryBlocked = "A Little Help is not in the quest log."
 		Return False
+	EndIf
+	Local $l_i_Here = Map_GetMapID()
+	If $l_i_Here <> $MAP_MAGUS And $l_i_Here <> $MAP_ALCAZIA_TANGLE Then
+		If Not Story_Travel($MAP_RATA) Then Return False
+	Else
+		Out("[Quest] A Little Help continues from map " & $l_i_Here & " toward Renk in Alcazia Tangle.")
 	EndIf
 	; Magus Stones and Alcazia Tangle on the recorded route. The short recipe walked straight across Riven Earth and stalled.
 	Story_MissionReady("A Little Help")
 	Story_PrepareParty("Mission: G.O.L.E.M.")
 	If $g_b_StoryPaused Then Return False
 	If Not Msn_GlLittleHelp() And Not Story_QuestReady($QUEST_LITTLE_HELP) Then Return False
-	If Story_HasQuest($QUEST_LITTLE_HELP) And Not Story_FinishQuest($QUEST_LITTLE_HELP, "Mamp") Then Return False
+	If Story_HasQuest($QUEST_LITTLE_HELP) Then
+		If Not Story_Travel($MAP_RATA) Then Return False
+		If Not Story_FinishQuest($QUEST_LITTLE_HELP, "Mamp") Then Return False
+	EndIf
 	If Not Story_HasQuest($QUEST_GOLEM) Then Sleep(2000)
 	If Story_HasQuest($QUEST_LITTLE_HELP) Then Return False
 	Return Story_TakeNext($QUEST_GOLEM, "Mamp")

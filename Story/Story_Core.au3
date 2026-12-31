@@ -820,12 +820,37 @@ Func Story_TravelArrived($a_s_What)
 	Return Story_PrepareParty($a_s_What)
 EndFunc
 
+; A living party cannot use Return to Outpost. That command is for a defeat. Resign, then return once the party is defeated.
+Func Story_LeaveExplorable()
+	If Not Map_GetInstanceInfo("IsExplorable") Then Return True
+	If Map_GetInstanceInfo("IsLoading") Then Story_WaitReady(45000)
+	If Not Map_GetInstanceInfo("IsExplorable") Then Return Story_WaitReady()
+	If Story_IsWiped() Or Agent_GetAgentInfo(-2, "IsDead") Then
+		Out("[Move] Returning to the outpost.")
+		Map_ReturnToOutpost()
+	Else
+		Out("[Move] Resigning to leave map " & Map_GetMapID() & ".")
+		Chat_SendChat("resign", "/")
+		Local $l_h_Resign = TimerInit()
+		While Map_GetInstanceInfo("IsExplorable") And Not Map_GetInstanceInfo("IsLoading") And Not Story_IsWiped() And TimerDiff($l_h_Resign) < 30000
+			If $g_b_StoryPaused Then Return False
+			Sleep(250)
+		WEnd
+		If Map_GetInstanceInfo("IsExplorable") And Not Map_GetInstanceInfo("IsLoading") And Story_IsWiped() Then Map_ReturnToOutpost()
+	EndIf
+	Story_WaitReady(45000)
+	If Map_GetInstanceInfo("IsLoading") Or Map_GetInstanceInfo("IsExplorable") Then
+		Out("[Move] Still in map " & Map_GetMapID() & ". The party did not leave the explorable.")
+		Return False
+	EndIf
+	Return Story_WaitReady()
+EndFunc
+
 Func Story_Travel($a_i_Map, $a_s_What = "")
 	$a_i_Map = Story_ResolveMap($a_i_Map)
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
 	If Map_GetInstanceInfo("IsExplorable") Then
-		Map_ReturnToOutpost()
-		Story_WaitReady(45000)
+		If Not Story_LeaveExplorable() Then Return False
 		If Story_ArrivedTravel($a_i_Map) Then Return True
 	EndIf
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
