@@ -293,6 +293,8 @@ Global $g_h_StoryEscortWaited = 0
 
 Global $g_b_StoryPaused = False
 Global $g_b_StoryRunning = False
+Global $g_b_StoryTravelSolo = False ; travel without rebuilding the party, used after leaving it
+Global $g_b_StoryTravelHop = False ; a stop at Eye of the North on the way to the real destination
 Global $g_s_SettingsIni = @ScriptDir & "\Settings.ini"
 Global $g_b_StoryHardMode = (IniRead($g_s_SettingsIni, "Run", "HardMode", "0") = "1")
 Global $g_i_StoryModeWarned = 0

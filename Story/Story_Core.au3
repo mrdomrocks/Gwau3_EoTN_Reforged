@@ -778,6 +778,7 @@ Func Story_TravelState($a_i_Map)
 		", district " & Map_GetCharacterInfo("DistrictNumber") & ", players " & Story_TravelPlayerCount() & _
 		", party " & Story_TravelPartyCount() & ", leader " & Party_GetPartyContextInfo("IsPartyLeader") & _
 		", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ", unlocked " & Story_MapUnlocked($a_i_Map) & _
+		", here limit " & Map_GetCurrentAreaInfo("MaxPartySize") & ", there limit " & Map_GetAreaInfo($a_i_Map, "MaxPartySize") & _
 		", travel message 0x" & Hex($GC_I_UIMSG_TRAVEL)
 EndFunc
 
@@ -792,10 +793,58 @@ Func Story_WaitOutpost($a_i_WaitMs = 15000)
 EndFunc
 
 ; A party this character does not lead, or one over the destination limit, makes the game ask to leave. The bot does not answer that question, so the travel never starts.
+; Kick each hero and henchman, then leave. Party_LeaveGroup alone left a party of 8 in place.
 Func Story_LeavePartyForTravel($a_s_Why)
 	Out("[Move] " & $a_s_Why)
+	Story_DismissPartyMembers(False)
 	Party_LeaveGroup(True)
-	Sleep(1500)
+	If Story_WaitPartyAlone(6000) Then
+		Out("[Move] Party is now " & Story_TravelPartyCount() & ".")
+		Return True
+	EndIf
+	Out("[Move] The party is still " & Story_TravelPartyCount() & ". Dismissing it with the party window.")
+	Story_DismissPartyMembers(True)
+	Ui_LeaveGroup(True)
+	If Story_WaitPartyAlone(6000) Then
+		Out("[Move] Party is now " & Story_TravelPartyCount() & ".")
+		Return True
+	EndIf
+	Out("[Move] The party is still " & Story_TravelPartyCount() & ". Leave and kick did not change it.")
+	Return False
+EndFunc
+
+Func Story_DismissPartyMembers($a_b_Window)
+	Local $i
+	For $i = Story_HeroCount() To 1 Step -1
+		Local $l_i_Hero = Number(Party_GetMyPartyHeroInfo($i, "HeroID"))
+		If $l_i_Hero = 0 Then ContinueLoop
+		If $a_b_Window Then
+			Ui_KickHero($l_i_Hero)
+		Else
+			Party_KickHero($l_i_Hero)
+		EndIf
+		Sleep(200)
+	Next
+	For $i = Number(Party_GetMyPartyInfo("ArrayHenchmanPartyMemberSize")) To 1 Step -1
+		Local $l_i_Agent = Number(Party_GetMyPartyHenchmanInfo($i, "AgentID"))
+		If $l_i_Agent = 0 Then ContinueLoop
+		If $a_b_Window Then
+			Ui_KickNPC($l_i_Agent)
+		Else
+			Party_KickNpc($l_i_Agent)
+		EndIf
+		Sleep(200)
+	Next
+EndFunc
+
+Func Story_WaitPartyAlone($a_i_WaitMs)
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < $a_i_WaitMs
+		If $g_b_StoryPaused Then Return False
+		If Story_TravelPartyCount() <= 1 And Story_TravelPlayerCount() <= 1 Then Return True
+		Sleep(250)
+	WEnd
+	Return Story_TravelPartyCount() <= 1 And Story_TravelPlayerCount() <= 1
 EndFunc
 
 Func Story_TravelPartyReady($a_i_Map)
@@ -834,6 +883,9 @@ EndFunc
 Func Story_TravelArrived($a_s_What)
 	$g_b_SkillCacheReady = False
 	If Not Story_WaitReady() Then Return False
+	; A hop stops here on the way. The party is rebuilt only at the destination.
+	If $g_b_StoryTravelHop Then Return True
+	$g_b_StoryTravelSolo = False
 	; Rebuild the team if it was cut for a smaller outpost, or left so the travel could start.
 	Return Story_PrepareParty($a_s_What)
 EndFunc
@@ -849,7 +901,9 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
 	If $g_b_StoryPaused Then Return False
 	If Not Story_WaitOutpost() Then Return False
-	If Not Story_PrepareParty($a_s_What, $a_i_Map) Then Return False
+	If Not $g_b_StoryTravelSolo Then
+		If Not Story_PrepareParty($a_s_What, $a_i_Map) Then Return False
+	EndIf
 	Story_TravelPartyReady($a_i_Map)
 	Local $l_i_Region = Story_TravelRegion()
 	Local $l_i_Language = Story_TravelLanguage()
@@ -872,7 +926,7 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 	Out("[Move] The game did not travel. Still in " & Story_TravelState($a_i_Map) & ".")
 
 	If Story_TravelPartyCount() > 1 Or Story_TravelPlayerCount() > 1 Then
-		Story_LeavePartyForTravel("Travel did not start. Leaving the party and trying again.")
+		If Story_LeavePartyForTravel("Travel did not start. Leaving the party and trying again.") Then $g_b_StoryTravelSolo = True
 		Story_SendTravel($a_i_Map, $l_i_Region, $l_i_Language)
 		If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
 		If $g_b_StoryPaused Then Return False
@@ -882,10 +936,33 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 		If $g_b_StoryPaused Then Return False
 	EndIf
 
+	If Not $g_b_StoryTravelHop And Story_TravelByEotn($a_i_Map, $a_s_What) Then Return True
+
+	$g_b_StoryTravelSolo = False
 	Out("[Move] Travel to map " & $a_i_Map & " failed. " & Story_TravelState($a_i_Map) & ".")
 	If $GC_I_UIMSG_TRAVEL <> $STORY_UIMSG_TRAVEL Then
 		Out("[Move] Update GwAu3 to the version for the 2026-09-30 Guild Wars client. This copy sends travel command 0x" & Hex($GC_I_UIMSG_TRAVEL) & ".")
 	EndIf
+	Return False
+EndFunc
+
+; When Longeye's Ledge will not send the party on, stop at Eye of the North and travel from there.
+Func Story_TravelByEotn($a_i_Map, $a_s_What)
+	Local $l_i_Hub = Story_ResolveMap($MAP_EOTN)
+	If Story_IsEotn() Or Story_MapMatches($a_i_Map, $l_i_Hub) Then Return False
+	If Not Story_MapUnlocked($l_i_Hub) Then Return False
+	Out("[Move] Travel to map " & $a_i_Map & " did not start. Going by way of Eye of the North.")
+	If Story_TravelPartyCount() > 1 Or Story_TravelPlayerCount() > 1 Then
+		Story_LeavePartyForTravel("Leaving the party before the stop at Eye of the North.")
+	EndIf
+	$g_b_StoryTravelHop = True
+	$g_b_StoryTravelSolo = True
+	Local $l_b_Hub = Story_Travel($l_i_Hub, $a_s_What)
+	Local $l_b_There = False
+	If $l_b_Hub And Not $g_b_StoryPaused Then $l_b_There = Story_Travel($a_i_Map, $a_s_What)
+	$g_b_StoryTravelHop = False
+	$g_b_StoryTravelSolo = False
+	If $l_b_There Then Return Story_PrepareParty($a_s_What)
 	Return False
 EndFunc
 
@@ -1620,6 +1697,7 @@ EndFunc
 
 ; A team saved on the Team tab comes first. $a_s_What: "Mission: <name>". $a_i_Outpost: where the party is going.
 Func Story_PrepareParty($a_s_What = "", $a_i_Outpost = 0)
+	If $g_b_StoryTravelSolo Then Return True
 	If Not Map_GetInstanceInfo("IsOutpost") Then Return True
 	; Restocking comes first, so the team asked for is the one loaded afterwards.
 	If $a_i_Outpost = 0 And Not $g_b_RepeatMode Then

@@ -198,8 +198,9 @@ Func Story_ObjectiveLines($a_i_Quest)
 	Local $l_h = TimerInit()
 	Local $l_h_Ask = 0
 	Local $l_i_Asked = 0
-	While $l_s_Codes = "" And TimerDiff($l_h) < 4000 And Story_HasQuest($a_i_Quest)
-		If $l_i_Asked = 0 Or TimerDiff($l_h_Ask) > 4000 Then
+	; The second ask has to fall inside the wait. A 4000 ms wait ended before that ask was due.
+	While $l_s_Codes = "" And TimerDiff($l_h) < 8000 And Story_HasQuest($a_i_Quest)
+		If $l_i_Asked = 0 Or ($l_i_Asked = 1 And TimerDiff($l_h_Ask) > 2500) Then
 			; Making the quest the active one also has the game send them.
 			If $l_i_Asked = 1 Then
 				Ui_ActiveQuest($a_i_Quest)
