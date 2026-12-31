@@ -737,6 +737,120 @@ Func Story_ArrivedTravel($a_i_Map)
 	Return True
 EndFunc
 
+Func Story_TravelLanguage()
+	Local $l_i = Number(Map_GetCharacterInfo("Language"))
+	Switch $l_i
+		Case 0, 2, 3, 4, 5, 9, 10
+			Return $l_i
+	EndSwitch
+	Out("[Move] Language read as " & $l_i & ". Travelling in English.")
+	Return 0
+EndFunc
+
+Func Story_TravelRegion()
+	Local $l_i = Number(Map_GetCharacterInfo("Region"))
+	Switch $l_i
+		Case -2, 0, 1, 2, 3, 4
+			Return $l_i
+	EndSwitch
+	Out("[Move] Region read as " & $l_i & ". Travelling to International.")
+	Return -2
+EndFunc
+
+Func Story_TravelPlayerCount()
+	Local $l_i = Number(Party_GetPartyContextInfo("PlayerCount"))
+	If $l_i < 1 Then Return 1
+	Return $l_i
+EndFunc
+
+; Heroes, henchmen, and every player in the party.
+Func Story_TravelPartyCount()
+	Local $l_i = Number(Party_GetPartyContextInfo("TotalPartySize"))
+	Local $l_i_Own = Story_PartySize() + Story_TravelPlayerCount() - 1
+	If $l_i_Own > $l_i Then Return $l_i_Own
+	If $l_i < 1 Then Return Story_PartySize()
+	Return $l_i
+EndFunc
+
+Func Story_TravelState($a_i_Map)
+	Return "map " & Map_GetMapID() & ", region " & Map_GetCharacterInfo("Region") & ", language " & Map_GetCharacterInfo("Language") & _
+		", district " & Map_GetCharacterInfo("DistrictNumber") & ", players " & Story_TravelPlayerCount() & _
+		", party " & Story_TravelPartyCount() & ", leader " & Party_GetPartyContextInfo("IsPartyLeader") & _
+		", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ", unlocked " & Story_MapUnlocked($a_i_Map) & _
+		", travel message 0x" & Hex($GC_I_UIMSG_TRAVEL)
+EndFunc
+
+Func Story_WaitOutpost($a_i_WaitMs = 15000)
+	Local $l_h = TimerInit()
+	While TimerDiff($l_h) < $a_i_WaitMs
+		If $g_b_StoryPaused Then Return False
+		If Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 And Party_GetPartyContextInfo("MyPartyPtr") <> 0 Then Return True
+		Sleep(250)
+	WEnd
+	Return Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading")
+EndFunc
+
+; Switches back to normal mode only while hard mode is on.
+Func Story_NormalMode()
+	If Not Party_GetPartyContextInfo("IsHardMode") Then Return True
+	If Map_GetInstanceInfo("IsLoading") Then Story_WaitReady(15000)
+	If Not Map_GetInstanceInfo("IsOutpost") Or Map_GetInstanceInfo("IsLoading") Then Return False
+	Ui_SetDifficulty(False)
+	Local $l_h = TimerInit()
+	While Party_GetPartyContextInfo("IsHardMode") And TimerDiff($l_h) < 5000
+		If $g_b_StoryPaused Then Return False
+		Sleep(250)
+	WEnd
+	Return Not Party_GetPartyContextInfo("IsHardMode")
+EndFunc
+
+; A party this character does not lead, or one over the destination limit, makes the game ask to leave. The bot does not answer that question, so the travel never starts.
+Func Story_LeavePartyForTravel($a_s_Why)
+	Out("[Move] " & $a_s_Why)
+	Party_LeaveGroup(True)
+	Sleep(1500)
+EndFunc
+
+Func Story_TravelPartyReady($a_i_Map)
+	Local $l_i_Max = Number(Map_GetAreaInfo($a_i_Map, "MaxPartySize"))
+	Local $l_i_Total = Story_TravelPartyCount()
+	If $l_i_Max > 0 And $l_i_Total > $l_i_Max Then
+		Story_LeavePartyForTravel("The party of " & $l_i_Total & " is over that outpost's limit of " & $l_i_Max & ". Leaving it.")
+		Return True
+	EndIf
+	If Story_TravelPlayerCount() > 1 And Not Party_GetPartyContextInfo("IsPartyLeader") Then
+		Story_LeavePartyForTravel("Another player leads this party. Leaving it so the travel can go ahead.")
+	EndIf
+	Return True
+EndFunc
+
+Func Story_SendTravel($a_i_Map, $a_i_Region, $a_i_Language)
+	Map_InitMapIsLoaded()
+	Map_MoveMap($a_i_Map, $a_i_Region, 0, $a_i_Language)
+EndFunc
+
+Func Story_ClientTravel($a_i_Map, $a_i_Region, $a_i_Language)
+	Local $l_i_Msg = $GC_I_UIMSG_TRAVEL
+	If $l_i_Msg <> $STORY_UIMSG_TRAVEL Then
+		Out("[Move] This GwAu3 sends travel message 0x" & Hex($l_i_Msg) & ". The current client expects 0x" & Hex($STORY_UIMSG_TRAVEL) & ".")
+		$l_i_Msg = $STORY_UIMSG_TRAVEL
+	EndIf
+	DllStructSetData($g_d_MoveMap, 2, $l_i_Msg)
+	DllStructSetData($g_d_MoveMap, 3, $a_i_Map)
+	DllStructSetData($g_d_MoveMap, 4, $a_i_Region)
+	DllStructSetData($g_d_MoveMap, 5, $a_i_Language)
+	DllStructSetData($g_d_MoveMap, 6, 0)
+	Map_InitMapIsLoaded()
+	Core_Enqueue($g_p_MoveMap, 24)
+EndFunc
+
+Func Story_TravelArrived($a_s_What)
+	$g_b_SkillCacheReady = False
+	If Not Story_WaitReady() Then Return False
+	; Rebuild the team if it was cut for a smaller outpost, or left so the travel could start.
+	Return Story_PrepareParty($a_s_What)
+EndFunc
+
 Func Story_Travel($a_i_Map, $a_s_What = "")
 	$a_i_Map = Story_ResolveMap($a_i_Map)
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
@@ -746,44 +860,46 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 		If Story_ArrivedTravel($a_i_Map) Then Return True
 	EndIf
 	If Story_ArrivedTravel($a_i_Map) Then Return Story_WaitReady()
-	Local $l_i_Try
-	Local $l_i_Tries = 3
-	For $l_i_Try = 1 To $l_i_Tries
-		If $g_b_StoryPaused Then Return False
-		Story_PrepareParty($a_s_What, $a_i_Map)
-		Local $l_i_Max = Number(Map_GetAreaInfo($a_i_Map, "MaxPartySize"))
-		If $l_i_Max > 0 And Story_PartySize() > $l_i_Max Then
-			Out("[Move] The party of " & Story_PartySize() & " is over that outpost's limit of " & $l_i_Max & ". Clearing it.")
-			Party_LeaveGroup(True)
-			Sleep(1500)
-		EndIf
-		Out("[Move] Travel to map " & $a_i_Map & " (try " & $l_i_Try & " of " & $l_i_Tries & ")")
-		Map_InitMapIsLoaded()
-		If $l_i_Try = 1 Then
-			Map_MoveMap($a_i_Map, Map_GetCharacterInfo("Region"), 0, Map_GetCharacterInfo("Language"))
-		Else
-			Travel_Move($a_i_Map, True)
-		EndIf
-		If Story_WaitTravel($a_i_Map) Then
-			$g_b_SkillCacheReady = False
-			If Not Story_WaitReady() Then Return False
-			; The party was cut for a smaller outpost, or cleared to get the travel through.
-			Return Story_PrepareParty($a_s_What)
-		EndIf
-		If $g_b_StoryPaused Then Return False
-		Out("[Move] The game did not travel. Still in map " & Map_GetMapID() & ", region " & Map_GetCharacterInfo("Region") & ", language " & Map_GetCharacterInfo("Language") & ", party of " & Story_PartySize() & ", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ", unlocked " & Story_MapUnlocked($a_i_Map) & ".")
-	Next
 	If $g_b_StoryPaused Then Return False
-	; The client travel command, in case the party travel packet was ignored.
+	Story_WaitOutpost()
+	Story_NormalMode()
+	Story_PrepareParty($a_s_What, $a_i_Map)
+	Story_TravelPartyReady($a_i_Map)
+	Local $l_i_Region = Story_TravelRegion()
+	Local $l_i_Language = Story_TravelLanguage()
+	Out("[Move] Travel to map " & $a_i_Map & " from " & Story_TravelState($a_i_Map) & ". Sending region " & $l_i_Region & ", language " & $l_i_Language & ", district 0.")
+	Story_SendTravel($a_i_Map, $l_i_Region, $l_i_Language)
+	If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
+	If $g_b_StoryPaused Then Return False
+	Out("[Move] The game did not travel. Still in " & Story_TravelState($a_i_Map) & ".")
+
 	Out("[Move] Travel to map " & $a_i_Map & " by the client command")
-	Ui_MoveMap($a_i_Map, Map_GetCharacterInfo("Region"), Map_GetCharacterInfo("Language"), 0)
-	If Story_WaitTravel($a_i_Map) Then
-		$g_b_SkillCacheReady = False
-		If Not Story_WaitReady() Then Return False
-		Return Story_PrepareParty($a_s_What)
-	EndIf
+	Story_ClientTravel($a_i_Map, $l_i_Region, $l_i_Language)
+	If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
 	If $g_b_StoryPaused Then Return False
-	Out("[Move] Travel to map " & $a_i_Map & " failed")
+	Out("[Move] The game did not travel. Still in " & Story_TravelState($a_i_Map) & ".")
+
+	Out("[Move] Travel to map " & $a_i_Map & " in International English")
+	Story_SendTravel($a_i_Map, -2, 0)
+	If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
+	If $g_b_StoryPaused Then Return False
+	Out("[Move] The game did not travel. Still in " & Story_TravelState($a_i_Map) & ".")
+
+	If Story_TravelPartyCount() > 1 Or Story_TravelPlayerCount() > 1 Then
+		Story_LeavePartyForTravel("Travel did not start. Leaving the party and trying again.")
+		Story_SendTravel($a_i_Map, $l_i_Region, $l_i_Language)
+		If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
+		If $g_b_StoryPaused Then Return False
+		Out("[Move] The game did not travel. Still in " & Story_TravelState($a_i_Map) & ".")
+		Story_ClientTravel($a_i_Map, -2, 0)
+		If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
+		If $g_b_StoryPaused Then Return False
+	EndIf
+
+	Out("[Move] Travel to map " & $a_i_Map & " failed. " & Story_TravelState($a_i_Map) & ".")
+	If $GC_I_UIMSG_TRAVEL <> $STORY_UIMSG_TRAVEL Then
+		Out("[Move] Update GwAu3 to the version for the 2026-09-30 Guild Wars client. This copy sends travel command 0x" & Hex($GC_I_UIMSG_TRAVEL) & ".")
+	EndIf
 	Return False
 EndFunc
 
@@ -1499,8 +1615,7 @@ EndFunc
 ; A team saved on the Team tab comes first. $a_s_What: "Mission: <name>". $a_i_Outpost: where the party is going.
 Func Story_PrepareParty($a_s_What = "", $a_i_Outpost = 0)
 	If Not Map_GetInstanceInfo("IsOutpost") Then Return True
-	Ui_SetDifficulty(False)
-	Sleep(200)
+	Story_NormalMode()
 	If Story_LoadSavedTeam($a_s_What, $a_i_Outpost) Then Return True
 	Story_TryAddHero($GC_I_HERO_ID_GWEN, "OQhkAsC8gFKgGckjHFRUGCA")
 	Story_TryAddHero($GC_I_HERO_ID_VEKK, "OgVDI8gsCawROeUEtZIA")

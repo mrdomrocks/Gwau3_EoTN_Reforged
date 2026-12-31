@@ -238,7 +238,7 @@ Func StartBot()
 	$g_b_StoryPaused = False
 	$g_b_NeedResume = True
 	Story_ResetFails()
-	Ui_SetDifficulty(False)
+	Story_NormalMode()
 	Out("Initialized for " & $g_s_CharName & ". Normal mode is selected. The Eye of the North story starts now.")
 	Story_EnsurePathfinder()
 EndFunc
