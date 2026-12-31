@@ -1,17 +1,15 @@
 # Eye of the North Story Runner
 
-A GwAu3 bot that plays the Eye of the North story in Normal Mode, from the Hall of Monuments through Against the Destroyers.
+A GwAu3 bot that plays the Eye of the North story in Normal or Hard Mode, from the Hall of Monuments through Against the Destroyers.
 
 ## Getting started
 
 1. Put this folder in `GwAu3-main\Scripts\` so it can find `..\..\API\_GwAu3.au3`.
 2. Log your character into Guild Wars.
 3. Run `EotN_Story_Runner.au3` with AutoIt3 x86. On Windows it asks for administrator rights. On Linux, run it in the same Wine prefix as Guild Wars.
-4. Pick your character and click **Start**. Use **Attach** to connect without starting.
+4. Pick your character, choose **Normal Mode** or **Hard Mode**, and click **Start**. Use **Attach** to connect without starting.
 
-Your character should already have every Eye of the North outpost and hero unlocked, and should lead the party. When map travel stays in the outpost, the log shows the party leader, the other players, and the travel command GwAu3 sends. Use a GwAu3 updated for the 2026-09-30 Guild Wars client.
-
-If the Pathfinder maps are missing, **Start** or **Start repeats** downloads them into `API\Plugins\Pathfinder`. The 2.0.1 `maps.rar` is about 1.7 GB and unpacks to about 14 GB, so leave about 17 GB free on that drive. The runner then downloads the Eye of the North mission maps that archive does not include, when the published file is complete. On Windows, unpacking uses the built-in `tar`, or 7-Zip or WinRAR if `tar` is missing. On Linux, install `bsdtar` (libarchive) or `unar` on the host. Maps that are already installed are left in place.
+Your character should already have every Eye of the North outpost and hero unlocked.
 
 ## Story
 
@@ -43,9 +41,26 @@ The **Repeat** tab replays [repeatable Eye of the North quests](https://wiki.gui
 - Each quest is taken from the Scrying Pool in the Hall of Monuments.
 - Repeats use your saved teams and leave story progress alone.
 
+## Consumables
+
+Tick what to use on the **Consumables** tab. The bot uses those items from bags 1-4 in explorable areas, during the story and repeats.
+
+- Conset, personal consumables, Rock Candy and summoning stones are used as their effects run out.
+- Death penalty removers, starting with Four-Leaf Clovers, are used once your death penalty reaches the level you set.
+- Scrolls of Resurrection are used in missions when nobody standing can resurrect.
+
+## Storage
+
+The **Storage** tab restocks consumables from Xunlai storage at Embark Beach.
+
+- Tick the option, set how many of each item to carry, and click **Save**. A count of 0 skips that item.
+- Only items ticked on the Consumables tab are taken.
+- The bot restocks at the start of a run and again when a supply runs low.
+- **Check storage** shows what you have without taking anything.
+
 ## Settings
 
-Settings are saved next to the script in `Teams.ini` and `Repeats.ini`. Story progress is saved in `Progress\`.
+Settings are saved next to the script in `Settings.ini`, `Teams.ini`, `Repeats.ini` and `Consumables.ini`. Story progress is saved in `Progress\`.
 
 ## Credits
 

@@ -58,7 +58,7 @@ Global $g_h_TeamStatus = 0
 #include "ZaishenMissions\Missions\Missions.au3"
 #include "ZaishenMissions\Missions\TeamsGUI.au3"
 
-$g_b_MsnHardMode = False
+$g_b_MsnHardMode = $g_b_StoryHardMode
 $g_b_Vanquisher_UnlockOutposts = False
 $g_b_Vanquisher_UsePathfinder = True
 $g_s_TeamIni = @ScriptDir & "\Teams.ini"
@@ -82,12 +82,12 @@ Func Msn_NowAttempt($a_i_Attempt, $a_i_Attempts)
 EndFunc
 
 Func Msn_ApplyEngineOptions()
-	$g_b_MsnHardMode = False
+	$g_b_MsnHardMode = $g_b_StoryHardMode
 	$boolrun = True
 	$g_b_Vanquisher_Paused = False
 	$g_b_Vanquisher_AbortRoute = False
 	$g_b_Vanquisher_UnlockOutposts = False
-	Ui_SetDifficulty(False)
+	Story_ApplyMode()
 EndFunc
 
 Func Msn_Attached()
@@ -100,16 +100,14 @@ EndFunc
 
 Func Msn_PrepareParty($a_s_Mission, $a_i_Outpost = 0)
 	If Not Map_GetInstanceInfo("IsOutpost") Then Return False
-	Story_PrepareParty("Mission: " & $a_s_Mission, $a_i_Outpost)
+	If Not Story_PrepareParty("Mission: " & $a_s_Mission, $a_i_Outpost) Then Return False
 	Return Story_PartySize() > 0
 EndFunc
 
 Func Story_ZaishenMission($a_s_Name, $a_i_Quest)
 	If Story_QuestSettled($a_i_Quest) Then Return True
-	$g_b_MsnHardMode = False
-	Ui_SetDifficulty(False)
 	Story_EnsurePathfinder()
-	Story_PrepareParty("Mission: " & $a_s_Name)
+	If Not Story_PrepareParty("Mission: " & $a_s_Name) Then Return False
 	Local $l_b_Done = Msn_RunMission($a_s_Name)
 	Story_WaitCinematic(4000, 120000)
 	; A mission quest ends with the mission. Look twice: the log reads empty right after a map load.

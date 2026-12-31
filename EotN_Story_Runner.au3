@@ -1,4 +1,4 @@
-; Eye of the North normal-mode story runner.
+; Eye of the North story runner, in Normal or Hard Mode.
 ; Place this folder in GwAu3\Scripts so the includes resolve to the API beside it.
 ; Do not use #RequireAdmin. Wine never shows a window after that relaunch.
 
@@ -19,12 +19,15 @@ Story_EnsureAdmin()
 #include "Story/Story_Access.au3"
 #include "Story/Story_Run.au3"
 #include "Story/Story_Repeat.au3"
+#include "Story/Story_Consumables.au3"
+#include "Story/Story_Storage.au3"
 
 $DLL_PATH = @ScriptDir & "\..\..\API\Plugins\Pathfinder\GWPathfinder.dll"
 
 Global Const $GC_S_BOT_TITLE = "Eye of the North Story Runner"
 Global $g_i_ProcessID = 0
 Global $g_b_BotCoreInitialized = False
+Global $g_i_ModeShown = -1
 
 #Region GUI
 $g_h_MainGui = GUICreate($GC_S_BOT_TITLE, 760, 520, -1, -1, -1, BitOR($WS_EX_TOPMOST, $WS_EX_WINDOWEDGE))
@@ -72,7 +75,17 @@ For $i = $STORY_STEP_RUN_FIRST To $STORY_STEP_RUN_END - 1
 	GUICtrlSetOnEvent($g_ah_StepItem[$i], "Story_OnPickStep")
 Next
 
-$g_h_LogEdit = GUICtrlCreateEdit("", 16, 112, 356, 156, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
+GUICtrlCreateGroup("", -99, -99, 1, 1)
+GUICtrlCreateLabel("Difficulty:", 24, 111, 60, 20)
+Global $g_h_NormalRadio = GUICtrlCreateRadio("Normal Mode", 88, 108, 100, 22)
+Global $g_h_HardRadio = GUICtrlCreateRadio("Hard Mode", 196, 108, 100, 22)
+GUICtrlCreateGroup("", -99, -99, 1, 1)
+GUICtrlSetState(($g_b_StoryHardMode ? $g_h_HardRadio : $g_h_NormalRadio), $GUI_CHECKED)
+GUICtrlSetOnEvent($g_h_NormalRadio, "GuiButtonHandler")
+GUICtrlSetOnEvent($g_h_HardRadio, "GuiButtonHandler")
+GUICtrlSetTip($g_h_HardRadio, "Used for the story run and for repeats. Pause to change it.")
+
+$g_h_LogEdit = GUICtrlCreateEdit("", 16, 136, 356, 132, BitOR($ES_READONLY, $ES_AUTOVSCROLL, $ES_MULTILINE, $WS_VSCROLL))
 $g_s_Log_Callback = "Story_LogCallback"
 
 GUICtrlCreateLabel("Quest log:", 16, 276, 80, 18)
@@ -87,6 +100,10 @@ TeamGui_Create(20, 42, 640, Story_TeamWhats(), Story_NormName(GUICtrlRead($g_h_N
 $g_h_TeamStatus = GUICtrlCreateLabel("", 20, 395, 640, 64)
 GUICtrlCreateTabItem("Repeat")
 Repeat_CreateGui()
+GUICtrlCreateTabItem("Consumables")
+Cons_CreateGui()
+GUICtrlCreateTabItem("Storage")
+Storage_CreateGui()
 GUICtrlCreateTabItem("")
 GUISetOnEvent($GUI_EVENT_CLOSE, "_Exit")
 GUISetState(@SW_SHOW)
@@ -97,7 +114,7 @@ If Story_IsWine() Then
 ElseIf Not IsAdmin() Then
 	Out("Not running as administrator. If the client cannot be read, start AutoIt as administrator.")
 EndIf
-Out("Normal mode only. This run goes from Finding Gadd through the Asura, Ebon Vanguard, and Norn quest lines and on to A Time for Heroes.")
+Out("Pick Normal Mode or Hard Mode below Start. This run goes from Finding Gadd through the Asura, Ebon Vanguard, and Norn quest lines and on to A Time for Heroes.")
 Out("Copy this folder into GwAu3\\Scripts before starting.")
 
 Log_SetDebugMode(False)
@@ -116,6 +133,8 @@ While 1
 		GUICtrlSetState($g_h_PauseButton, $GUI_DISABLE)
 	EndIf
 	Story_RefreshQuestLog()
+	Story_ShowMode()
+	If $g_b_StorageCheck Then Storage_Check()
 	If $g_b_BotCoreInitialized And $g_b_StoryRunning And Not $g_b_StoryPaused Then
 		Story_SkipCinematic()
 		If $g_b_RepeatMode Then
@@ -128,7 +147,7 @@ While 1
 			$g_ab_StepDone[$STORY_STEP_DONE] = True
 			Story_SaveProgress()
 			Story_RefreshList()
-			Out("Eye of the North normal mode story is complete.")
+			Out("Eye of the North story is complete.")
 			$g_b_StoryRunning = False
 			GUICtrlSetData($g_h_StartButton, "Start")
 			GUICtrlSetState($g_h_StartButton, $GUI_ENABLE)
@@ -224,6 +243,10 @@ Func Story_Attach()
 EndFunc
 
 Func StartBot()
+	If $g_b_StorageBusy Then
+		Out("Wait for the storage check to finish.")
+		Return
+	EndIf
 	If $g_b_RepeatBusy Then
 		Out("The repeat is still stopping. Press Start again in a moment.")
 		Return
@@ -238,9 +261,9 @@ Func StartBot()
 	$g_b_StoryPaused = False
 	$g_b_NeedResume = True
 	Story_ResetFails()
-	Story_NormalMode()
-	Out("Initialized for " & $g_s_CharName & ". Normal mode is selected. The Eye of the North story starts now.")
-	Story_EnsurePathfinder()
+	Storage_NewRun()
+	Story_ShowMode()
+	Out("Initialized for " & $g_s_CharName & ". " & ($g_b_StoryHardMode ? "Hard Mode" : "Normal Mode") & " is selected. The Eye of the North story starts now.")
 EndFunc
 
 Func Story_ShowRepeatButtons($a_b_On)
@@ -248,10 +271,12 @@ Func Story_ShowRepeatButtons($a_b_On)
 	GUICtrlSetState($g_h_PauseButton, $a_b_On ? $GUI_ENABLE : $GUI_DISABLE)
 	GUICtrlSetData($g_h_StartButton, $a_b_On ? "Repeating" : "Start")
 	GUICtrlSetState($g_h_StartButton, $a_b_On ? $GUI_DISABLE : $GUI_ENABLE)
+	Story_ShowMode()
 EndFunc
 
 Func TogglePause()
 	If Not $g_b_BotCoreInitialized Then Return
+	If $g_b_StorageManual Then Return
 	$g_b_StoryPaused = Not $g_b_StoryPaused
 	If $g_b_RepeatMode Then
 		$g_b_StoryRunning = Not $g_b_StoryPaused
@@ -267,6 +292,7 @@ Func TogglePause()
 			GUICtrlSetState($g_h_StartButton, $GUI_DISABLE)
 		EndIf
 		Repeat_ShowButtons()
+		Story_ShowMode()
 		Return
 	EndIf
 	If $g_b_StoryPaused Then
@@ -283,6 +309,7 @@ Func TogglePause()
 		GUICtrlSetData($g_h_StartButton, "Running")
 		GUICtrlSetState($g_h_StartButton, $GUI_DISABLE)
 	EndIf
+	Story_ShowMode()
 EndFunc
 
 ; The story quests in the character's log. Read only while attached, and not on every pass of the loop.
@@ -367,6 +394,10 @@ Func GuiButtonHandler()
 			Else
 				Out("Character listed: " & Story_NormName(GUICtrlRead($g_h_NameCombo)))
 			EndIf
+		Case $g_h_NormalRadio, $g_h_HardRadio
+			$g_b_StoryHardMode = (GUICtrlRead($g_h_HardRadio) = $GUI_CHECKED)
+			$g_b_MsnHardMode = $g_b_StoryHardMode
+			IniWrite($g_s_SettingsIni, "Run", "HardMode", ($g_b_StoryHardMode ? 1 : 0))
 		Case $g_h_OnTopCheckbox
 			If GUICtrlRead($g_h_OnTopCheckbox) = $GUI_CHECKED Then
 				WinSetOnTop($g_h_MainGui, "", 1)
@@ -376,6 +407,16 @@ Func GuiButtonHandler()
 	EndSwitch
 EndFunc
 
+Func Story_ShowMode()
+	Local $l_i_State = (($g_b_StoryRunning Or $g_b_RepeatBusy Or $g_b_StorageBusy) ? $GUI_DISABLE : $GUI_ENABLE)
+	If $l_i_State = $g_i_ModeShown Then Return
+	$g_i_ModeShown = $l_i_State
+	GUICtrlSetState($g_h_NormalRadio, $l_i_State)
+	GUICtrlSetState($g_h_HardRadio, $l_i_State)
+	GUICtrlSetState($g_h_StorageCheck, $l_i_State)
+EndFunc
+
 Func _Exit()
+	Storage_Save()
 	Exit
 EndFunc

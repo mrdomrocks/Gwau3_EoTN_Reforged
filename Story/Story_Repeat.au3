@@ -146,6 +146,10 @@ Func Repeat_Start()
 		Repeat_Status("Pause the story on the Story tab before starting repeats.")
 		Return
 	EndIf
+	If $g_b_StorageBusy Then
+		Repeat_Status("Wait for the storage check to finish.")
+		Return
+	EndIf
 	Local $l_i_Picked = 0, $i
 	For $i = 0 To $REPEAT_COUNT - 1
 		$g_ab_RepeatPicked[$i] = GUICtrlRead($g_ah_RepeatBox[$i]) = $GUI_CHECKED
@@ -161,7 +165,6 @@ Func Repeat_Start()
 	GUICtrlSetData($g_h_RepeatRounds, $l_i_Rounds)
 	Local $l_b_Forever = GUICtrlRead($g_h_RepeatForever) = $GUI_CHECKED
 	If Not Story_Attach() Then Return
-	Story_EnsurePathfinder()
 
 	For $i = 0 To $REPEAT_COUNT - 1
 		IniWrite($g_s_RepeatIni, "Quests", $g_a_Repeats[$i][$REPEAT_QUEST], $g_ab_RepeatPicked[$i] ? 1 : 0)
@@ -184,10 +187,11 @@ Func Repeat_Start()
 	$g_b_StoryRunning = True
 	$g_b_StoryPaused = False
 	$g_b_NeedResume = False
+	Storage_NewRun()
 	Story_ShowRepeatButtons(True)
 	Repeat_ShowButtons()
 	Repeat_Status("Starting repeats for " & $g_s_CharName & ".")
-	Out("[Repeat] Repeating " & $l_i_Picked & " quest(s) " & ($l_b_Forever ? "until stopped" : "for " & $l_i_Rounds & " round(s)") & ".")
+	Out("[Repeat] Repeating " & $l_i_Picked & " quest(s) " & ($l_b_Forever ? "until stopped" : "for " & $l_i_Rounds & " round(s)") & " in " & ($g_b_StoryHardMode ? "Hard Mode" : "Normal Mode") & ".")
 EndFunc
 
 ; Leaves repeat mode. A mission still unwinding sees the run stopped.
@@ -306,6 +310,7 @@ Func Repeat_RunQuest($a_i, $a_i_Breaks)
 
 	If Not ($g_b_RepeatCarryOn And Story_HasQuest($l_i_Quest) And Repeat_CanCarryOn($l_i_Quest)) Then
 		If Not Repeat_ToOutpost() Then Return Repeat_Broken($a_i_Breaks) ? $REPEAT_STOPPED : $REPEAT_FAILED
+		Storage_Maybe(False)
 	EndIf
 	If Repeat_Broken($a_i_Breaks) Then Return $REPEAT_STOPPED
 
@@ -318,7 +323,7 @@ Func Repeat_RunQuest($a_i, $a_i_Breaks)
 	EndIf
 	If Repeat_Broken($a_i_Breaks) Then Return $REPEAT_STOPPED
 	$g_b_RepeatHeld = True
-	Story_PrepareParty("Mission: " & $l_s_Name)
+	If Not Story_PrepareParty("Mission: " & $l_s_Name) Then Return $REPEAT_STOPPED
 
 	Local $l_b_Done
 	If $l_i_Quest = $QUEST_HEROES Then

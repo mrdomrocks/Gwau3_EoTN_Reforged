@@ -687,6 +687,7 @@ Func Story_RunMission($a_s_Key, $a_i_Quest, $a_i_Outpost)
 	EndIf
 	If Map_GetInstanceInfo("IsOutpost") Then
 		Story_Travel($a_i_Outpost, "Mission: " & $l_s_Zaishen)
+		If $g_b_StoryPaused Then Return False
 	EndIf
 	If Story_ZaishenMission($l_s_Zaishen, $a_i_Quest) Then Return True
 	If Not $g_b_StoryPaused And Not Story_HasQuest($a_i_Quest) Then
@@ -893,7 +894,7 @@ Func Story_StepDepths()
 	If Story_DepthsState() = 1 Then Return True
 	Story_EnsurePathfinder()
 	Story_PrepareParty("Mission: Destruction's Depths")
-	$g_b_MsnHardMode = False
+	If $g_b_StoryPaused Then Return False
 	Local $l_b_Done = Msn_RunMission("Destruction's Depths")
 	$g_b_Vanquisher_TransitOnly = False
 	If Story_IsWiped() Then Story_RecoverWipe()
@@ -911,6 +912,7 @@ Func Story_StepHeroes()
 	Story_MissionReady("A Time for Heroes")
 	Story_EnsurePathfinder()
 	Story_PrepareParty("Mission: A Time for Heroes")
+	If $g_b_StoryPaused Then Return False
 	_Vanquisher_ShowTitle(Msn_MissionTitle("A Time for Heroes"))
 	Local $l_b_Done = Msn_RunATimeForHeroes()
 	$g_s_MsnCarryOn = ""
@@ -1042,6 +1044,7 @@ Func Story_StepDestroyersReward()
 		Story_MissionReady("A Time for Heroes")
 		Story_EnsurePathfinder()
 		Story_PrepareParty("Mission: A Time for Heroes")
+		If $g_b_StoryPaused Then Return False
 		Msn_RunATimeForHeroes()
 		$g_s_MsnCarryOn = ""
 		$g_b_MsnJoinNearest = False
@@ -1092,6 +1095,7 @@ Func Story_StepRenk()
 	; The recorded Riven Earth route, with the fights on the way. A straight walk from the entrance stalls.
 	Story_MissionReady("A Little Help")
 	Story_PrepareParty("Mission: G.O.L.E.M.")
+	If $g_b_StoryPaused Then Return False
 	If Not Msn_GlMeetRenk() Then
 		$g_s_StoryBlocked = "Renk was not met in Riven Earth."
 		Return False
@@ -1125,6 +1129,7 @@ Func Story_StepLittleHelp()
 	; Magus Stones and Alcazia Tangle on the recorded route. The short recipe walked straight across Riven Earth and stalled.
 	Story_MissionReady("A Little Help")
 	Story_PrepareParty("Mission: G.O.L.E.M.")
+	If $g_b_StoryPaused Then Return False
 	If Not Msn_GlLittleHelp() And Not Story_QuestReady($QUEST_LITTLE_HELP) Then Return False
 	If Story_HasQuest($QUEST_LITTLE_HELP) And Not Story_FinishQuest($QUEST_LITTLE_HELP, "Mamp") Then Return False
 	If Not Story_HasQuest($QUEST_GOLEM) Then Sleep(2000)
@@ -1177,6 +1182,8 @@ Func Story_ExecuteStep($a_i_Step)
 		Story_SaveProgress()
 		Return True
 	EndIf
+	Storage_Maybe()
+	If $g_b_StoryPaused Or Not Story_ApplyMode() Then Return False
 	Local $l_b_Ok = False
 	Switch $a_i_Step
 		Case $STORY_STEP_ACCESS
