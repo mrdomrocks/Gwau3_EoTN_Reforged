@@ -65,6 +65,7 @@ Global Const $MSN_EGM_PLATE_PAST = 250 ; walked this far past a plate so the gol
 Global Const $MSN_EGM_PLATE_ON = 120
 Global Const $MSN_EGM_PLATES_MS = 6 * 60000
 Global Const $MSN_EGM_MATRIX = 22782, $MSN_EGM_MATRIX_CHARGED = 25738
+Global Const $MSN_EGM_MATRIX_X = 7512, $MSN_EGM_MATRIX_Y = -19115 ; Flux Matrix on the ground by the golem (recorded)
 Global Const $MSN_EGM_STORAGE = 8362, $MSN_EGM_STORAGE_X = 5356, $MSN_EGM_STORAGE_Y = -19374
 Global Const $MSN_EGM_DROP_NEAR = 120
 Global Const $MSN_EGM_DROPS = 10
@@ -952,22 +953,47 @@ Func Msn_EgmPlaceKey()
     Return False
 EndFunc
 
-; Nearest item on the ground of either model (0: none) within range of us
+; Nearest item on the ground of either model (0: none) within range of us.
+; The item table is read by model id. An agent ItemID lookup can miss a bundle that is already on the ground.
 Func Msn_EgmGroundItem($a_i_Model, $a_i_Model2, $a_f_Range)
+    Local $l_i_Best = 0, $l_f_Best = $a_f_Range
+    Local $l_a_Items = Item_GetItemArray()
+    If IsArray($l_a_Items) Then
+        For $l_i_Idx = 1 To $l_a_Items[0]
+            Local $l_i_Model = Item_GetItemInfoByPtr($l_a_Items[$l_i_Idx], "ModelID")
+            If Not Msn_EgmModelMatch($l_i_Model, $a_i_Model, $a_i_Model2) Then ContinueLoop
+            Local $l_i_Agent = Item_GetItemInfoByPtr($l_a_Items[$l_i_Idx], "AgentID")
+            If $l_i_Agent = 0 Or Agent_GetAgentPtr($l_i_Agent) = 0 Then ContinueLoop
+            If Not Agent_GetAgentInfo($l_i_Agent, "IsItemType") Then ContinueLoop
+            Local $l_f_Dist = Agent_GetDistance($l_i_Agent)
+            If $l_f_Dist >= $l_f_Best Then ContinueLoop
+            $l_f_Best = $l_f_Dist
+            $l_i_Best = $l_i_Agent
+        Next
+    EndIf
+    If $l_i_Best <> 0 Then Return $l_i_Best
+    ; Agent list, by agent id: the item table can lag a drop
     Local $l_a_Agents = Agent_GetAgentArray($GC_I_AGENT_TYPE_ITEM)
     If Not IsArray($l_a_Agents) Then Return 0
-    Local $l_i_Best = 0, $l_f_Best = $a_f_Range
     For $l_i_Idx = 1 To $l_a_Agents[0]
-        Local $l_p_Item = Item_GetItemPtr(Agent_GetAgentInfo($l_a_Agents[$l_i_Idx], "ItemID"))
-        If $l_p_Item = 0 Then ContinueLoop
-        Local $l_i_Model = Item_GetItemInfoByPtr($l_p_Item, "ModelID")
-        If $l_i_Model <> $a_i_Model And ($a_i_Model2 = 0 Or $l_i_Model <> $a_i_Model2) Then ContinueLoop
-        Local $l_f_Dist = Agent_GetDistance($l_a_Agents[$l_i_Idx])
+        Local $l_i_Agent = Agent_GetAgentInfo($l_a_Agents[$l_i_Idx], "ID")
+        Local $l_i_Model = Item_GetItemInfoByAgentID($l_i_Agent, "ModelID")
+        If $l_i_Model = 0 Then
+            Local $l_p_Item = Item_GetItemPtr(Agent_GetAgentInfo($l_i_Agent, "ItemID"))
+            If $l_p_Item <> 0 Then $l_i_Model = Item_GetItemInfoByPtr($l_p_Item, "ModelID")
+        EndIf
+        If Not Msn_EgmModelMatch($l_i_Model, $a_i_Model, $a_i_Model2) Then ContinueLoop
+        Local $l_f_Dist = Agent_GetDistance($l_i_Agent)
         If $l_f_Dist >= $l_f_Best Then ContinueLoop
         $l_f_Best = $l_f_Dist
-        $l_i_Best = Agent_GetAgentInfo($l_a_Agents[$l_i_Idx], "ID")
+        $l_i_Best = $l_i_Agent
     Next
     Return $l_i_Best
+EndFunc
+
+Func Msn_EgmModelMatch($a_i_Have, $a_i_Model, $a_i_Model2)
+    If $a_i_Have = $a_i_Model Then Return True
+    Return $a_i_Model2 <> 0 And $a_i_Have = $a_i_Model2
 EndFunc
 
 Func Msn_EgmPickUp($a_i_Agent)
@@ -1261,7 +1287,7 @@ EndFunc
 ; Never attacked: Flux Matrix charged at the Energy Storage, dropped by him, picked up again; till he's dead
 Func Msn_EgmIndestructible()
     $g_s_MsnMAt = "the Indestructible Golem"
-    Local $l_h_Boss = TimerInit(), $l_i_Drops = 0
+    Local $l_h_Boss = TimerInit(), $l_i_Drops = 0, $l_h_Said = 0
     While TimerDiff($l_h_Boss) < $MSN_EGM_GOLEM_MS
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
         If Msn_EgmMarkerAt($MSN_EGM_L2_EXIT_X, $MSN_EGM_L2_EXIT_Y) Then
@@ -1277,11 +1303,21 @@ Func Msn_EgmIndestructible()
         If $l_i_Held <> $MSN_EGM_MATRIX And $l_i_Held <> $MSN_EGM_MATRIX_CHARGED Then
             Local $l_i_Matrix = Msn_EgmGroundItem($MSN_EGM_MATRIX, $MSN_EGM_MATRIX_CHARGED, 5000)
             If $l_i_Matrix = 0 Then
-                Msn_Log("Can't see the Flux Matrix — on toward the golem.")
-                Msn_WalkUpTo(7746, -19163)
+                If $l_h_Said = 0 Or TimerDiff($l_h_Said) > 4000 Then
+                    Msn_Log("Can't see the Flux Matrix — on toward the golem.")
+                    $l_h_Said = TimerInit()
+                EndIf
+                Msn_WalkUpTo($MSN_EGM_MATRIX_X, $MSN_EGM_MATRIX_Y)
+                Sleep(400)
                 ContinueLoop
             EndIf
+            $l_h_Said = 0
             Msn_EgmPickUp($l_i_Matrix)
+            Local $l_h_Hold = TimerInit()
+            While Msn_EgmBundle() <> $MSN_EGM_MATRIX And Msn_EgmBundle() <> $MSN_EGM_MATRIX_CHARGED And TimerDiff($l_h_Hold) < 4000
+                If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
+                Sleep(250)
+            WEnd
             ContinueLoop
         EndIf
         If $l_i_Held = $MSN_EGM_MATRIX Then
