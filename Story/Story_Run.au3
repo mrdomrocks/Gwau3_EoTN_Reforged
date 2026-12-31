@@ -1373,8 +1373,8 @@ Func Story_ExecuteStep($a_i_Step)
 			EndIf
 		Case $STORY_STEP_BLOOD
 			; Flames of the Bear Spirit ends at the Sacred Altar. Returning to Sifhalla leaves the Bear Spirit
-			; before she is spoken to. Stay in Jaga Moraine or the quest's Bjora Marches and continue there.
-			If Map_GetMapID() = $MAP_JAGA Or Map_GetMapID() = $MAP_BJORA Then
+			; before she is spoken to. Stay in Jaga Moraine, the quest's Bjora Marches, or the open Bjora Marches.
+			If Map_GetMapID() = $MAP_JAGA Or Map_GetMapID() = $MAP_BJORA Or Map_GetMapID() = $MAP_BJORA_OPEN Then
 				Out("[Step] Already in the Blood Washes Blood area. Speaking with the Bear Spirit.")
 				$l_b_Ok = Story_RunMission("blood_washes_blood", $QUEST_BLOOD, $MAP_SIFHALLA)
 			ElseIf Not Story_Travel($MAP_SIFHALLA) Then

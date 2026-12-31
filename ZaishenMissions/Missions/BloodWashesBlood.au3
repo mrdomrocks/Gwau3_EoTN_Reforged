@@ -5,7 +5,8 @@
 ;   Monuments (0x64D, 0x38B), which skips Egil. With Flames in the log, finish that first (Egil gives it only once).
 ; - Sifhalla (643) to Jaga Moraine (546). Sacred Altar in the south-east: held, Arctic Nightmares killed, till taken;
 ;   the Bear Spirit (npc 6461) shows up. With Flames: cinematic, then Egil's reward (0x832007) adds this quest.
-; - Bear Spirit: 0x84, then east into Bjora Marches, the quest's own instance (654).
+; - Bear Spirit: 0x84, then east into Bjora Marches, the quest's own instance (654). She has to be with the party
+;   at the portal. The open map (482) means she stayed behind: back through that portal and ask her again.
 ; - North with the Bear Spirit (npc 6470) to her shrine; Charr round it killed; the shrine gives Ursan Aura (slot 4).
 ; - Barricades: Ursan Aura, Ursan Force, walk straight through. Then Jora's homestead, five Charr groups; the reward
 ;   comes by itself, cinematic, and we're moved to Gunnar's Hold (644).
@@ -21,7 +22,7 @@ Global Const $MSN_BW_PRE_QUEST = 800 ; Flames of the Bear Spirit
 Global Const $MSN_BW_NORTHERN = 905 ; Northern Allies: held till the Norn quests are done, so Blood Washes Blood may never have been
 Global Const $MSN_BW_POOL_QUEST = 0x38B ; the Scrying Pool's choice for this quest
 Global Const $MSN_BW_OUTPOST = 643 ; Sifhalla
-Global Const $MSN_BW_JAGA = 546, $MSN_BW_BJORA = 654, $MSN_BW_END = 644 ; Gunnar's Hold
+Global Const $MSN_BW_JAGA = 546, $MSN_BW_BJORA = 654, $MSN_BW_OPEN = 482, $MSN_BW_END = 644 ; Gunnar's Hold
 Global Const $MSN_BW_ATTEMPTS = 2
 Global Const $MSN_BW_TRIES = 5
 Global Const $MSN_BW_EGIL = 6397, $MSN_BW_EGIL_X = 4546, $MSN_BW_EGIL_Y = 5923
@@ -100,8 +101,9 @@ Global Const $g_a_MsnBwToAltar[48][2] = [ _
         [11769, -15002], [11601, -15495], [11327, -15920], [11149, -16397], [11048, -16888], [11178, -17392], [11072, -17891], _
         [10862, -18368], [10850, -18889], [10871, -19416]]
 Global Const $g_a_MsnBwAltarIn[4][2] = [[10671, -19883], [10432, -20324], [10088, -20698], [9706, -21029]]
-; The altar east into Bjora Marches; the last point is the portal itself (16242, -20629), past where the recording stopped
-Global Const $g_a_MsnBwToBjora[11][2] = [[10118, -20713], [10480, -20350], [10953, -20186], [11489, -20160], [11995, -20031], [12533, -20054], [13040, -20131], [13573, -20186], [13996, -20482], [14795, -20496], [16242, -20629]]
+; The altar east into Bjora Marches. The last point is the recorded exit (15589, -20504); the game portal sits just east of it.
+Global Const $g_a_MsnBwToBjora[11][2] = [[10118, -20713], [10480, -20350], [10953, -20186], [11489, -20160], [11995, -20031], [12533, -20054], [13040, -20131], [13573, -20186], [13996, -20482], [14795, -20496], [15589, -20504]]
+Global Const $MSN_BW_SPIRIT_NEAR = 1800 ; the Bear Spirit this close is coming with us
 ; Bjora Marches, the arrival north to the corridor below the Shrine of the Bear Spirit
 Global Const $g_a_MsnBwToShrine[41][2] = [ _
         [-970, -6705], [-663, -6269], [-364, -5867], [-43, -5481], [279, -5093], [600, -4707], [855, -4271], [686, -3759], _
@@ -139,7 +141,8 @@ Func Msn_RunBloodWashesBlood()
     EndIf
     ; Neither quest held: the Scrying Pool's Blood Washes Blood (skips Egil). Egil gives Flames only once.
     If Not Msn_BwPoolFirst() Then Return False
-    ; Already in Jaga, or in the quest instance: stay. A trip to Sifhalla leaves the Bear Spirit unspoken.
+    ; Already in Jaga, the quest instance, or the open Bjora Marches: stay. A trip to Sifhalla leaves the Bear Spirit unspoken.
+    If Map_GetMapID() = $MSN_BW_OPEN Then Msn_BwLeaveOpenBjora()
     If Not Msn_BwStayInQuest() Then
         If Map_GetMapID() <> $MSN_BW_OUTPOST And Not Msn_TravelInto($MSN_BW_OUTPOST, "Sifhalla") Then Return False
         If Not Msn_SetMissionMode() Then Return False
@@ -152,6 +155,7 @@ Func Msn_RunBloodWashesBlood()
         If Map_GetMapID() = $MSN_BW_BJORA Then
             If Msn_BwInside() Then Return True
         Else
+            If Map_GetMapID() = $MSN_BW_OPEN Then Msn_BwLeaveOpenBjora()
             If Not Msn_BwStayInQuest() Then
                 If Map_GetMapID() <> $MSN_BW_OUTPOST And Not Msn_TravelInto($MSN_BW_OUTPOST, "Sifhalla") Then Return False
             EndIf
@@ -221,6 +225,7 @@ Func Msn_BwEnter()
         EndIf
         Sleep(1500)
     EndIf
+    If Map_GetMapID() = $MSN_BW_OPEN And Not Msn_BwLeaveOpenBjora() Then Return 0
     If Map_GetMapID() <> $MSN_BW_JAGA Then Return 0
     Msn_MissionStart()
     $g_b_MsnFormations = True
@@ -244,10 +249,10 @@ Func Msn_BwEnter()
     Return $l_i_Got
 EndFunc
 
-; True when the party is already in Jaga Moraine or the quest's Bjora Marches, so the run must not leave.
+; True when the party is already in Jaga Moraine, the quest's Bjora Marches, or the open Bjora Marches, so the run must not leave.
 Func Msn_BwStayInQuest()
     Local $l_i_Map = Map_GetMapID()
-    Return ($l_i_Map = $MSN_BW_JAGA Or $l_i_Map = $MSN_BW_BJORA) And Map_GetInstanceInfo("IsExplorable") And Not Map_GetInstanceInfo("IsLoading")
+    Return ($l_i_Map = $MSN_BW_JAGA Or $l_i_Map = $MSN_BW_BJORA Or $l_i_Map = $MSN_BW_OPEN) And Map_GetInstanceInfo("IsExplorable") And Not Map_GetInstanceInfo("IsLoading")
 EndFunc
 
 Func Msn_BwJaga()
@@ -413,12 +418,15 @@ Func Msn_BwFlamesReward()
 EndFunc
 
 ; The Bear Spirit's 0x84, then east into Bjora Marches. Her quest instance (654), not the open map, shows she's
-; coming; asked again otherwise. True once in it.
+; coming. The open map is walked back to Jaga Moraine and she is asked again. True once in the quest instance.
 Func Msn_BwIntoBjora()
     For $l_i_Try = 1 To $MSN_BW_TRIES
         If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+        If Map_GetMapID() = $MSN_BW_OPEN Then
+            Msn_Log("Into the open Bjora Marches — the Bear Spirit stayed behind.")
+            If Not Msn_BwLeaveOpenBjora() Then Return False
+        EndIf
         If Map_GetMapID() <> $MSN_BW_JAGA Then
-            ; Into the open Bjora Marches: she didn't come. Going back isn't scripted, so this go's over.
             Msn_Log("Into map " & Map_GetMapID() & " instead of the Bear Spirit's Bjora Marches.")
             Return False
         EndIf
@@ -426,16 +434,26 @@ Func Msn_BwIntoBjora()
             Msn_Log("Asking the Bear Spirit again (try " & $l_i_Try & " of " & $MSN_BW_TRIES & ").")
             Msn_BwWalkBack($g_a_MsnBwToBjora, "Back to the Bear Spirit")
         EndIf
-        If Msn_BwTalk($MSN_BW_SPIRIT, $MSN_BW_SPIRIT_X, $MSN_BW_SPIRIT_Y, "the Bear Spirit") Then
-            Sleep(1000)
-            Ui_Dialog(0x84) ; "The Charr are as good as dead."
-            Sleep(1000)
-            Agent_ClearTarget()
+        If Not Msn_BwAskSpirit() Then
+            Msn_Log("The Bear Spirit didn't agree to come.")
+            ContinueLoop
         EndIf
         If Msn_ShouldStop() Or Msn_BwDown() Then Return False
         Local $l_i_Last = UBound($g_a_MsnBwToBjora) - 1
         Msn_BwWalked(Msn_MissionWalk($g_a_MsnBwToBjora, 0, $l_i_Last - 1, "East to Bjora Marches", $MSN_M_FIGHT_RANGE))
+        If Map_GetMapID() = $MSN_BW_OPEN Then ContinueLoop
         If Map_GetMapID() = $MSN_BW_JAGA And (Msn_ShouldStop() Or Msn_BwDown()) Then Return False
+        ; The walk can finish with the position still reading back at the altar. Step to the portal approach before zoning.
+        If Not Msn_BwAtPortalApproach() Then
+            Msn_Log("Not at the Bjora Marches portal yet — walking the east path again.")
+            Msn_BwWalked(Msn_MissionWalk($g_a_MsnBwToBjora, 0, $l_i_Last - 1, "East to Bjora Marches", $MSN_M_FIGHT_RANGE))
+        EndIf
+        ; She may wait at the altar. If she has started after us and fallen behind, let her catch up before the portal.
+        If Map_GetMapID() = $MSN_BW_JAGA And Msn_BwSpiritBehind() Then
+            Msn_Log("The Bear Spirit is behind us — waiting for her before the portal.")
+            Msn_BwWaitSpirit(12000)
+        EndIf
+        If Map_GetMapID() <> $MSN_BW_JAGA Then ContinueLoop
         Local $l_a_In[2][2] = [[$g_a_MsnBwToBjora[$l_i_Last - 1][0], $g_a_MsnBwToBjora[$l_i_Last - 1][1]], [$g_a_MsnBwToBjora[$l_i_Last][0], $g_a_MsnBwToBjora[$l_i_Last][1]]]
         Msn_AtcWalkInto($l_a_In, $MSN_BW_BJORA)
         If Map_GetMapID() = $MSN_BW_BJORA And Msn_AtcAwaitMap($MSN_BW_BJORA, 15000) Then
@@ -443,6 +461,87 @@ Func Msn_BwIntoBjora()
             Return True
         EndIf
     Next
+    If Map_GetMapID() = $MSN_BW_OPEN Then Msn_BwLeaveOpenBjora()
+    Return False
+EndFunc
+
+; Talk to the Bear Spirit and take "The Charr are as good as dead." She may stay at the altar until we zone.
+Func Msn_BwAskSpirit()
+    For $l_i_Try = 1 To 3
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+        If $l_i_Try > 1 Then Msn_Log("The Bear Spirit again (try " & $l_i_Try & " of 3).")
+        If Msn_BwTalk($MSN_BW_SPIRIT, $MSN_BW_SPIRIT_X, $MSN_BW_SPIRIT_Y, "the Bear Spirit") Then
+            Sleep(1000)
+            Ui_Dialog(0x84) ; "The Charr are as good as dead."
+            Sleep(1500)
+            Agent_ClearTarget()
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; True when the Bear Spirit has left the altar and is more than a short way behind us.
+Func Msn_BwSpiritBehind()
+    Local $l_i_Spirit = Msn_FindNpc($MSN_BW_SPIRIT, $MSN_BW_SPIRIT_X, $MSN_BW_SPIRIT_Y)
+    If $l_i_Spirit = 0 Then $l_i_Spirit = Msn_FindNpc($MSN_BW_SPIRIT, Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"))
+    If $l_i_Spirit = 0 Then Return False
+    If ComputeDistance($MSN_BW_SPIRIT_X, $MSN_BW_SPIRIT_Y, Agent_GetAgentInfo($l_i_Spirit, "X"), Agent_GetAgentInfo($l_i_Spirit, "Y")) < 500 Then Return False
+    Return Agent_GetDistance($l_i_Spirit) > $MSN_BW_SPIRIT_NEAR
+EndFunc
+
+; Wait until the Bear Spirit is close, or the time runs out. She may already be at the altar.
+Func Msn_BwWaitSpirit($a_i_Ms)
+    Local $l_h_Wait = TimerInit()
+    While TimerDiff($l_h_Wait) < $a_i_Ms
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+        If Map_GetMapID() <> $MSN_BW_JAGA Then Return False
+        If Not Msn_BwSpiritBehind() Then Return True
+        Sleep(250)
+    WEnd
+    Return Not Msn_BwSpiritBehind()
+EndFunc
+
+; True once we are near the last approach point of the east path.
+Func Msn_BwAtPortalApproach()
+    Local $l_i_Last = UBound($g_a_MsnBwToBjora) - 1
+    Local $l_h_Wait = TimerInit()
+    While TimerDiff($l_h_Wait) < 15000
+        If Msn_ShouldStop() Or Msn_BwDown() Then Return False
+        If Map_GetMapID() <> $MSN_BW_JAGA Then Return Map_GetMapID() = $MSN_BW_BJORA
+        If Agent_GetDistanceToXY($g_a_MsnBwToBjora[$l_i_Last][0], $g_a_MsnBwToBjora[$l_i_Last][1]) < 900 Then Return True
+        If Agent_GetDistanceToXY($g_a_MsnBwToBjora[$l_i_Last - 1][0], $g_a_MsnBwToBjora[$l_i_Last - 1][1]) < 900 Then Return True
+        Msn_PathStep($g_a_MsnBwToBjora[$l_i_Last][0], $g_a_MsnBwToBjora[$l_i_Last][1])
+        Sleep(250)
+    WEnd
+    Return Agent_GetDistanceToXY($g_a_MsnBwToBjora[$l_i_Last - 1][0], $g_a_MsnBwToBjora[$l_i_Last - 1][1]) < 1500
+EndFunc
+
+; Open Bjora Marches (482): back through the portal we came in by, to Jaga Moraine.
+Func Msn_BwLeaveOpenBjora()
+    Local $l_h_Load = TimerInit()
+    While Map_GetInstanceInfo("IsLoading") And TimerDiff($l_h_Load) < 30000
+        Sleep(250)
+    WEnd
+    If Map_GetMapID() = $MSN_BW_JAGA Then Return True
+    If Map_GetMapID() <> $MSN_BW_OPEN Then Return False
+    Msn_Log("Walking back through the portal to Jaga Moraine.")
+    Local $l_a_Portal = Map_GetNearestTravelPortal(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), 0)
+    If Not IsArray($l_a_Portal) Then
+        Msn_Log("Can't see the portal back to Jaga Moraine.")
+        Return False
+    EndIf
+    Local $l_a_Back[2][2] = [[Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y")], [$l_a_Portal[0], $l_a_Portal[1]]]
+    If Agent_GetDistanceToXY($l_a_Portal[0], $l_a_Portal[1]) > 400 Then
+        Msn_MissionWalk($l_a_Back, 1, 1, "Back to the Jaga Moraine portal", $MSN_M_FIGHT_RANGE)
+    EndIf
+    Msn_AtcWalkInto($l_a_Back, $MSN_BW_JAGA)
+    If Map_GetMapID() = $MSN_BW_JAGA And Msn_AtcAwaitMap($MSN_BW_JAGA, 15000) Then
+        Sleep(1500)
+        Msn_Log("Back in Jaga Moraine.")
+        Return True
+    EndIf
+    Msn_Log("Didn't get back to Jaga Moraine from the open Bjora Marches.")
     Return False
 EndFunc
 
