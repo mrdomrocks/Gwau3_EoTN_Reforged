@@ -778,6 +778,7 @@ Func Story_TravelState($a_i_Map)
 		", district " & Map_GetCharacterInfo("DistrictNumber") & ", players " & Story_TravelPlayerCount() & _
 		", party " & Story_TravelPartyCount() & ", leader " & Party_GetPartyContextInfo("IsPartyLeader") & _
 		", hard mode " & Party_GetPartyContextInfo("IsHardMode") & ", unlocked " & Story_MapUnlocked($a_i_Map) & _
+		", here limit " & Map_GetCurrentAreaInfo("MaxPartySize") & ", there limit " & Map_GetAreaInfo($a_i_Map, "MaxPartySize") & _
 		", travel message 0x" & Hex($GC_I_UIMSG_TRAVEL)
 EndFunc
 
@@ -791,32 +792,12 @@ Func Story_WaitOutpost($a_i_WaitMs = 15000)
 	Return Map_GetInstanceInfo("IsOutpost") And Not Map_GetInstanceInfo("IsLoading")
 EndFunc
 
-; A party this character does not lead, or one over the destination limit, makes the game ask to leave. The bot does not answer that question, so the travel never starts.
-Func Story_LeavePartyForTravel($a_s_Why)
-	Out("[Move] " & $a_s_Why)
-	Party_LeaveGroup(True)
-	Sleep(1500)
-EndFunc
-
-Func Story_TravelPartyReady($a_i_Map)
-	Local $l_i_Max = Number(Map_GetAreaInfo($a_i_Map, "MaxPartySize"))
-	Local $l_i_Total = Story_TravelPartyCount()
-	If $l_i_Max > 0 And $l_i_Total > $l_i_Max Then
-		Story_LeavePartyForTravel("The party of " & $l_i_Total & " is over that outpost's limit of " & $l_i_Max & ". Leaving it.")
-		Return True
-	EndIf
-	If Story_TravelPlayerCount() > 1 And Not Party_GetPartyContextInfo("IsPartyLeader") Then
-		Story_LeavePartyForTravel("Another player leads this party. Leaving it so the travel can go ahead.")
-	EndIf
-	Return True
-EndFunc
-
-Func Story_SendTravel($a_i_Map, $a_i_Region, $a_i_Language)
+Func Story_SendTravel($a_i_Map, $a_i_Region, $a_i_Language, $a_i_District = 0)
 	Map_InitMapIsLoaded()
-	Map_MoveMap($a_i_Map, $a_i_Region, 0, $a_i_Language)
+	Map_MoveMap($a_i_Map, $a_i_Region, $a_i_District, $a_i_Language)
 EndFunc
 
-Func Story_ClientTravel($a_i_Map, $a_i_Region, $a_i_Language)
+Func Story_ClientTravel($a_i_Map, $a_i_Region, $a_i_Language, $a_i_District = 0)
 	Local $l_i_Msg = $GC_I_UIMSG_TRAVEL
 	If $l_i_Msg <> $STORY_UIMSG_TRAVEL Then
 		Out("[Move] This GwAu3 sends travel message 0x" & Hex($l_i_Msg) & ". The current client expects 0x" & Hex($STORY_UIMSG_TRAVEL) & ".")
@@ -826,7 +807,7 @@ Func Story_ClientTravel($a_i_Map, $a_i_Region, $a_i_Language)
 	DllStructSetData($g_d_MoveMap, 3, $a_i_Map)
 	DllStructSetData($g_d_MoveMap, 4, $a_i_Region)
 	DllStructSetData($g_d_MoveMap, 5, $a_i_Language)
-	DllStructSetData($g_d_MoveMap, 6, 0)
+	DllStructSetData($g_d_MoveMap, 6, $a_i_District)
 	Map_InitMapIsLoaded()
 	Core_Enqueue($g_p_MoveMap, 24)
 EndFunc
@@ -834,7 +815,8 @@ EndFunc
 Func Story_TravelArrived($a_s_What)
 	$g_b_SkillCacheReady = False
 	If Not Story_WaitReady() Then Return False
-	; Rebuild the team if it was cut for a smaller outpost, or left so the travel could start.
+	; A hop stops here on the way. The party stays together and is checked again at the destination.
+	If $g_b_StoryTravelHop Then Return True
 	Return Story_PrepareParty($a_s_What)
 EndFunc
 
@@ -850,9 +832,9 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 	If $g_b_StoryPaused Then Return False
 	If Not Story_WaitOutpost() Then Return False
 	If Not Story_PrepareParty($a_s_What, $a_i_Map) Then Return False
-	Story_TravelPartyReady($a_i_Map)
 	Local $l_i_Region = Story_TravelRegion()
 	Local $l_i_Language = Story_TravelLanguage()
+	Local $l_i_District = Number(Map_GetCharacterInfo("DistrictNumber"))
 	Out("[Move] Travel to map " & $a_i_Map & " from " & Story_TravelState($a_i_Map) & ". Sending region " & $l_i_Region & ", language " & $l_i_Language & ", district 0.")
 	Story_SendTravel($a_i_Map, $l_i_Region, $l_i_Language)
 	If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
@@ -865,27 +847,45 @@ Func Story_Travel($a_i_Map, $a_s_What = "")
 	If $g_b_StoryPaused Then Return False
 	Out("[Move] The game did not travel. Still in " & Story_TravelState($a_i_Map) & ".")
 
+	If $l_i_District > 0 Then
+		Out("[Move] Travel to map " & $a_i_Map & " in district " & $l_i_District)
+		Story_SendTravel($a_i_Map, $l_i_Region, $l_i_Language, $l_i_District)
+		If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
+		If $g_b_StoryPaused Then Return False
+		Out("[Move] The game did not travel. Still in " & Story_TravelState($a_i_Map) & ".")
+		Story_ClientTravel($a_i_Map, $l_i_Region, $l_i_Language, $l_i_District)
+		If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
+		If $g_b_StoryPaused Then Return False
+		Out("[Move] The game did not travel. Still in " & Story_TravelState($a_i_Map) & ".")
+	EndIf
+
 	Out("[Move] Travel to map " & $a_i_Map & " in International English")
 	Story_SendTravel($a_i_Map, -2, 0)
 	If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
 	If $g_b_StoryPaused Then Return False
 	Out("[Move] The game did not travel. Still in " & Story_TravelState($a_i_Map) & ".")
 
-	If Story_TravelPartyCount() > 1 Or Story_TravelPlayerCount() > 1 Then
-		Story_LeavePartyForTravel("Travel did not start. Leaving the party and trying again.")
-		Story_SendTravel($a_i_Map, $l_i_Region, $l_i_Language)
-		If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
-		If $g_b_StoryPaused Then Return False
-		Out("[Move] The game did not travel. Still in " & Story_TravelState($a_i_Map) & ".")
-		Story_ClientTravel($a_i_Map, -2, 0)
-		If Story_WaitTravel($a_i_Map) Then Return Story_TravelArrived($a_s_What)
-		If $g_b_StoryPaused Then Return False
-	EndIf
+	If Not $g_b_StoryTravelHop And Story_TravelByEotn($a_i_Map, $a_s_What) Then Return True
 
 	Out("[Move] Travel to map " & $a_i_Map & " failed. " & Story_TravelState($a_i_Map) & ".")
 	If $GC_I_UIMSG_TRAVEL <> $STORY_UIMSG_TRAVEL Then
 		Out("[Move] Update GwAu3 to the version for the 2026-09-30 Guild Wars client. This copy sends travel command 0x" & Hex($GC_I_UIMSG_TRAVEL) & ".")
 	EndIf
+	Return False
+EndFunc
+
+; When this outpost will not send the party on, stop at Eye of the North and travel from there. The party stays together.
+Func Story_TravelByEotn($a_i_Map, $a_s_What)
+	Local $l_i_Hub = Story_ResolveMap($MAP_EOTN)
+	If Story_IsEotn() Or Story_MapMatches($a_i_Map, $l_i_Hub) Then Return False
+	If Not Story_MapUnlocked($l_i_Hub) Then Return False
+	Out("[Move] Travel to map " & $a_i_Map & " did not start. Going by way of Eye of the North.")
+	$g_b_StoryTravelHop = True
+	Local $l_b_Hub = Story_Travel($l_i_Hub, $a_s_What)
+	Local $l_b_There = False
+	If $l_b_Hub And Not $g_b_StoryPaused Then $l_b_There = Story_Travel($a_i_Map, $a_s_What)
+	$g_b_StoryTravelHop = False
+	If $l_b_There Then Return Story_PrepareParty($a_s_What)
 	Return False
 EndFunc
 
