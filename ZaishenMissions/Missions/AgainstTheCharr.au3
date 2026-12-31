@@ -387,11 +387,28 @@ Func Msn_AtcWalkThrough($a_f_PortalX, $a_f_PortalY, $a_f_DX, $a_f_DY, $a_i_Map)
     Return Msn_AtcPushTo($l_f_ThroughX, $l_f_ThroughY, $a_i_Map, 8000)
 EndFunc
 
-; In the map, loaded, within the time
+; In the map, loaded, within the time. A load that finishes on another map is not this portal.
 Func Msn_AtcAwaitMap($a_i_Map, $a_i_WaitMs)
     Local $l_h_Wait = TimerInit()
+    Local $l_i_From = 0
+    Local $l_h_Other = 0
+    If Not Map_GetInstanceInfo("IsLoading") Then $l_i_From = Map_GetMapID()
     While TimerDiff($l_h_Wait) < $a_i_WaitMs
         If Msn_InMap($a_i_Map) And Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 Then Return True
+        If Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 Then
+            Local $l_i_Here = Map_GetMapID()
+            If $l_i_Here <> 0 And Not Msn_InMap($a_i_Map) Then
+                ; Left the map we started on: this portal went somewhere else.
+                If $l_i_From <> 0 And $l_i_Here <> $l_i_From Then Return False
+                ; Started while loading. The map id can lag the loading flag, so give it two seconds.
+                If $l_i_From = 0 Then
+                    If $l_h_Other = 0 Then $l_h_Other = TimerInit()
+                    If TimerDiff($l_h_Other) >= 2000 Then Return False
+                EndIf
+            Else
+                $l_h_Other = 0
+            EndIf
+        EndIf
         Sleep(250)
     WEnd
     Return False

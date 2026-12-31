@@ -124,6 +124,7 @@ Global Const $MAP_VARAJAR = 513
 Global Const $MAP_NORRHART = 548
 Global Const $MAP_JAGA = 546
 Global Const $MAP_BJORA = 654 ; Blood Washes Blood instance
+Global Const $MAP_BJORA_OPEN = 482 ; open Bjora Marches, when the Bear Spirit did not come
 Global Const $MAP_ICE_FLOE = 553
 Global Const $MAP_ALCAZIA = 558
 Global Const $MAP_ARBOR = 566
