@@ -37,6 +37,8 @@ Global Const $STORY_STEP_COUNT = 30
 Global Const $STORY_STEP_RUN_FIRST = 0
 Global Const $STORY_STEP_ASURA_FIRST = $STORY_STEP_FINDING_GADD
 Global Const $STORY_STEP_RUN_END = $STORY_STEP_DONE
+; Client travel message since the 2026-09-30 Guild Wars update.
+Global Const $STORY_UIMSG_TRAVEL = 0x10000186
 
 Global $g_as_StepNames[$STORY_STEP_COUNT] = [ _
 		"Reach Eye of the North", _

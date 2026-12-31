@@ -9,7 +9,7 @@ A GwAu3 bot that plays the Eye of the North story in Normal or Hard Mode, from t
 3. Run `EotN_Story_Runner.au3` with AutoIt3 x86. On Windows it asks for administrator rights. On Linux, run it in the same Wine prefix as Guild Wars.
 4. Pick your character, choose **Normal Mode** or **Hard Mode**, and click **Start**. Use **Attach** to connect without starting.
 
-Your character should already have every Eye of the North outpost and hero unlocked.
+Your character should already have every Eye of the North outpost and hero unlocked, and should lead the party. When map travel stays in the outpost, the log shows the party leader, the other players, and the travel command GwAu3 sends. Use a GwAu3 updated for the 2026-09-30 Guild Wars client.
 
 ## Story
 
