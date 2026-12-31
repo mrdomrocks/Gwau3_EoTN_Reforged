@@ -1360,6 +1360,50 @@ Func Story_SendDialogs($a_s_Ids)
 	Return True
 EndFunc
 
+; Nearest agent with this model, or with this gadget id. 0 when there is none.
+Func Story_FindModelOrGadget($a_i_Id, $a_f_Range = 6000)
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_i_Max = Agent_GetMaxAgents()
+	Local $i
+	For $i = 1 To $l_i_Max - 1
+		If Agent_GetAgentPtr($i) = 0 Then ContinueLoop
+		Local $l_b_Match = Number(Agent_GetAgentInfo($i, "PlayerNumber")) = $a_i_Id
+		If Not $l_b_Match And Agent_GetAgentInfo($i, "IsGadgetType") Then $l_b_Match = Number(Agent_GetAgentInfo($i, "GadgetID")) = $a_i_Id
+		If Not $l_b_Match Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistance($i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
+; Finding Gadd names change with the client language. The model and gadget ids do not.
+Func Story_FindKnownModel($a_s_Name, $a_f_Range = 6000)
+	Local $l_s_Want = Story_Fold($a_s_Name)
+	If $l_s_Want = Story_Fold("Livia") Then Return Story_FindModelOrGadget($MODEL_LIVIA, $a_f_Range)
+	If $l_s_Want = Story_Fold("Bartholos") Then Return Story_FindModelOrGadget($MODEL_BARTHOLOS, $a_f_Range)
+	If $l_s_Want = Story_Fold("Gadd") Then Return Story_FindModelOrGadget($MODEL_GADD, $a_f_Range)
+	If $l_s_Want = Story_Fold("Inscription Stone") Then Return Story_FindModelOrGadget($MODEL_INSCRIPTION_STONE, $a_f_Range)
+	If $l_s_Want <> Story_Fold("Inscribed Ettin") Then Return 0
+	Local $l_i_Best = 0
+	Local $l_f_Best = $a_f_Range
+	Local $l_ai_Model[3] = [$MODEL_INSCRIBED_ETTIN_1, $MODEL_INSCRIBED_ETTIN_2, $MODEL_INSCRIBED_ETTIN_3]
+	Local $i
+	For $i = 0 To 2
+		Local $l_i = Story_FindModelOrGadget($l_ai_Model[$i], $a_f_Range)
+		If $l_i = 0 Then ContinueLoop
+		Local $l_f_Dist = Agent_GetDistance($l_i)
+		If $l_f_Dist < $l_f_Best Then
+			$l_f_Best = $l_f_Dist
+			$l_i_Best = $l_i
+		EndIf
+	Next
+	Return $l_i_Best
+EndFunc
+
 Func Story_ResolveNamed($a_s_Name)
 	Local $l_i = Story_FindByName($a_s_Name)
 	If $l_i <> 0 Then Return $l_i
@@ -1373,6 +1417,7 @@ Func Story_ResolveNamed($a_s_Name)
 	If Story_Fold($a_s_Name) = Story_Fold("Scrying Pool") Then $l_i = Story_FindByModel($MODEL_POOL)
 	If $l_i = 0 And Story_Fold($a_s_Name) = Story_Fold("Siege Devourer") Then $l_i = Story_FindByModel($MODEL_SIEGE_DEVOURER)
 	If $l_i = 0 And Story_Fold($a_s_Name) = Story_Fold("Jalis Ironhammer") Then $l_i = Story_FindByModel($MODEL_JALIS)
+	If $l_i = 0 Then $l_i = Story_FindKnownModel($a_s_Name)
 	If $l_i = 0 Then $l_i = Story_FindQuestNpc(1800)
 	Return $l_i
 EndFunc
@@ -1430,6 +1475,7 @@ Func Story_UseGadget($a_s_Name, $a_f_X, $a_f_Y, $a_s_Ids = "")
 	If $a_f_X <> 0 Or $a_f_Y <> 0 Then Story_MoveTo($a_f_X, $a_f_Y, True)
 	Local $l_i = 0
 	If $a_s_Name <> "" Then $l_i = Story_FindByName($a_s_Name, 1200)
+	If $l_i = 0 And $a_s_Name <> "" Then $l_i = Story_FindKnownModel($a_s_Name, 1200)
 	If $l_i = 0 And ($a_f_X <> 0 Or $a_f_Y <> 0) Then $l_i = Story_FindGadgetAt($a_f_X, $a_f_Y, 800)
 	If $l_i = 0 Then $l_i = Story_FindNearestTalk($a_f_X, $a_f_Y, 700)
 	If $l_i = 0 Then
@@ -1470,6 +1516,7 @@ Func Story_KillName($a_s_Name, $a_i_Timeout = 90000)
 		If Story_IsWiped() Then Return False
 		Story_SkipCinematic()
 		Local $l_i = Story_FindByName($a_s_Name, 5000)
+		If $l_i = 0 Then $l_i = Story_FindKnownModel($a_s_Name, 5000)
 		If $l_i = 0 Then
 			If $l_b_Seen Then
 				Story_PickGold()
@@ -1491,6 +1538,7 @@ Func Story_KillName($a_s_Name, $a_i_Timeout = 90000)
 	WEnd
 	Story_PickGold()
 	Local $l_i_Left = Story_FindByName($a_s_Name, 5000)
+	If $l_i_Left = 0 Then $l_i_Left = Story_FindKnownModel($a_s_Name, 5000)
 	If $l_i_Left = 0 Or Agent_GetAgentInfo($l_i_Left, "IsDead") Then
 		Story_PickGold()
 		Return True

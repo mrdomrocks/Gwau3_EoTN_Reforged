@@ -262,6 +262,14 @@ Global Const $MODEL_VEKK = 5964
 Global Const $MODEL_POOL = 5959
 Global Const $MODEL_SIEGE_DEVOURER = 6582
 Global Const $MODEL_KEIRAN_BOW = 35829
+; Finding Gadd. These ids stay the same when the client is not in English.
+Global Const $MODEL_LIVIA = 5999
+Global Const $MODEL_BARTHOLOS = 6109
+Global Const $MODEL_GADD = 6772
+Global Const $MODEL_INSCRIPTION_STONE = 15
+Global Const $MODEL_INSCRIBED_ETTIN_1 = 6483
+Global Const $MODEL_INSCRIBED_ETTIN_2 = 6484
+Global Const $MODEL_INSCRIBED_ETTIN_3 = 6485
 
 Global Const $STORY_ARRIVE = 180
 Global Const $STORY_PASS = 350 ; an intermediate waypoint is handed on from here
