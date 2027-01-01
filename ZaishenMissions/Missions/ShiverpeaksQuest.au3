@@ -33,6 +33,8 @@ Global Const $MSN_HS_SHOW_MS = 30000 ; Cyndr not shown yet this long: the pedest
 Global Const $MSN_HS_BURROW_MS = 20000 ; Cyndr under this long: the pedestal's tried
 Global Const $MSN_HS_JUMP = 600 ; Cyndr this far from where he stood: he's come up somewhere new
 Global Const $MSN_HS_TELEPORT_MS = 5 * 60000 ; the chest's 3 min countdown back to Jalis
+Global Const $MSN_HS_CHEST_SPAWN_MS = 20000 ; the chest spawns once the hammer is taken
+Global Const $MSN_HS_CHEST_NEAR = 150 ; interact range at the chest
 
 ; Eye of the North out into Ice Cliff Chasms, ending at its portal (787, 1053)
 Global Const $g_a_MsnHsToIcc[4][2] = [[-1247, 3358], [-1008, 2796], [-115, 1677], [718, 1060]]
@@ -101,6 +103,7 @@ Global $g_a_MsnHsWallDone[4] = [False, False, False, False]
 Global $g_b_MsnHsBeacon = False ; this map's beacon asked
 Global $g_i_MsnHsCyndrId = 0, $g_f_MsnHsCyndrX = 0, $g_f_MsnHsCyndrY = 0, $g_f_MsnHsCyndrHP = 1
 Global $g_h_MsnHsFalling = 0, $g_h_MsnHsRest = 0, $g_h_MsnHsTick = 0, $g_s_MsnHsObjectives = "", $g_i_MsnHsRestMs = 20000
+Global $g_b_MsnHsChestOpened = False ; Mountain Heart Chest opened this go (its drops seen)
 
 ; ---- Quest state ----
 
@@ -139,6 +142,7 @@ Func Msn_HsHeart()
             If Not Msn_HsToBattledepths($l_i_Go) Then ContinueLoop
         EndIf
         Msn_MissionStart()
+        $g_b_MsnHsChestOpened = False
         For $l_i_Idx = 0 To 3
             $g_a_MsnHsWallDone[$l_i_Idx] = False
         Next
@@ -363,7 +367,7 @@ Func Msn_HsLevel3()
         If Not Msn_HsWalk($g_a_MsnHsL3ToCyndr, "Level 3 to Cyndr's chamber") Then Return False
         If Not Msn_HsCyndr() Then Return False
     EndIf
-    Msn_HsChest()
+    If Not Msn_HsChest() Then Msn_Log("The Mountain Heart Chest isn't open yet — the countdown starts once it is.")
     Return Msn_HsAwaitTeleport()
 EndFunc
 
@@ -579,6 +583,7 @@ Func Msn_HsCyndrFight()
     While TimerDiff($l_h_All) < $MSN_HS_CYNDR_MS
         If Msn_HsDone() Then
             Msn_Log("Got the Hammer of the Great Dwarf — the quest goes to King Jalis.")
+            If Game_GetGameInfo("IsCinematic") Then Msn_MissionSkipCinematic()
             Return True
         EndIf
         If Msn_ShouldStop() Or Msn_MissionDown() Then Return False
@@ -809,45 +814,91 @@ Func Msn_HsLogObjectives()
     Msn_Log("Heart of the Shiverpeaks objectives: " & $l_s)
 EndFunc
 
-; The Mountain Heart Chest opened and its drops picked up; checked by something dropping by it (3 tries). Missing it
-; doesn't stop the hand-in.
+; The Mountain Heart Chest opened and its drops picked up. It spawns after the hammer is taken, and the 3 min countdown
+; back to Jalis starts only once every player has opened it. Walked up to, then opened; checked by something dropping
+; by it. True once those drops are seen.
 Func Msn_HsChest()
     $g_s_MsnMAt = "the Mountain Heart Chest"
-    For $l_i_Try = 1 To 3
-        If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $MSN_HS_L3 Then Return
+    If $g_b_MsnHsChestOpened Then Return True
+    If Msn_HsHoldingKeg() Then Msn_HsDropKeg()
+    If Not Msn_HsChestSpawned() Then Return False
+    For $l_i_Try = 1 To $MSN_HS_TRIES
+        If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $MSN_HS_L3 Then Return False
+        If Game_GetGameInfo("IsCinematic") Then Msn_MissionSkipCinematic()
+        If Msn_FoesToFight($MSN_M_FIGHT_RANGE) > 0 Then Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $MSN_M_FIGHT_RANGE)
         Local $l_i_Chest = Msn_MissionGadget($MSN_HS_CHEST, $MSN_HS_CHEST_X, $MSN_HS_CHEST_Y)
         If $l_i_Chest = 0 Then
-            Msn_Log("Can't see the Mountain Heart Chest — up to it (try " & $l_i_Try & " of 3).")
+            Msn_Log("Can't see the Mountain Heart Chest — up to it (try " & $l_i_Try & " of " & $MSN_HS_TRIES & ").")
             Msn_HsGoTo($MSN_HS_CHEST_X, $MSN_HS_CHEST_Y, 200)
             ContinueLoop
         EndIf
-        Local $l_i_Before = UBound(Msn_DvItemsNear($MSN_HS_CHEST_X, $MSN_HS_CHEST_Y, 600))
-        Msn_Log("Opening the Mountain Heart Chest (try " & $l_i_Try & " of 3).")
+        Local $l_f_X = Agent_GetAgentInfo($l_i_Chest, "X"), $l_f_Y = Agent_GetAgentInfo($l_i_Chest, "Y")
+        Local $l_i_Before = UBound(Msn_DvItemsNear($l_f_X, $l_f_Y, 600))
+        Msn_Log("Opening the Mountain Heart Chest (try " & $l_i_Try & " of " & $MSN_HS_TRIES & ").")
+        If Agent_GetDistanceToXY($l_f_X, $l_f_Y) > $MSN_HS_CHEST_NEAR Then Msn_HsGoTo($l_f_X, $l_f_Y, $MSN_HS_CHEST_NEAR)
+        If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $MSN_HS_L3 Then Return False
+        $l_i_Chest = Msn_MissionGadget($MSN_HS_CHEST, $MSN_HS_CHEST_X, $MSN_HS_CHEST_Y)
+        If $l_i_Chest = 0 Then ContinueLoop
+        Agent_ChangeTarget($l_i_Chest)
+        Sleep(150)
         Agent_GoSignpost($l_i_Chest)
         Local $l_h_Wait = TimerInit()
-        While TimerDiff($l_h_Wait) < 8000 And UBound(Msn_DvItemsNear($MSN_HS_CHEST_X, $MSN_HS_CHEST_Y, 600)) <= $l_i_Before
+        While TimerDiff($l_h_Wait) < 10000 And UBound(Msn_DvItemsNear($l_f_X, $l_f_Y, 600)) <= $l_i_Before
+            If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $MSN_HS_L3 Then Return False
+            If Game_GetGameInfo("IsCinematic") Then Msn_MissionSkipCinematic()
+            ; The walk to the chest stops if something cancels it; ask again once we're standing short of it
+            If Agent_GetDistanceToXY($l_f_X, $l_f_Y) > $MSN_HS_CHEST_NEAR And Not Agent_GetAgentInfo(-2, "IsMoving") Then
+                Agent_GoSignpost($l_i_Chest)
+            EndIf
             Sleep(250)
         WEnd
-        If UBound(Msn_DvItemsNear($MSN_HS_CHEST_X, $MSN_HS_CHEST_Y, 600)) > $l_i_Before Then
-            Sleep(1000)
-            Local $l_a_Items = Msn_DvItemsNear($MSN_HS_CHEST_X, $MSN_HS_CHEST_Y, 600)
-            For $l_i_Idx = 0 To UBound($l_a_Items) - 1
-                Msn_DvPickUp($l_a_Items[$l_i_Idx])
-            Next
+        If UBound(Msn_DvItemsNear($l_f_X, $l_f_Y, 600)) > $l_i_Before Then
+            Msn_HsLootChest($l_f_X, $l_f_Y)
+            $g_b_MsnHsChestOpened = True
             Msn_Log("Mountain Heart Chest opened, its drops picked up.")
-            Return
+            Return True
         EndIf
+        Msn_Log("Nothing came out of the Mountain Heart Chest (" & Round(Agent_GetDistanceToXY($l_f_X, $l_f_Y)) & " from it).")
     Next
-    Msn_Log("Nothing came out of the Mountain Heart Chest after 3 tries — on to the countdown.")
+    Return $g_b_MsnHsChestOpened
 EndFunc
 
-; The chest's 3 min countdown: waits by it (fighting anything that comes) till it puts us in Battledepths
-Func Msn_HsAwaitTeleport()
-    Msn_Log("Waiting out the countdown back to King Jalis (3 min).")
-    $g_s_MsnMAt = "the countdown"
+; Waits for the Mountain Heart Chest to appear after the hammer, walking up to its spot if it isn't in sight yet
+Func Msn_HsChestSpawned()
     Local $l_h_Wait = TimerInit()
+    While TimerDiff($l_h_Wait) < $MSN_HS_CHEST_SPAWN_MS
+        If Msn_ShouldStop() Or Msn_MissionDown() Or Map_GetMapID() <> $MSN_HS_L3 Then Return False
+        If Game_GetGameInfo("IsCinematic") Then Msn_MissionSkipCinematic()
+        If Msn_MissionGadget($MSN_HS_CHEST, $MSN_HS_CHEST_X, $MSN_HS_CHEST_Y) <> 0 Then Return True
+        If Agent_GetDistanceToXY($MSN_HS_CHEST_X, $MSN_HS_CHEST_Y) > 200 Then Move($MSN_HS_CHEST_X, $MSN_HS_CHEST_Y, 0)
+        Sleep(250)
+    WEnd
+    Msn_Log("The Mountain Heart Chest hasn't appeared yet.")
+    Return Msn_MissionGadget($MSN_HS_CHEST, $MSN_HS_CHEST_X, $MSN_HS_CHEST_Y) <> 0
+EndFunc
+
+; The chest's drops, picked up
+Func Msn_HsLootChest($a_f_X, $a_f_Y)
+    Sleep(1000)
+    Local $l_a_Items = Msn_DvItemsNear($a_f_X, $a_f_Y, 600)
+    For $l_i_Idx = 0 To UBound($l_a_Items) - 1
+        Msn_DvPickUp($l_a_Items[$l_i_Idx])
+    Next
+EndFunc
+
+; The chest's 3 min countdown: waits by it (fighting anything that comes) till it puts us in Battledepths. The countdown
+; starts only once the chest is opened, so an unopened chest is tried again while we wait.
+Func Msn_HsAwaitTeleport()
+    If $g_b_MsnHsChestOpened Then
+        Msn_Log("Waiting out the countdown back to King Jalis (3 min).")
+    Else
+        Msn_Log("The Mountain Heart Chest isn't open yet — opening it so the countdown back to King Jalis can start.")
+    EndIf
+    $g_s_MsnMAt = "the countdown"
+    Local $l_h_Wait = TimerInit(), $l_h_Chest = TimerInit()
     While TimerDiff($l_h_Wait) < $MSN_HS_TELEPORT_MS
         If Msn_ShouldStop() Then Return False
+        If Game_GetGameInfo("IsCinematic") Then Msn_MissionSkipCinematic()
         If Map_GetMapID() = $MSN_HS_BATTLEDEPTHS And Not Map_GetInstanceInfo("IsLoading") And Agent_GetAgentPtr(-2) <> 0 Then
             Msn_Log("Back in Battledepths (" & Round(TimerDiff($l_h_Wait) / 1000) & " s).")
             Sleep(2000)
@@ -856,6 +907,11 @@ Func Msn_HsAwaitTeleport()
         If Map_GetMapID() = $MSN_HS_L3 And Not Map_GetInstanceInfo("IsLoading") Then
             If Msn_MissionDown() Then Return False
             If Msn_FoesToFight($MSN_M_FIGHT_RANGE) > 0 Then Msn_MissionFight(Agent_GetAgentInfo(-2, "X"), Agent_GetAgentInfo(-2, "Y"), $MSN_M_FIGHT_RANGE)
+            If Not $g_b_MsnHsChestOpened And TimerDiff($l_h_Chest) > 10000 Then
+                Msn_HsChest()
+                $l_h_Chest = TimerInit()
+                If $g_b_MsnHsChestOpened Then Msn_Log("Waiting out the countdown back to King Jalis (3 min).")
+            EndIf
         EndIf
         Sleep(500)
     WEnd
