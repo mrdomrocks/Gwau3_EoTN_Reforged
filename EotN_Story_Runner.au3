@@ -21,6 +21,9 @@ Story_EnsureAdmin()
 #include "Story/Story_Repeat.au3"
 #include "Story/Story_Consumables.au3"
 #include "Story/Story_Storage.au3"
+#include "Story/Story_Update.au3"
+
+Story_UpdateOnLaunch()
 
 $DLL_PATH = @ScriptDir & "\..\..\API\Plugins\Pathfinder\GWPathfinder.dll"
 
@@ -114,6 +117,7 @@ If Story_IsWine() Then
 ElseIf Not IsAdmin() Then
 	Out("Not running as administrator. If the client cannot be read, start AutoIt as administrator.")
 EndIf
+If $g_s_StoryUpdateNote <> "" Then Out($g_s_StoryUpdateNote)
 Out("Pick Normal Mode or Hard Mode below Start. This run goes from Finding Gadd through the Asura, Ebon Vanguard, and Norn quest lines and on to A Time for Heroes.")
 Out("Copy this folder into GwAu3\\Scripts before starting.")
 
